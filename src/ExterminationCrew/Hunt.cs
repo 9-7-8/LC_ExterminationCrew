@@ -17,7 +17,7 @@ namespace ExterminationCrew
     {
         internal class Tracked
         {
-            public EnemyAI Ai; public string Name; public bool Dead, Counted; public float LastHit = -999f; public Vector3 At; public bool Outside;
+            public EnemyAI Ai; public string Name; public bool Dead, Counted; public float LastHit = -999f; public Vector3 At;
         }
 
         /// <summary>What everyone's screen shows.</summary>
@@ -71,7 +71,7 @@ namespace ExterminationCrew
         {
             if (e == null) return null;
             if (tracked.TryGetValue(e, out var t)) return t;
-            t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Outside = e.isOutside, Dead = e.isEnemyDead };
+            t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Dead = e.isEnemyDead };
             tracked[e] = t;
             if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : " (doesn't count)")}");
             dirty = true;
@@ -112,7 +112,7 @@ namespace ExterminationCrew
         {
             if (t.Dead) return;
             t.Dead = true;
-            if (t.Ai != null) { t.At = t.Ai.transform.position; t.Outside = t.Ai.isOutside; }
+            if (t.Ai != null) t.At = t.Ai.transform.position;
             t.Counted = t.Ai != null && Counts(t.Ai);
             killedAll++;
             if (t.Counted) killedCounted++;

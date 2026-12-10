@@ -80,7 +80,26 @@ with the item's id and value; clients apply it as soon as the item exists (up to
 ## Testing
 See the table below. Every run: Modpack Builder's smoke test with the Core essentials and Blame Finder.
 
-<!-- TESTS -->
+What the self-tests check: which vanilla monsters can hurt players (read from their code); the moved spawn curves; the
+last spawn hour (no inside planning from 10 PM, no outside spawns after it); floor scrap; kills (normal, body removed at
+once, removed without a hit = no kill); each drop's item, value and the moon's total; the never-count, always-count and
+no-drop lists; clearing the moon and its reward; the tip; the terminal page and the OTHER page; the end-of-day line in the
+game's font; the reward kept in the save; delivery by dropship at the Company; and over LAN, the counts, values and
+inside/outside flag reaching the other player. Not yet played by two people.
+
+![The terminal page](docs/terminal-monsters.png)
+![The end-of-day screen](docs/end-of-day.png)
+
+<details><summary>Every test run</summary>
+
+| Date | Run | Setup | Result |
+|---|---|---|---|
+| 2026-12-09 | Moon self-test (Experimentation) | One player; Core essentials, Blame Finder, EverythingCanDie Alternative 1.1.83 with the Friends Pack's monster settings | 63/63 checks; 0 errors from this mod |
+| 2026-12-09 | Company self-test (Gordion) | Same | 6/6: the reward comes down on the dropship |
+| 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
+
+</details>
+
 
 ## Credits
 Code: GPL-3.0. The drop tiers come from a table made for GetLootForKills's config; no code from it or any other mod.

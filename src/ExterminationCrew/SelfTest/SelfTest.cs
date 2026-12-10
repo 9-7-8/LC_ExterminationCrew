@@ -66,7 +66,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -101,6 +101,21 @@ namespace ExterminationCrew
                 if (UnityEngine.AI.NavMesh.SamplePosition(at, out var hit, 6f, UnityEngine.AI.NavMesh.AllAreas)) at = hit.position;
                 var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et);
                 return r.TryGet(out var no) ? no.GetComponent<EnemyAI>() : null;
+            }
+
+            /// <summary>Stands 2.5 m from a spot (on the side towards <paramref name="from"/>) and looks down at it.</summary>
+            static IEnumerator LookAt(Vector3 spot, Vector3 from)
+            {
+                var dir = from - spot; dir.y = 0f;
+                if (dir.sqrMagnitude < 0.01f) dir = Vector3.back;
+                var stand = spot + dir.normalized * 2.5f;
+                Me.TeleportPlayer(stand);
+                yield return new WaitForSeconds(0.6f);
+                var to = spot - Me.gameplayCamera.transform.position;
+                Me.transform.rotation = Quaternion.LookRotation(new Vector3(to.x, 0f, to.z));
+                float pitch = Mathf.Atan2(-to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
+                Me.gameplayCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                yield return new WaitForSeconds(0.3f);
             }
 
             static List<GrabbableObject> ScrapNear(Vector3 at, float r) =>
@@ -149,7 +164,7 @@ namespace ExterminationCrew
                 float shift = 2f / 18f;
                 var moved = Spawning.Moved(curve, shift, 1f);
                 Check(Mathf.Abs(moved.Evaluate(0f) - curve.Evaluate(shift)) < 0.05f, "the moved curve starts where the moon's is at 8 AM", $"{moved.Evaluate(0f):0.00} vs {curve.Evaluate(shift):0.00}");
-                Check(Mathf.Abs(moved.Evaluate(16f / 18f) - curve.Evaluate(1f)) < 0.05f, "it reaches the moon's midnight value at 10 PM", $"{moved.Evaluate(16f / 18f):0.00} vs {curve.Evaluate(1f):0.00}");
+                Check(Mathf.Abs(moved.Evaluate(16f / 18f) - curve.Evaluate(1f)) < 0.02f, "it reaches the moon's midnight value at 10 PM", $"{moved.Evaluate(16f / 18f):0.00} vs {curve.Evaluate(1f):0.00}");
                 Check(Mathf.Abs(Spawning.Moved(curve, 0f, 2f).Evaluate(0.5f) - 2f * curve.Evaluate(0.5f)) < 0.1f, "SpawnAmount 2 doubles the curve");
                 Check(rm.currentLevel.enemySpawnChanceThroughoutDay == curve, "the moon's own curve is back after planning");
                 Check(Mathf.Approximately(rm.scrapAmountMultiplier, 1f), "the game's scrap amount setting is back after the floor scrap", rm.scrapAmountMultiplier.ToString());
@@ -163,6 +178,7 @@ namespace ExterminationCrew
                 // ---- kills ----
                 yield return new WaitForSeconds(1f);
                 int k0 = Hunt.Now.Killed;
+                var standFrom = Me.transform.position;
                 float total0 = rm.totalScrapValueInLevel;
                 var bug = Spawn("HoarderBugAI");
                 yield return new WaitForSeconds(2f);
@@ -179,10 +195,9 @@ namespace ExterminationCrew
                     Check(g.scrapValue >= Plugin.TierMin[1].Value && g.scrapValue <= Plugin.TierMax[1].Value, "worth a tier 1 drop", $"{g.itemProperties.itemName} {g.scrapValue}");
                     Check(Names.Split(Plugin.TierItems[1].Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName)), "from tier 1's vanilla list", g.itemProperties.itemName);
                     Check(Mathf.Abs(rm.totalScrapValueInLevel - total0 - g.scrapValue) < 0.5f, "added to the moon's total", $"{total0} → {rm.totalScrapValueInLevel}");
-                    Me.TeleportPlayer(g.transform.position + Vector3.back * 2f);
-                    yield return new WaitForSeconds(0.5f);
-                    Me.gameplayCamera.transform.LookAt(g.transform.position);
+                    yield return LookAt(g.transform.position, standFrom);
                     yield return Picture("drop");
+                    Me.gameplayCamera.transform.localRotation = Quaternion.identity;
                 }
 
                 // the body removed at once (Everything Can Die does this)
@@ -251,11 +266,11 @@ namespace ExterminationCrew
                 Check(rm.SpawnedEnemies.Count == outsideBefore, "no outside monsters spawn after 10 PM", $"{outsideBefore} → {rm.SpawnedEnemies.Count}");
 
                 // ---- clearing the moon: past the last hour, every counted monster dead ----
+                int pending0 = Reward.Pending;
                 foreach (var v in rm.allEnemyVents) v.occupied = false;
                 rm.currentHour = 22 - 6;   // the game's spawn loop waits for the clock to catch up: nothing more spawns
                 yield return new WaitForSeconds(1f);
                 Check(Spawning.Over(), "spawning is over");
-                int pending0 = Reward.Pending;
                 for (int round = 0; round < 6 && Hunt.Now.Left > 0; round++)
                 {
                     foreach (var t in Hunt.All.Where(t => !t.Dead && t.Ai != null && Hunt.Counts(t.Ai)).ToList()) { HitIt(t.Ai); t.Ai.KillEnemyOnOwnerClient(); }
@@ -301,11 +316,12 @@ namespace ExterminationCrew
             /// <summary>After take-off: the end-of-day line, then (in orbit) the reward kept in the save.</summary>
             internal IEnumerator EndOfDayChecks()
             {
-                yield return new WaitForSeconds(2.5f);
+                yield return new WaitForSeconds(5f);
                 var line = Object.FindObjectsOfType<TMPro.TextMeshProUGUI>(true).FirstOrDefault(t => t.name == "ExterminationCrewLine");
                 Check(line != null && line.gameObject.activeInHierarchy && line.text.Contains("Monsters killed: " + Hunt.Now.Killed), "the end-of-day screen shows the kills", line != null ? line.text : "no line");
                 Check(line != null && line.font == HUDManager.Instance.statsUIElements.quotaNumerator.font, "in the game's own font");
                 yield return Picture("end-of-day");
+                if (Has("--mb-lan-host") || Has("--mb-lan-join")) { Write(); yield break; }   // no clear in the two-player run: nothing saved
                 for (float t = 0; t < 40 && !StartOfRound.Instance.inShipPhase; t += 1f) yield return new WaitForSeconds(1f);
                 yield return new WaitForSeconds(4f);
                 GameNetworkManager.Instance.SaveGame();
@@ -316,6 +332,52 @@ namespace ExterminationCrew
                 Reward.Load();
                 Check(Reward.Pending == saved, "and read back from it", Reward.Pending.ToString());
                 Fact($"done: passed {passes}, failed {fails}");
+                Write();
+            }
+
+            static PlayerControllerB Other => StartOfRound.Instance.allPlayerScripts.FirstOrDefault(p => p != null && p != Me && p.isPlayerControlled);
+
+            // ============ two players on one PC (Modpack Builder's lan.py): the joiner sees the host's kill ============
+            IEnumerator LanHost()
+            {
+                yield return new WaitForSeconds(3f);
+                yield return Until(() => Other != null, 90f);
+                Check(Other != null, "lan host: the joiner is in the game");
+                if (Other == null) yield break;
+                yield return new WaitForSeconds(8f);   // the joiner asks for the counts once it's in
+                var bug = Spawn("HoarderBugAI");
+                yield return new WaitForSeconds(2f);
+                var drops = new List<GrabbableObject>();
+                if (bug != null) yield return KillAndLook(bug, false, true, drops);
+                Check(Hunt.Now.Killed >= 1 && drops.Count == 1, "lan host: killed a Hoarding bug, it dropped scrap", drops.Count > 0 ? $"{drops[0].itemProperties.itemName} {drops[0].scrapValue} id {drops[0].NetworkObjectId}" : "nothing");
+                if (drops.Count > 0) Fact($"lan host: drop {drops[0].NetworkObjectId} worth {drops[0].scrapValue}");
+                yield return new WaitForSeconds(40f);   // the joiner checks
+                Fact($"lan host done: passed {passes}, failed {fails}");
+                guard = false;
+                Write();
+            }
+
+            IEnumerator Joiner()
+            {
+                yield return new WaitForSeconds(3f);
+                yield return Until(() => Hunt.Now.Killed >= 1, 150f);
+                Check(Hunt.Now.Killed >= 1 && Hunt.Now.OnMoon, "lan joiner: the host's count arrived", $"killed {Hunt.Now.Killed}, on a moon {Hunt.Now.OnMoon}");
+                yield return new WaitForSeconds(2f);
+                var tier1 = new HashSet<string>(Names.Split(Plugin.TierItems[1].Value).Select(Names.Norm));
+                foreach (var g in Object.FindObjectsOfType<GrabbableObject>().Where(g => tier1.Contains(Names.Norm(g.itemProperties.itemName))))
+                    Fact($"lan joiner sees {g.itemProperties.itemName} id {g.NetworkObjectId} value {g.scrapValue} inside {g.isInFactory} shiproom {g.isInShipRoom} held {g.isHeld} at {g.transform.position}");
+                var host = Other;
+                var drop = Object.FindObjectsOfType<GrabbableObject>().Where(g => tier1.Contains(Names.Norm(g.itemProperties.itemName)) && host != null)
+                    .OrderBy(g => Vector3.Distance(g.transform.position, host.transform.position)).FirstOrDefault();
+                Check(drop != null, "lan joiner: the drop is there", drop != null ? $"{drop.itemProperties.itemName} id {drop.NetworkObjectId}" : "none outside");
+                Check(drop != null && drop.scrapValue >= Plugin.TierMin[1].Value && drop.scrapValue <= Plugin.TierMax[1].Value, "lan joiner: with the host's value", drop != null ? drop.scrapValue.ToString() : "");
+                Check(drop != null && !drop.isInFactory, "lan joiner: it's marked outside, as on the host", drop != null ? drop.isInFactory.ToString() : "");
+                var scan = drop != null ? drop.GetComponentInChildren<ScanNodeProperties>() : null;
+                Check(scan != null && scan.subText.Contains(drop.scrapValue.ToString()), "lan joiner: its scan shows the value", scan != null ? scan.subText : "no scan node");
+                var text = TerminalCommand.Text();
+                Check(text.Contains("Monsters killed today: " + Hunt.Now.Killed), "lan joiner: MONSTERS shows the host's count", text.Replace("\n", " | "));
+                Fact($"lan joiner done: passed {passes}, failed {fails}");
+                guard = false;
                 Write();
             }
 
@@ -341,10 +403,9 @@ namespace ExterminationCrew
                 Check(Reward.Pending == 0, "nothing waits any more", Reward.Pending.ToString());
                 if (came.Count > 0)
                 {
-                    Me.TeleportPlayer(came[0].transform.position + Vector3.back * 3f + Vector3.up * 0.2f);
-                    yield return new WaitForSeconds(0.6f);
-                    Me.gameplayCamera.transform.LookAt(came[0].transform.position);
+                    yield return LookAt(came[0].transform.position, Me.transform.position);
                     yield return Picture("reward-delivered");
+                    Me.gameplayCamera.transform.localRotation = Quaternion.identity;
                 }
                 // not on the moon: the terminal says so, with nothing waiting
                 Check(TerminalCommand.Text().Contains("aren't on a moon"), "MONSTERS at the Company says you aren't on a moon");

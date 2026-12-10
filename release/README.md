@@ -23,9 +23,21 @@ to the Company.
 
 Every setting is in the config file and in LethalConfig. Everyone in the lobby needs the mod; the host's settings count.
 
+![The terminal page](https://raw.githubusercontent.com/9-7-8/LC_ExterminationCrew/main/docs/terminal-monsters.png)
+![The end-of-day screen](https://raw.githubusercontent.com/9-7-8/LC_ExterminationCrew/main/docs/end-of-day.png)
+
 For mod makers: a public API (`ExterminationCrew.Api`) with the counts, drop tiers, rewards and events.
 
 ## Testing
-Tested with automated in-game self-tests (one player). Not yet played by two people.
+Tested with automated in-game self-tests, alone and with two copies of the game over LAN. Not yet played by two people.
 
-<!-- TESTS -->
+<details><summary>Every test run</summary>
+
+| Date | Run | Setup | Result |
+|---|---|---|---|
+| 2026-12-09 | Moon self-test (Experimentation) | One player; Core essentials, Blame Finder, EverythingCanDie Alternative 1.1.83 with the Friends Pack's monster settings | 63/63 checks; 0 errors from this mod |
+| 2026-12-09 | Company self-test (Gordion) | Same | 6/6: the reward comes down on the dropship |
+| 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
+
+</details>
+

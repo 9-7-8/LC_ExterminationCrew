@@ -18,9 +18,18 @@ namespace ExterminationCrew
             if (item == null) { Plugin.Log.LogWarning($"No item from tier {tier}'s list ({Plugin.TierItems[tier].Value}) exists in this game: {t.Name} dropped nothing"); return; }
             int lo = Plugin.TierMin[tier].Value, hi = Mathf.Max(lo, Plugin.TierMax[tier].Value);
             int value = Random.Range(lo, hi + 1);
-            var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, !t.Outside, value, true);
+            var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, Inside(t.At), value, true);
             if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}) dropped {item.itemName} worth {value}");
             Api.RaiseDropped(t.Ai, g);
+        }
+
+        /// <summary>Is a spot inside the facility? Whichever kind of the moon's AI nodes is nearest (a monster's own
+        /// "outside" flag says where it belongs, not where it is).</summary>
+        internal static bool Inside(Vector3 at)
+        {
+            var rm = RoundManager.Instance;
+            float Near(GameObject[] nodes) => nodes == null || nodes.Length == 0 ? float.MaxValue : nodes.Where(n => n != null).Select(n => (n.transform.position - at).sqrMagnitude).DefaultIfEmpty(float.MaxValue).Min();
+            return rm != null && Near(rm.insideAINodes) < Near(rm.outsideAINodes);
         }
 
         /// <summary>The tier from her lists; otherwise from the game's own danger rating (power level).</summary>
@@ -56,43 +65,47 @@ namespace ExterminationCrew
         }
     }
 
-    /// <summary>Scrap values for everyone: the game's own message for this resets the moon's totals, so the host sends ours.</summary>
+    /// <summary>Scrap values for everyone: the game's own message for this resets the moon's totals, so the host sends ours,
+    /// with whether the item is inside the facility (clients would otherwise think every new item is).</summary>
     internal static class Values
     {
         const string Msg = "ExterminationCrew.Value";
-        static readonly Dictionary<ulong, (int value, bool total, float until)> waiting = new Dictionary<ulong, (int, bool, float)>();
+        struct Pending { public int Value; public bool Total, Inside; public float Until; }
+        static readonly Dictionary<ulong, Pending> waiting = new Dictionary<ulong, Pending>();
 
         internal static void Set(GrabbableObject g, int value, bool countInMoonTotal)
         {
-            Apply(g, value, countInMoonTotal);
+            Apply(g, new Pending { Value = value, Total = countInMoonTotal, Inside = g.isInFactory });
             var nm = NetworkManager.Singleton;
             if (nm?.CustomMessagingManager == null) return;
             using (var w = new FastBufferWriter(16, Allocator.Temp))
             {
-                w.WriteValueSafe(g.NetworkObjectId); w.WriteValueSafe(value); w.WriteValueSafe(countInMoonTotal);
+                w.WriteValueSafe(g.NetworkObjectId); w.WriteValueSafe(value); w.WriteValueSafe(countInMoonTotal); w.WriteValueSafe(g.isInFactory);
                 Hunt.ToClients(Msg, w);
             }
         }
 
-        static void Apply(GrabbableObject g, int value, bool total)
+        static void Apply(GrabbableObject g, Pending p)
         {
-            g.SetScrapValue(value);
-            if (total && RoundManager.Instance != null) RoundManager.Instance.totalScrapValueInLevel += value;
+            g.SetScrapValue(p.Value);
+            g.isInFactory = p.Inside;
+            if (p.Total && RoundManager.Instance != null) RoundManager.Instance.totalScrapValueInLevel += p.Value;
         }
 
         /// <summary>A client: the value may come before the item itself; it waits up to 10 seconds.</summary>
         internal static void Got(FastBufferReader r)
         {
-            r.ReadValueSafe(out ulong id); r.ReadValueSafe(out int value); r.ReadValueSafe(out bool total);
-            if (!TryApply(id, value, total)) waiting[id] = (value, total, Time.time + 10f);
+            r.ReadValueSafe(out ulong id); r.ReadValueSafe(out int value); r.ReadValueSafe(out bool total); r.ReadValueSafe(out bool inside);
+            var p = new Pending { Value = value, Total = total, Inside = inside, Until = Time.time + 10f };
+            if (!TryApply(id, p)) waiting[id] = p;
         }
 
-        static bool TryApply(ulong id, int value, bool total)
+        static bool TryApply(ulong id, Pending p)
         {
             var sm = NetworkManager.Singleton?.SpawnManager;
             if (sm == null || !sm.SpawnedObjects.TryGetValue(id, out var no) || no == null) return false;
             var g = no.GetComponent<GrabbableObject>();
-            if (g != null) Apply(g, value, total);
+            if (g != null) Apply(g, p);
             return true;
         }
 
@@ -100,7 +113,7 @@ namespace ExterminationCrew
         {
             if (waiting.Count == 0) return;
             foreach (var kv in waiting.ToList())
-                if (TryApply(kv.Key, kv.Value.value, kv.Value.total) || Time.time > kv.Value.until) waiting.Remove(kv.Key);
+                if (TryApply(kv.Key, kv.Value) || Time.time > kv.Value.Until) waiting.Remove(kv.Key);
         }
     }
 }

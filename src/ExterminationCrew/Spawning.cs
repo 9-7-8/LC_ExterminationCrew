@@ -54,7 +54,7 @@ namespace ExterminationCrew
         internal static AnimationCurve Moved(AnimationCurve c, float shift, float amount)
         {
             if (c == null) return null;
-            const int N = 48;
+            const int N = 90;   // a multiple of 18: every hour the game reads falls on a sample
             var keys = new Keyframe[N + 1];
             for (int i = 0; i <= N; i++)
             {
@@ -153,12 +153,16 @@ namespace ExterminationCrew
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnScrapInLevel))]
-        static void ScrapSpawned(RoundManager __instance, float __state)
+        static void ScrapSpawned(RoundManager __instance, float __state) => __instance.scrapAmountMultiplier = __state;
+
+        /// <summary>The floor scrap's values reach everyone a moment after it spawns, in the game's own message: its sum is
+        /// what the moon had on its floor today (the first such message of the day).</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SyncScrapValuesClientRpc))]
+        static void ScrapValued(RoundManager __instance, int[] allScrapValue)
         {
-            __instance.scrapAmountMultiplier = __state;
-            if (!Hunt.IsServer) return;
-            Hunt.FloorValue = Mathf.RoundToInt(__instance.totalScrapValueInLevel);
-            Plugin.Log.LogInfo($"Floor scrap: worth {Hunt.FloorValue} ({Plugin.FloorScrap.Value:0.##} of the usual amount); last monster spawn {Names.Clock(LastHour(__instance.currentLevel))}");
+            if (!Hunt.IsServer || Hunt.FloorValue > 0 || allScrapValue == null || allScrapValue.Length == 0) return;
+            Hunt.FloorValue = allScrapValue.Sum();
+            Plugin.Log.LogInfo($"Floor scrap: {allScrapValue.Length} pieces worth {Hunt.FloorValue} ({Plugin.FloorScrap.Value:0.##} of the usual amount); last monster spawn {Names.Clock(LastHour(__instance.currentLevel))}");
         }
     }
 }
