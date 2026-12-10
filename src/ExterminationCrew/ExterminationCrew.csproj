@@ -11,8 +11,8 @@
     <DebugSymbols>false</DebugSymbols>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GameManaged>C:\Program Files (x86)\Steam\steamapps\common\Lethal Company\Lethal Company_Data\Managed</GameManaged>
-    <!-- the soft dependencies, only read from (never written to) the Friends Pack profile; not shipped -->
-    <Pack>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Friends Pack</Pack>
+    <!-- the soft dependencies, only read from (never written to) the Extermination Company Modpack profile (was Friends Pack); not shipped -->
+    <Pack>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Extermination Company Modpack</Pack>
   </PropertyGroup>
   <!-- the game test (SelfTest/) is Debug only: a Release build never contains it -->
   <ItemGroup Condition="'$(Configuration)' == 'Release'">
