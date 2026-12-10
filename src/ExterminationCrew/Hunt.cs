@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace ExterminationCrew
+{
+    /// <summary>The day's hunt. The host keeps every monster on the moon in a list from the moment it starts, notices
+    /// each one that dies (however it was killed: weapons, traps, other monsters, mods), drops its scrap, counts the ones
+    /// that count, and declares the moon cleared once spawning is over and every counted monster is dead. The counts go
+    /// to everyone in one small message whenever they change.</summary>
+    [HarmonyPatch]
+    internal static class Hunt
+    {
+        internal class Tracked
+        {
+            public EnemyAI Ai; public string Name; public bool Dead, Counted; public float LastHit = -999f; public Vector3 At; public bool Outside;
+        }
+
+        /// <summary>What everyone's screen shows.</summary>
+        internal struct Tally
+        {
+            public int Day, Killed, Left, Reward, Pending, LastHour; public bool OnMoon, SpawningOver, Cleared;
+        }
+
+        internal static Tally Now;
+        static readonly Dictionary<EnemyAI, Tracked> tracked = new Dictionary<EnemyAI, Tracked>();
+        static int day, killedCounted, killedAll;
+        static bool dirty, active;
+        static float nextCount;
+        internal static int FloorValue;
+        /// <summary>Killing blows only count if something hit the monster this recently (a monster that removes itself,
+        /// like a fox with no weeds, isn't a kill).</summary>
+        const float HitWindow = 20f;
+
+        internal static bool IsServer => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
+        internal static IEnumerable<Tracked> All => tracked.Values;
+        internal static int KilledAll => killedAll;
+
+        const string StateMsg = "ExterminationCrew.State", AskMsg = "ExterminationCrew.Ask", ValueMsg = "ExterminationCrew.Value";
+
+        // ---------------- the day ----------------
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.LoadNewLevel))]
+        static void NewDay(SelectableLevel newLevel)
+        {
+            if (!IsServer) return;
+            tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0;
+            active = Plugin.On && newLevel != null && newLevel.spawnEnemiesAndScrap;
+            Now = new Tally { Day = ++day, OnMoon = active, Pending = Reward.Pending, LastHour = Spawning.LastHour(newLevel) };
+            dirty = true;
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.ShipHasLeft))]
+        static void DayOver()
+        {
+            if (!IsServer) return;
+            Plugin.Log.LogInfo($"Day over: {killedCounted} monsters killed that count ({killedAll} in all), {Now.Left} left, cleared: {Now.Cleared}");
+            active = false;
+            tracked.Clear();
+            Now.OnMoon = false; Now.Pending = Reward.Pending; dirty = true;
+        }
+
+        // ---------------- monsters ----------------
+        [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
+        static void Spawned(EnemyAI __instance) { if (IsServer && active) Track(__instance); }
+
+        static Tracked Track(EnemyAI e)
+        {
+            if (e == null) return null;
+            if (tracked.TryGetValue(e, out var t)) return t;
+            t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Outside = e.isOutside, Dead = e.isEnemyDead };
+            tracked[e] = t;
+            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : " (doesn't count)")}");
+            dirty = true;
+            return t;
+        }
+
+        /// <summary>Does this monster count towards clearing the moon? Her rules: not on the never-count list, able to hurt
+        /// someone (or on the always-count list), and killable at all (read live: Everything Can Die and similar mods
+        /// decide that while the game runs).</summary>
+        internal static bool Counts(EnemyAI e)
+        {
+            if (e?.enemyType == null || Names.In(e, Plugin.Blacklist)) return false;
+            if (!e.enemyType.canDie && !Api.KillableAnyway(e)) return false;
+            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || Harm.CanHurt(e);
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.HitEnemy))]
+        static void Hit(EnemyAI __instance) { if (IsServer && active && tracked.TryGetValue(__instance, out var t)) t.LastHit = Time.time; }
+
+        /// <summary>The game calls this on the host for every kill (also the ones that remove the body at once).</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.KillEnemy))]
+        static void Killing(EnemyAI __instance, bool destroy)
+        {
+            if (!IsServer || !active || __instance == null || __instance.isEnemyDead) return;
+            var t = Track(__instance);
+            if (t == null || t.Dead) return;
+            var type = __instance.enemyType;
+            if (destroy && type.canBeDestroyed)
+            {
+                // removed: a kill only if something hit it just now (Everything Can Die removes bodies this way)
+                if (Time.time - t.LastHit <= HitWindow) Died(t);
+                else { t.Dead = true; t.Counted = false; dirty = true; Plugin.Log.LogInfo($"{t.Name} left the moon (not a kill)"); }
+            }
+            else if (type.canDie) Died(t);
+        }
+
+        static void Died(Tracked t)
+        {
+            if (t.Dead) return;
+            t.Dead = true;
+            if (t.Ai != null) { t.At = t.Ai.transform.position; t.Outside = t.Ai.isOutside; }
+            t.Counted = t.Ai != null && Counts(t.Ai);
+            killedAll++;
+            if (t.Counted) killedCounted++;
+            Plugin.Log.LogInfo($"Killed: {t.Name}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today");
+            if (t.Ai != null) Drops.For(t);
+            Api.RaiseKilled(t.Ai, t.Counted);
+            dirty = true;
+        }
+
+        /// <summary>Host, every frame: deaths that skipped KillEnemy (a monster's own death code), monsters gone without
+        /// dying, the counts, and the moment the moon is cleared.</summary>
+        internal static void Tick()
+        {
+            if (IsServer && active)
+            {
+                var rm = RoundManager.Instance;
+                if (rm != null) foreach (var e in rm.SpawnedEnemies) if (e != null && !tracked.ContainsKey(e)) Track(e);
+                foreach (var t in tracked.Values.ToList())
+                {
+                    if (t.Dead) continue;
+                    if (t.Ai == null) { t.Dead = true; dirty = true; Plugin.Log.LogInfo($"{t.Name} is gone (not a kill)"); continue; }
+                    t.At = t.Ai.transform.position;
+                    if (t.Ai.isEnemyDead) Died(t);
+                }
+                if (Time.time < nextCount) goto send;
+                nextCount = Time.time + 0.5f;
+                int left = tracked.Values.Count(t => !t.Dead && t.Ai != null && Counts(t.Ai));
+                bool over = Spawning.Over();
+                if (left != Now.Left || over != Now.SpawningOver || killedCounted != Now.Killed) { Now.Left = left; Now.SpawningOver = over; Now.Killed = killedCounted; dirty = true; }
+                if (!Now.Cleared && over && left == 0 && killedCounted > 0 && StartOfRound.Instance != null && StartOfRound.Instance.shipHasLanded && !StartOfRound.Instance.shipIsLeaving)
+                    Clear();
+            }
+            send:
+            if (dirty && IsServer) { dirty = false; Now.Pending = Reward.Pending; Send(null); }
+            AskOnce();
+            Values.Tick();
+        }
+
+        static void Clear()
+        {
+            Now.Cleared = true;
+            Now.Reward = Mathf.RoundToInt(FloorValue * Plugin.ClearRewardPercent.Value / 100f);
+            Reward.Pending += Now.Reward;
+            Plugin.Log.LogInfo($"Moon cleared: {killedCounted} monsters; reward {Now.Reward} (floor scrap today {FloorValue}); waiting at the Company: {Reward.Pending}");
+            Api.RaiseCleared(Now.Reward);
+            dirty = true;
+        }
+
+        // ---------------- messages ----------------
+        static bool hooked, asked;
+        static float askAt;
+
+        [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
+        static void Hook()
+        {
+            var nm = NetworkManager.Singleton;
+            var msg = nm?.CustomMessagingManager;
+            if (msg == null) return;
+            hooked = true; asked = false; askAt = Time.time + 2f;
+            if (nm.IsServer)
+            {
+                Reward.Load();
+                Now = new Tally { Day = day, Pending = Reward.Pending };
+                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => Send(c));
+            }
+            else
+            {
+                Now = new Tally();
+                msg.RegisterNamedMessageHandler(StateMsg, (_, r) => Got(Read(r)));
+                msg.RegisterNamedMessageHandler(ValueMsg, (_, r) => Values.Got(r));
+            }
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
+        static void Unhook()
+        {
+            var msg = NetworkManager.Singleton?.CustomMessagingManager;
+            if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg }) msg.UnregisterNamedMessageHandler(m);
+            hooked = false; tracked.Clear(); active = false; Now = new Tally();
+        }
+
+        static void AskOnce()
+        {
+            if (!hooked || asked || IsServer || Time.time < askAt) return;
+            var nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsConnectedClient) return;
+            asked = true;
+            using (var w = new FastBufferWriter(4, Allocator.Temp)) nm.CustomMessagingManager.SendNamedMessage(AskMsg, NetworkManager.ServerClientId, w);
+        }
+
+        static void Send(ulong? to)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm?.CustomMessagingManager == null || !nm.IsServer) return;
+            Got(Now);   // the host's own screen
+            using (var w = new FastBufferWriter(64, Allocator.Temp))
+            {
+                w.WriteValueSafe(Now.Day); w.WriteValueSafe(Now.Killed); w.WriteValueSafe(Now.Left); w.WriteValueSafe(Now.Reward);
+                w.WriteValueSafe(Now.Pending); w.WriteValueSafe(Now.LastHour); w.WriteValueSafe(Now.OnMoon); w.WriteValueSafe(Now.SpawningOver); w.WriteValueSafe(Now.Cleared);
+                if (to.HasValue) { if (to.Value != NetworkManager.ServerClientId) nm.CustomMessagingManager.SendNamedMessage(StateMsg, to.Value, w); }
+                else ToClients(StateMsg, w);
+            }
+        }
+
+        /// <summary>Host: a message to every other player (never to itself).</summary>
+        internal static void ToClients(string name, FastBufferWriter w)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm?.CustomMessagingManager == null || !nm.IsServer) return;
+            foreach (var id in nm.ConnectedClientsIds.ToList())
+                if (id != NetworkManager.ServerClientId) nm.CustomMessagingManager.SendNamedMessage(name, id, w);
+        }
+
+        static Tally Read(FastBufferReader r)
+        {
+            var c = new Tally();
+            r.ReadValueSafe(out c.Day); r.ReadValueSafe(out c.Killed); r.ReadValueSafe(out c.Left); r.ReadValueSafe(out c.Reward);
+            r.ReadValueSafe(out c.Pending); r.ReadValueSafe(out c.LastHour); r.ReadValueSafe(out c.OnMoon); r.ReadValueSafe(out c.SpawningOver); r.ReadValueSafe(out c.Cleared);
+            return c;
+        }
+
+        static int shownClearedDay = -1;
+
+        /// <summary>Everyone: new counts. The moment a moon is cleared, a tip on every screen.</summary>
+        static void Got(Tally c)
+        {
+            if (!IsServer) Now = c;
+            if (c.Cleared && c.Day != shownClearedDay && c.OnMoon)
+            {
+                shownClearedDay = c.Day;
+                HUDManager.Instance?.DisplayTip("Moon cleared!", c.Reward > 0
+                    ? $"Every monster here is dead. A ${c.Reward} reward waits for the crew at the Company."
+                    : "Every monster here is dead.");
+            }
+        }
+    }
+}

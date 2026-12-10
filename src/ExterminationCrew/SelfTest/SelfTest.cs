@@ -1,0 +1,357 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BepInEx;
+using GameNetcodeStuff;
+using HarmonyLib;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ExterminationCrew
+{
+    /// <summary>Debug builds only (never in a release). With --ec-test, during Modpack Builder's smoke test once the ship has
+    /// landed: which vanilla monsters can hurt players, the moved spawn curves, the last spawn hour, less floor scrap, kills
+    /// (normal, body removed, removed without a hit), drops and their values, the lists (never count, no drop), clearing the
+    /// moon and its reward, the terminal command and the OTHER page, the end-of-day line, and the reward kept in the save.
+    /// With --ec-company (land at the Company): a waiting reward comes down on the dropship.
+    /// The player can't be hurt during the test. Lines start "EC FACT" / "EC PASS" / "EC FAIL"; pictures BepInEx/ec-N-*.png.</summary>
+    internal static class SelfTest
+    {
+        static string[] Args => Environment.GetCommandLineArgs();
+        static bool Has(string a) => Args.Contains(a);
+        static int passes, fails, pictures;
+        static bool guard;
+        static Runner runner;
+
+        internal static void Start(GameObject host)
+        {
+            if (!Has("--ec-test") && !Has("--ec-company")) return;
+            runner = host.AddComponent<Runner>();
+            var h = new Harmony(Plugin.Guid + ".test");
+            h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
+            h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
+            h.Patch(AccessTools.Method(typeof(HUDManager), nameof(HUDManager.FillEndGameStats)), postfix: new HarmonyMethod(typeof(SelfTest), nameof(EndScreen)) { priority = Priority.Last });
+            Fact("test = on");
+        }
+
+        static bool NoHurt() => !guard;
+
+        static bool endChecked;
+        static void EndScreen()
+        {
+            if (endChecked || !Has("--ec-test") || runner == null) return;
+            endChecked = true;
+            runner.StartCoroutine(runner.EndOfDayChecks());
+        }
+
+        static void Fact(string s) => Plugin.Log.LogInfo("EC FACT " + s);
+        static void Check(bool ok, string name, string detail = "")
+        {
+            if (ok) passes++; else fails++;
+            Plugin.Log.LogInfo($"EC {(ok ? "PASS" : "FAIL")} {name}{(detail != "" ? " (" + detail + ")" : "")}");
+            Write();
+        }
+        static void Write() => File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ec-selftest.txt"), $"passed {passes}\nfailed {fails}\n");
+
+        class Runner : MonoBehaviour
+        {
+            bool started;
+
+            void Update()
+            {
+                var sor = StartOfRound.Instance;
+                if (started || sor == null || sor.localPlayerController == null || !sor.shipHasLanded || RoundManager.Instance == null) return;
+                if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
+                started = true;
+                guard = true;
+                StartCoroutine(Reward.AtCompany ? Company() : Moon());
+            }
+
+            static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
+
+            internal IEnumerator Picture(string name)
+            {
+                yield return new WaitForEndOfFrame();
+                var path = Path.Combine(Paths.BepInExRootPath, $"ec-{++pictures}-{name}.png");
+                ScreenCapture.CaptureScreenshot(path);
+                Fact($"picture = {Path.GetFileName(path)}");
+                yield return new WaitForSeconds(0.3f);
+            }
+
+            static IEnumerator Until(Func<bool> f, float secs)
+            {
+                for (float end = Time.time + secs; Time.time < end && !f();) yield return null;
+            }
+
+            static EnemyType TypeOf(string cls)
+            {
+                var t = typeof(EnemyAI).Assembly.GetType(cls);
+                return StartOfRound.Instance.levels.SelectMany(l => l.Enemies.Concat(l.OutsideEnemies).Concat(l.DaytimeEnemies))
+                    .Select(e => e?.enemyType).FirstOrDefault(e => e?.enemyPrefab != null && e.enemyPrefab.GetComponent(t) != null)
+                    ?? Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(e => e?.enemyPrefab != null && e.enemyPrefab.GetComponent(t) != null);
+            }
+
+            static EnemyAI Spawn(string cls, float ahead = 7f)
+            {
+                var et = TypeOf(cls);
+                if (et == null) { Fact("no enemy type for " + cls); return null; }
+                var at = Me.transform.position + Me.transform.forward * ahead;
+                if (UnityEngine.AI.NavMesh.SamplePosition(at, out var hit, 6f, UnityEngine.AI.NavMesh.AllAreas)) at = hit.position;
+                var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et);
+                return r.TryGet(out var no) ? no.GetComponent<EnemyAI>() : null;
+            }
+
+            static List<GrabbableObject> ScrapNear(Vector3 at, float r) =>
+                Object.FindObjectsOfType<GrabbableObject>().Where(g => g.itemProperties.isScrap && Vector3.Distance(g.transform.position, at) < r).ToList();
+
+            static void HitIt(EnemyAI e) { try { e.HitEnemy(1, Me, true, -1); } catch (Exception x) { Fact("hit: " + x.Message); } }
+
+            /// <summary>Kills one monster as a weapon would and returns the scrap it dropped (if any).</summary>
+            IEnumerator KillAndLook(EnemyAI e, bool destroy, bool hit, List<GrabbableObject> dropped)
+            {
+                var before = new HashSet<GrabbableObject>(Object.FindObjectsOfType<GrabbableObject>());
+                var at = e.transform.position;
+                if (hit) HitIt(e);
+                yield return new WaitForSeconds(0.2f);
+                e.KillEnemyOnOwnerClient(destroy);
+                yield return new WaitForSeconds(1.5f);
+                dropped.AddRange(Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g) && Vector3.Distance(g.transform.position, at) < 6f));
+            }
+
+            // =====================================================================================================
+            IEnumerator Moon()
+            {
+                var rm = RoundManager.Instance;
+                Fact($"moon = {StartOfRound.Instance.currentLevel.PlanetName}; last spawn hour {Spawning.LastHour(rm.currentLevel)}; floor value {Hunt.FloorValue}; total {rm.totalScrapValueInLevel}");
+                yield return new WaitForSeconds(3f);
+
+                // ---- which monsters can hurt players (read from their code) ----
+                var all = StartOfRound.Instance.levels.SelectMany(l => l.Enemies.Concat(l.OutsideEnemies).Concat(l.DaytimeEnemies))
+                    .Select(x => x?.enemyType).Where(x => x?.enemyPrefab != null).Distinct().ToList();
+                var verdict = new Dictionary<string, bool>();
+                foreach (var et in all)
+                {
+                    var ai = et.enemyPrefab.GetComponent<EnemyAI>();
+                    if (ai == null) continue;
+                    verdict[ai.GetType().Name] = Harm.CanHurt(ai);
+                }
+                Fact("can hurt: " + string.Join(", ", verdict.Where(v => v.Value).Select(v => v.Key).OrderBy(x => x)));
+                Fact("can't hurt: " + string.Join(", ", verdict.Where(v => !v.Value).Select(v => v.Key).OrderBy(x => x)));
+                foreach (var harmless in new[] { "DoublewingAI", "DocileLocustBeesAI" })
+                    if (verdict.ContainsKey(harmless)) Check(!verdict[harmless], $"{harmless} can't hurt players");
+                foreach (var harmful in new[] { "FlowermanAI", "CrawlerAI", "HoarderBugAI", "JesterAI", "BlobAI", "PufferAI", "CentipedeAI", "NutcrackerEnemyAI", "ForestGiantAI", "MouthDogAI", "SpringManAI", "SandSpiderAI", "BaboonBirdAI", "RadMechAI", "DressGirlAI", "SandWormAI", "MaskedPlayerEnemy", "ButlerEnemyAI", "ClaySurgeonAI", "CaveDwellerAI", "RedLocustBees" })
+                    if (verdict.ContainsKey(harmful)) Check(verdict[harmful], $"{harmful} can hurt players");
+
+                // ---- spawn curves ----
+                var curve = rm.currentLevel.enemySpawnChanceThroughoutDay;
+                float shift = 2f / 18f;
+                var moved = Spawning.Moved(curve, shift, 1f);
+                Check(Mathf.Abs(moved.Evaluate(0f) - curve.Evaluate(shift)) < 0.05f, "the moved curve starts where the moon's is at 8 AM", $"{moved.Evaluate(0f):0.00} vs {curve.Evaluate(shift):0.00}");
+                Check(Mathf.Abs(moved.Evaluate(16f / 18f) - curve.Evaluate(1f)) < 0.05f, "it reaches the moon's midnight value at 10 PM", $"{moved.Evaluate(16f / 18f):0.00} vs {curve.Evaluate(1f):0.00}");
+                Check(Mathf.Abs(Spawning.Moved(curve, 0f, 2f).Evaluate(0.5f) - 2f * curve.Evaluate(0.5f)) < 0.1f, "SpawnAmount 2 doubles the curve");
+                Check(rm.currentLevel.enemySpawnChanceThroughoutDay == curve, "the moon's own curve is back after planning");
+                Check(Mathf.Approximately(rm.scrapAmountMultiplier, 1f), "the game's scrap amount setting is back after the floor scrap", rm.scrapAmountMultiplier.ToString());
+                Check(Hunt.FloorValue > 0, "the floor scrap's worth is known", Hunt.FloorValue.ToString());
+                Check(Spawning.LastHour(rm.currentLevel) == 22, "the last spawn hour is 10 PM by default");
+                var was = Plugin.MoonSpawnHours.Value;
+                Plugin.MoonSpawnHours.Value = $"Titan = 23, {StartOfRound.Instance.currentLevel.PlanetName} = 19";
+                Check(Spawning.LastHour(rm.currentLevel) == 19, "a moon's own last spawn hour beats the default", Plugin.MoonSpawnHours.Value);
+                Plugin.MoonSpawnHours.Value = was;
+
+                // ---- kills ----
+                yield return new WaitForSeconds(1f);
+                int k0 = Hunt.Now.Killed;
+                float total0 = rm.totalScrapValueInLevel;
+                var bug = Spawn("HoarderBugAI");
+                yield return new WaitForSeconds(2f);
+                Check(bug != null && Hunt.All.Any(t => t.Ai == bug), "a new monster is on the host's list");
+                Check(bug != null && Hunt.Counts(bug), "a Hoarding bug counts");
+                Check(Hunt.Now.Left >= 1, "monsters left counts it", Hunt.Now.Left.ToString());
+                var drops = new List<GrabbableObject>();
+                if (bug != null) yield return KillAndLook(bug, false, true, drops);
+                Check(Hunt.Now.Killed == k0 + 1, "killing it counts", $"{k0} → {Hunt.Now.Killed}");
+                Check(drops.Count == 1, "it dropped one piece of scrap", drops.Count.ToString());
+                if (drops.Count > 0)
+                {
+                    var g = drops[0];
+                    Check(g.scrapValue >= Plugin.TierMin[1].Value && g.scrapValue <= Plugin.TierMax[1].Value, "worth a tier 1 drop", $"{g.itemProperties.itemName} {g.scrapValue}");
+                    Check(Names.Split(Plugin.TierItems[1].Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName)), "from tier 1's vanilla list", g.itemProperties.itemName);
+                    Check(Mathf.Abs(rm.totalScrapValueInLevel - total0 - g.scrapValue) < 0.5f, "added to the moon's total", $"{total0} → {rm.totalScrapValueInLevel}");
+                    Me.TeleportPlayer(g.transform.position + Vector3.back * 2f);
+                    yield return new WaitForSeconds(0.5f);
+                    Me.gameplayCamera.transform.LookAt(g.transform.position);
+                    yield return Picture("drop");
+                }
+
+                // the body removed at once (Everything Can Die does this)
+                var thumper = Spawn("CrawlerAI");
+                yield return new WaitForSeconds(2f);
+                drops.Clear();
+                int k1 = Hunt.Now.Killed;
+                if (thumper != null) yield return KillAndLook(thumper, true, true, drops);
+                Check(Hunt.Now.Killed == k1 + 1, "a kill that removes the body counts", $"{k1} → {Hunt.Now.Killed}");
+                Check(drops.Count == 1 && drops[0].scrapValue >= Plugin.TierMin[2].Value && drops[0].scrapValue <= Plugin.TierMax[2].Value, "a Thumper drops tier 2 scrap", drops.Count > 0 ? $"{drops[0].itemProperties.itemName} {drops[0].scrapValue}" : "nothing");
+
+                // removed without a hit: it left, no kill, no drop
+                var spider = Spawn("SandSpiderAI");
+                yield return new WaitForSeconds(2f);
+                drops.Clear();
+                int k2 = Hunt.Now.Killed, left2 = Hunt.Now.Left;
+                if (spider != null) yield return KillAndLook(spider, true, false, drops);
+                yield return new WaitForSeconds(0.6f);
+                Check(Hunt.Now.Killed == k2 && drops.Count == 0, "a monster removed without being hit is no kill and drops nothing", $"killed {k2} → {Hunt.Now.Killed}, drops {drops.Count}");
+                Check(Hunt.Now.Left == left2 - 1, "and it's no longer left to kill", $"{left2} → {Hunt.Now.Left}");
+
+                // harmless: doesn't count, still drops tier 0
+                var bird = Spawn("DoublewingAI");
+                yield return new WaitForSeconds(2f);
+                Check(bird != null && !Hunt.Counts(bird), "a Manticoil doesn't count (it can't hurt anyone)");
+                drops.Clear();
+                int k3 = Hunt.Now.Killed;
+                if (bird != null) yield return KillAndLook(bird, false, true, drops);
+                Check(Hunt.Now.Killed == k3, "killing it doesn't add to the count");
+                Check(drops.Count == 1 && drops[0].scrapValue <= Plugin.TierMax[0].Value, "it still drops tier 0 scrap", drops.Count > 0 ? $"{drops[0].itemProperties.itemName} {drops[0].scrapValue}" : "nothing");
+
+                // the lists
+                var noDrop = Plugin.NoDrop.Value;
+                Plugin.NoDrop.Value = noDrop + ", Hoarding bug";
+                var bug2 = Spawn("HoarderBugAI");
+                yield return new WaitForSeconds(2f);
+                drops.Clear();
+                if (bug2 != null) yield return KillAndLook(bug2, false, true, drops);
+                Check(drops.Count == 0, "a monster on the no-drop list drops nothing", drops.Count.ToString());
+                Plugin.NoDrop.Value = noDrop;
+                var never = Plugin.Blacklist.Value;
+                Plugin.Blacklist.Value = never + ", hoardingbug";
+                var bug3 = Spawn("HoarderBugAI");
+                yield return new WaitForSeconds(1f);
+                Check(bug3 != null && !Hunt.Counts(bug3), "a monster on the never-count list doesn't count (names as the game writes them, any spacing)");
+                Plugin.Blacklist.Value = never;
+                Check(bug3 != null && Hunt.Counts(bug3), "it counts again when taken off the list");
+                Plugin.AlwaysCount.Value = "Manticoil";
+                var bird2 = Spawn("DoublewingAI");
+                yield return new WaitForSeconds(1f);
+                Check(bird2 != null && Hunt.Counts(bird2), "the always-count list makes a harmless monster count");
+                Plugin.AlwaysCount.Value = "";
+                yield return new WaitForSeconds(1f);
+                foreach (var e in new[] { bug3, bird2 }) if (e != null) { HitIt(e); e.KillEnemyOnOwnerClient(); }
+                yield return new WaitForSeconds(1f);
+
+                // ---- the last spawn hour: nothing new is planned from 10 PM ----
+                int hourWas = rm.currentHour;
+                int occupiedBefore = rm.allEnemyVents.Count(v => v.occupied);
+                rm.currentHour = 22 - 6;
+                rm.PlotOutEnemiesForNextHour();
+                Check(rm.enemySpawnTimes.Count == 0 && rm.allEnemyVents.Count(v => v.occupied) == occupiedBefore, "no inside monsters are planned from 10 PM", $"{rm.enemySpawnTimes.Count} times, vents {occupiedBefore} → {rm.allEnemyVents.Count(v => v.occupied)}");
+                int outsideBefore = rm.SpawnedEnemies.Count;
+                rm.currentHour = 22 - 6 + 1;
+                rm.SpawnEnemiesOutside(); rm.SpawnDaytimeEnemiesOutside();
+                Check(rm.SpawnedEnemies.Count == outsideBefore, "no outside monsters spawn after 10 PM", $"{outsideBefore} → {rm.SpawnedEnemies.Count}");
+
+                // ---- clearing the moon: past the last hour, every counted monster dead ----
+                foreach (var v in rm.allEnemyVents) v.occupied = false;
+                rm.currentHour = 22 - 6;   // the game's spawn loop waits for the clock to catch up: nothing more spawns
+                yield return new WaitForSeconds(1f);
+                Check(Spawning.Over(), "spawning is over");
+                int pending0 = Reward.Pending;
+                for (int round = 0; round < 6 && Hunt.Now.Left > 0; round++)
+                {
+                    foreach (var t in Hunt.All.Where(t => !t.Dead && t.Ai != null && Hunt.Counts(t.Ai)).ToList()) { HitIt(t.Ai); t.Ai.KillEnemyOnOwnerClient(); }
+                    yield return new WaitForSeconds(2f);
+                }
+                yield return new WaitForSeconds(1f);
+                Check(Hunt.Now.Cleared, "the moon is cleared when every counted monster is dead", $"left {Hunt.Now.Left}, killed {Hunt.Now.Killed}");
+                Check(Hunt.Now.Reward == Hunt.FloorValue && Reward.Pending == pending0 + Hunt.FloorValue, "the reward is the floor scrap's worth again", $"reward {Hunt.Now.Reward}, floor {Hunt.FloorValue}, waiting {Reward.Pending}");
+                var tip = HUDManager.Instance.tipsPanelHeader != null ? HUDManager.Instance.tipsPanelHeader.text : "";
+                Check(tip.Contains("cleared"), "everyone sees a tip", tip);
+                yield return Picture("cleared-tip");
+
+                // ---- the terminal ----
+                var term = Object.FindObjectOfType<Terminal>();
+                var text = TerminalCommand.Text();
+                Fact("monsters page:" + text.Replace("\n", " | "));
+                Check(text.Contains("Monsters killed today: " + Hunt.Now.Killed) && text.Contains("MOON CLEARED"), "MONSTERS shows the kills and the clear");
+                Me.TeleportPlayer(term.terminalTrigger.transform.position + Vector3.up * 0.1f);
+                yield return new WaitForSeconds(0.5f);
+                try { term.terminalTrigger.Interact(Me.transform); } catch (Exception x) { Fact("terminal not opened: " + x.Message); }
+                yield return new WaitForSeconds(2.5f);
+                term.screenText.text += "monsters"; term.textAdded = "monsters".Length;
+                var node = term.ParsePlayerSentence();
+                Check(node != null && node.displayText.Contains("EXTERMINATION CREW"), "typing MONSTERS on the terminal opens the page");
+                if (node != null) term.LoadNewNode(node);
+                yield return new WaitForSeconds(1.5f);
+                yield return Picture("terminal-monsters");
+                var other = term.terminalNodes.allKeywords.FirstOrDefault(k => k.word == "other")?.specialKeywordResult;
+                if (other != null)
+                {
+                    term.LoadNewNode(other);
+                    yield return new WaitForSeconds(1.5f);
+                    Check(term.currentText.Contains(">MONSTERS"), "the OTHER page lists MONSTERS");
+                    yield return Picture("terminal-other");
+                }
+                try { term.QuitTerminal(); } catch { }
+                yield return new WaitForSeconds(1f);
+                Fact("moon part done; the smoke test takes off next (end-of-day checks follow)");
+                guard = false;
+                Write();
+            }
+
+            /// <summary>After take-off: the end-of-day line, then (in orbit) the reward kept in the save.</summary>
+            internal IEnumerator EndOfDayChecks()
+            {
+                yield return new WaitForSeconds(2.5f);
+                var line = Object.FindObjectsOfType<TMPro.TextMeshProUGUI>(true).FirstOrDefault(t => t.name == "ExterminationCrewLine");
+                Check(line != null && line.gameObject.activeInHierarchy && line.text.Contains("Monsters killed: " + Hunt.Now.Killed), "the end-of-day screen shows the kills", line != null ? line.text : "no line");
+                Check(line != null && line.font == HUDManager.Instance.statsUIElements.quotaNumerator.font, "in the game's own font");
+                yield return Picture("end-of-day");
+                for (float t = 0; t < 40 && !StartOfRound.Instance.inShipPhase; t += 1f) yield return new WaitForSeconds(1f);
+                yield return new WaitForSeconds(4f);
+                GameNetworkManager.Instance.SaveGame();
+                yield return new WaitForSeconds(1f);
+                int saved = ES3.Load("ExterminationCrew_Reward", GameNetworkManager.Instance.currentSaveFileName, -1);
+                Check(saved == Reward.Pending && saved > 0, "the waiting reward is in the save", $"saved {saved}, waiting {Reward.Pending}");
+                Reward.Pending = 0;
+                Reward.Load();
+                Check(Reward.Pending == saved, "and read back from it", Reward.Pending.ToString());
+                Fact($"done: passed {passes}, failed {fails}");
+                Write();
+            }
+
+            // =====================================================================================================
+            IEnumerator Company()
+            {
+                yield return new WaitForSeconds(3f);
+                Reward.Pending = 400;
+                Fact("a $400 reward is waiting; the dropship should come within about 20 seconds");
+                var ship = Object.FindObjectOfType<ItemDropship>();
+                Check(ship != null, "the Company has a dropship");
+                if (ship == null) { Write(); yield break; }
+                yield return Until(() => ship.shipLanded, 90f);
+                Check(ship.shipLanded, "the dropship lands at the Company for the reward alone");
+                yield return new WaitForSeconds(1f);
+                var before = new HashSet<GrabbableObject>(Object.FindObjectsOfType<GrabbableObject>());
+                ship.TryOpeningShip();
+                yield return new WaitForSeconds(3f);
+                var came = Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g)).ToList();
+                Fact("delivered: " + string.Join(", ", came.Select(g => $"{g.itemProperties.itemName} {g.scrapValue}")));
+                Check(came.Count == Reward.Split(400).Count && came.Sum(g => g.scrapValue) == 400, "it brings scrap worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)}");
+                Check(came.All(g => Names.Split(Plugin.RewardItems.Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName))), "all from the reward list");
+                Check(Reward.Pending == 0, "nothing waits any more", Reward.Pending.ToString());
+                if (came.Count > 0)
+                {
+                    Me.TeleportPlayer(came[0].transform.position + Vector3.back * 3f + Vector3.up * 0.2f);
+                    yield return new WaitForSeconds(0.6f);
+                    Me.gameplayCamera.transform.LookAt(came[0].transform.position);
+                    yield return Picture("reward-delivered");
+                }
+                // not on the moon: the terminal says so, with nothing waiting
+                Check(TerminalCommand.Text().Contains("aren't on a moon"), "MONSTERS at the Company says you aren't on a moon");
+                Fact($"done: passed {passes}, failed {fails}");
+                guard = false;
+                Write();
+            }
+        }
+    }
+}

@@ -1,0 +1,132 @@
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ExterminationCrew
+{
+    /// <summary>Extermination Crew: every monster you kill drops vanilla scrap, less scrap lies on the floor, monsters stop
+    /// spawning at a set hour (10 PM by default, and the day's spawns start earlier to match), and a crew that kills every
+    /// monster on a moon gets a reward about the moon's scrap value again, delivered by dropship at the Company.
+    /// The host runs the hunt; everyone sees the counts on the terminal (<c>monsters</c>) and at the end of the day.</summary>
+    [BepInPlugin(Guid, Name, Version)]
+    [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.1.0";
+        internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
+        internal static ManualLogSource Log;
+        internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay;
+        internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
+        internal static ConfigEntry<float> FloorScrap, SpawnAmount;
+        internal static ConfigEntry<string> MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems;
+        internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
+        internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
+        internal static ConfigEntry<int> UnknownTier;
+
+        internal static bool On => Enabled == null || Enabled.Value;
+
+        // The Friends Pack drop table she approved (Question 34, 2026-12-08), by the monsters' own names
+        // (friends-pack/getlootforkills-draft-2026-12-05.cfgblock): five tiers by how dangerous a monster is.
+        static readonly string[] DefaultTiers =
+        {
+            "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy",
+            "BellCrab, KamikazieBug, MysteryButton, SCP939, scp1507Alpha, scp1507, SCP3166, Roller, BigMouth, Peeper, ButlerBees, LavaStingray, AquaStingray, Honeystinger, OilStingray, CryoStingray, CorpseCrawler, Baboonhawk, Blob, CadaverGrowths, Centipede, RedLocustBees, Hoardingbug, Lasso, Puffer, Stingray, Prototax, Cleaner",
+            "Chair, Locker, BagpipeGhost, HarpGhost, EnforcerGhost, Bruce, Nemo, MantisShrimp, Spring, MobileTurret, RollingGiant, SCP106, SCP3231, SCP4271, SCP053, scp173, SCP682, BloodWitch, Skull, Menstalker, SoulDevourerInside, SoulDevourer, CountryRoadCreature, Tourist, VoodooEnemy, BigEyes, Thing, DroopMan, IceLeviathan, Arachnohead, Smile, Creaker, InfectedBunkerSpider, Gildedjester, CosmicFlowerman, Snatcher, Masked, DarkSpring, BushWolf, Butler, CadaverBloom, Maneater, ClaySurgeon, Crawler, Flowerman, GiantKiwi, MouthDog, Nutcracker, Redpill, BunkerSpider, CoilCrab, Aloe, WalkerTurret",
+            "TheFiend, NutSlayer, VileVendingMachine, Shyguy, Cabinet, Floatinghead, Hailey, Assimilatedemployee, Emma, Elder, Girl, ForestGiant, Jester, Feiopar, RadMech, EarthLeviathan, Ogopogo",
+            "Scary",
+        };
+        // Vanilla scrap only (her words: "entirely consists of vanilla scrap"), cheap junk at the bottom, treasure at the top.
+        static readonly string[] DefaultItems =
+        {
+            "Rubber Ducky, Toothpaste, Pill bottle, Plastic fish, Whoopie cushion, Hair brush",
+            "Teeth, Big bolt, Metal sheet, Bottles, Egg beater, Dust pan, Toy cube",
+            "Large axle, V-type engine, Chemical jug, Laser pointer, Magnifying glass, Old phone, Steering wheel",
+            "Golden cup, Fancy lamp, Painting, Perfume bottle, Ring, Cash register",
+            "Gold bar, Golden cup, Fancy lamp",
+        };
+        // about 5, 20, 50, 95 and 175 credits a kill, as in Question 34
+        static readonly int[] DefaultMin = { 3, 12, 35, 70, 130 }, DefaultMax = { 8, 28, 65, 120, 220 };
+
+        void Awake()
+        {
+            Log = Logger;
+            Enabled = Config.Bind("General", "Enabled", true,
+                "Everything this mod does. Off: kills drop nothing, scrap and spawns are the game's own, and nothing is counted. The host's setting counts.");
+            ShowEndOfDay = Config.Bind("General", "ShowOnEndOfDayScreen", true,
+                "Show how many monsters the crew killed on the end-of-day screen.");
+
+            FloorScrap = Config.Bind("Scrap", "FloorScrap", 0.5f, new ConfigDescription(
+                "How much scrap lies on the floor of a moon, as a share of the game's own amount (0.5 = half; kills make up the rest). 1 = the game's own. The host's setting counts.",
+                new AcceptableValueRange<float>(0f, 2f)));
+            Drops = Config.Bind("Scrap", "KillsDropScrap", true, "Every monster killed drops one piece of vanilla scrap, worth more the more dangerous the monster (tiers below).");
+
+            LastSpawnHour = Config.Bind("Spawning", "LastSpawnHour", 22, new ConfigDescription(
+                "The last hour of the day monsters spawn (24-hour clock: 22 = 10 PM), so every moon has a set number of monsters to kill. The day's spawns are moved earlier to match: with 22 they come two hours sooner than usual. 24 = the game's own (spawns until midnight, and a moon can't be cleared). The host's setting counts.",
+                new AcceptableValueRange<int>(8, 24)));
+            MoonSpawnHours = Config.Bind("Spawning", "LastSpawnHourPerMoon", "",
+                "LastSpawnHour for single moons, which beats the one above. Moon name = hour, separated by commas, e.g. \"Experimentation = 20, Titan = 23\".");
+            SpawnAmount = Config.Bind("Spawning", "SpawnAmount", 1f, new ConfigDescription(
+                "How many monsters spawn, as a share of the game's own amount (1 = the game's own, 2 = about twice as many). The host's setting counts.",
+                new AcceptableValueRange<float>(0.25f, 4f)));
+
+            Blacklist = Config.Bind("Counting", "NeverCount", "Red Locust Bees, Butler Bees",
+                "Monsters that never count towards clearing a moon (they still drop scrap when killed). Names as the game or their mod calls them, or as their scan says, separated by commas; spaces and capitals don't matter. Monsters that can't hurt anyone, and monsters that can't be killed, never count anyway.");
+            AlwaysCount = Config.Bind("Counting", "AlwaysCount", "",
+                "Monsters that count even though this mod thinks they can't hurt anyone (it reads each monster's code for attacks on players). They still have to be killable.");
+
+            ClearRewardPercent = Config.Bind("Reward", "ClearRewardPercent", 100, new ConfigDescription(
+                "Kill every monster on a moon and the crew earns a reward worth this share of the scrap that moon had on its floor today (100 = the same again). It arrives by dropship the next time you land at the Company. 0 = no reward. The host's setting counts.",
+                new AcceptableValueRange<int>(0, 300)));
+            RewardItems = Config.Bind("Reward", "RewardItems", "Gold bar, Golden cup, Fancy lamp, Painting, Ring, Perfume bottle",
+                "Which vanilla scrap the reward comes as (the reward is split between a few of them).");
+
+            NoDrop = Config.Bind("Drops", "NoDrop", "Dingu, TourBus, SparkTower, Duck",
+                "Monsters that drop nothing (pets and hazards).");
+            UnknownTier = Config.Bind("Drops", "UnknownMonsterTier", -1, new ConfigDescription(
+                "Tier for a monster in none of the lists. -1 = from the game's own danger rating (its power level).",
+                new AcceptableValueRange<int>(-1, 4)));
+            for (int t = 0; t < 5; t++)
+            {
+                string s = "Drops - Tier " + t;
+                TierMonsters[t] = Config.Bind(s, "Monsters", DefaultTiers[t], $"Monsters in tier {t} (0 = harmless, 4 = the deadliest).");
+                TierItems[t] = Config.Bind(s, "Items", DefaultItems[t], "Vanilla scrap a kill in this tier can drop (one of them, at random).");
+                TierMin[t] = Config.Bind(s, "MinValue", DefaultMin[t], new ConfigDescription("Least a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
+                TierMax[t] = Config.Bind(s, "MaxValue", DefaultMax[t], new ConfigDescription("Most a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
+            }
+
+            LethalConfigSupport.TryRegister(Config, Description, Logger,
+                "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Drops/UnknownMonsterTier",
+                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
+                "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
+                "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
+                "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
+                "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue");
+            LobbyCompat.TryRegister(Logger);
+            var harmony = new Harmony(Guid);
+            harmony.PatchAll(typeof(Hunt));
+            harmony.PatchAll(typeof(Spawning));
+            harmony.PatchAll(typeof(Reward));
+            harmony.PatchAll(typeof(TerminalCommand));
+            harmony.PatchAll(typeof(EndOfDay));
+            var go = new GameObject("ExterminationCrew") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(go);
+            go.AddComponent<Ticker>();
+#if DEBUG
+            SelfTest.Start(go);
+#endif
+            Log.LogInfo($"{Name} {Version} loaded{(On ? "" : "; it's turned off in the settings")}");
+        }
+    }
+
+    /// <summary>Runs every frame: the host watches the monsters.</summary>
+    internal class Ticker : MonoBehaviour
+    {
+        static Ticker me;
+        void Awake() { me = this; }
+        public static void Run(System.Collections.IEnumerator c) { if (me != null) me.StartCoroutine(c); }
+        void Update() { Hunt.Tick(); }
+    }
+}

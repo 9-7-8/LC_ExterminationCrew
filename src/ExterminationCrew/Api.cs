@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ExterminationCrew
+{
+    /// <summary>Extermination Crew's public API, for other mods (new monsters, rewards, displays). Best effort stability:
+    /// documented, may change before 1.0. Everything that changes the hunt runs on the host; the counts are readable
+    /// everywhere. Soft-depend on "nine78.exterminationcrew" and touch these types only when it's installed.</summary>
+    public static class Api
+    {
+        /// <summary>The mod's version.</summary>
+        public static string Version => Plugin.Version;
+
+        // ---------------- reading ----------------
+        /// <summary>Monsters killed today that count towards clearing the moon (everyone's computer).</summary>
+        public static int KilledToday => Hunt.Now.Killed;
+        /// <summary>Monsters alive now that count (everyone's computer).</summary>
+        public static int MonstersLeft => Hunt.Now.Left;
+        /// <summary>No more monsters will spawn today (everyone's computer).</summary>
+        public static bool SpawningOver => Hunt.Now.SpawningOver;
+        /// <summary>The crew cleared today's moon (everyone's computer).</summary>
+        public static bool MoonCleared => Hunt.Now.Cleared;
+        /// <summary>Credits' worth of scrap waiting for the next dropship at the Company (everyone's computer).</summary>
+        public static int RewardWaiting => Hunt.Now.Pending;
+        /// <summary>The last spawn hour on a moon (24-hour clock; 24 = the game's own, no cut-off).</summary>
+        public static int LastSpawnHour(SelectableLevel moon) => Spawning.LastHour(moon);
+        /// <summary>Would this monster count towards clearing the moon, as things stand now? (host)</summary>
+        public static bool Counts(EnemyAI monster) => Hunt.Counts(monster);
+        /// <summary>The drop tier (0 to 4) this monster has. (host)</summary>
+        public static int Tier(EnemyAI monster) => Drops.Tier(monster);
+
+        // ---------------- changing (host) ----------------
+        /// <summary>Give monsters of this name (enemyName) a drop tier, 0 to 4, ahead of the settings' lists.</summary>
+        public static void SetTier(string enemyName, int tier) => tiers[Names.Norm(enemyName)] = Mathf.Clamp(tier, 0, 4);
+        /// <summary>Make monsters of this name count even if this mod thinks they can't hurt anyone.</summary>
+        public static void AlwaysCount(string enemyName) => alwaysCount.Add(Names.Norm(enemyName));
+        /// <summary>Count this monster as killable even though its enemyType.canDie is false (it has its own way to die).</summary>
+        public static void Killable(string enemyName) => killable.Add(Names.Norm(enemyName));
+        /// <summary>Add to the reward waiting at the Company.</summary>
+        public static void AddReward(int credits) { if (credits > 0) Reward.Pending += credits; }
+
+        // ---------------- events ----------------
+        /// <summary>A monster died (host). Bool: it counted towards clearing the moon.</summary>
+        public static event Action<EnemyAI, bool> MonsterKilled;
+        /// <summary>A killed monster dropped its scrap (host). The item may be null if nothing dropped.</summary>
+        public static event Action<EnemyAI, GrabbableObject> ScrapDropped;
+        /// <summary>The crew cleared the moon (host). Int: the reward added.</summary>
+        public static event Action<int> MoonClearedEvent;
+        /// <summary>The dropship brought the reward at the Company (host). Int: what it was worth.</summary>
+        public static event Action<int> RewardDelivered;
+
+        static readonly Dictionary<string, int> tiers = new Dictionary<string, int>();
+        static readonly HashSet<string> alwaysCount = new HashSet<string>(), killable = new HashSet<string>();
+
+        internal static int TierOf(EnemyAI e) { foreach (var n in Names.Of(e)) if (tiers.TryGetValue(n, out int t)) return t; return -1; }
+        internal static bool CountsAnyway(EnemyAI e) { foreach (var n in Names.Of(e)) if (alwaysCount.Contains(n)) return true; return false; }
+        internal static bool KillableAnyway(EnemyAI e) { foreach (var n in Names.Of(e)) if (killable.Contains(n)) return true; return false; }
+
+        static void Safe(Action a, string what) { try { a(); } catch (Exception x) { Plugin.Log.LogWarning($"A mod listening to {what} failed: {x.Message}"); } }
+        internal static void RaiseKilled(EnemyAI e, bool counted) { if (MonsterKilled != null) Safe(() => MonsterKilled(e, counted), nameof(MonsterKilled)); }
+        internal static void RaiseDropped(EnemyAI e, GrabbableObject g) { if (ScrapDropped != null) Safe(() => ScrapDropped(e, g), nameof(ScrapDropped)); }
+        internal static void RaiseCleared(int reward) { if (MoonClearedEvent != null) Safe(() => MoonClearedEvent(reward), nameof(MoonClearedEvent)); }
+        internal static void RaiseDelivered(int worth) { if (RewardDelivered != null) Safe(() => RewardDelivered(worth), nameof(RewardDelivered)); }
+    }
+}
