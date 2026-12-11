@@ -121,6 +121,8 @@ namespace ExterminationCrew
             static List<GrabbableObject> ScrapNear(Vector3 at, float r) =>
                 Object.FindObjectsOfType<GrabbableObject>().Where(g => g.itemProperties.isScrap && Vector3.Distance(g.transform.position, at) < r).ToList();
 
+            static bool IsMask(GrabbableObject g) => g.itemProperties != null && (g.itemProperties.itemName == "Comedy" || g.itemProperties.itemName == "Tragedy");
+
             static void HitIt(EnemyAI e) { try { e.HitEnemy(1, Me, true, -1); } catch (Exception x) { Fact("hit: " + x.Message); } }
 
             /// <summary>Kills one monster as a weapon would and returns the scrap it dropped (if any).</summary>
@@ -132,7 +134,7 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(0.2f);
                 e.KillEnemyOnOwnerClient(destroy);
                 yield return new WaitForSeconds(1.5f);
-                dropped.AddRange(Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g) && Vector3.Distance(g.transform.position, at) < 6f));
+                dropped.AddRange(Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g) && !(g is MonsterBody) && !IsMask(g) && Vector3.Distance(g.transform.position, at) < 6f));
             }
 
             // =====================================================================================================
@@ -228,6 +230,73 @@ namespace ExterminationCrew
                 if (bird != null) yield return KillAndLook(bird, false, true, drops);
                 Check(Hunt.Now.Killed == k3, "killing it doesn't add to the count");
                 Check(drops.Count == 1 && drops[0].scrapValue <= Plugin.TierMax[0].Value, "it still drops tier 0 scrap", drops.Count > 0 ? $"{drops[0].itemProperties.itemName} {drops[0].scrapValue}" : "nothing");
+
+                // ---- bodies (5hx): the monster's own model, carried back and sold ----
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 1.5f);
+                MonsterBody BodyOf(EnemyType et) => MonsterBody.All.FirstOrDefault(b => b != null && et != null && b.Kind == Kinds.Of(et));
+                var bugBody = BodyOf(TypeOf("HoarderBugAI"));
+                Check(bugBody != null, "a killed Hoarding bug left its body");
+                if (bugBody != null)
+                {
+                    var parts = bugBody.GetComponentsInChildren<MeshRenderer>().Count(r => r.transform.parent != null && r.transform.parent.name == "Parts");
+                    Fact($"bug body: {bugBody.itemProperties.itemName}, ${bugBody.scrapValue}, {parts} parts, size {bugBody.Size}, weight {(bugBody.itemProperties.weight - 1f) * 105f:0} lb, two hands {bugBody.itemProperties.twoHanded}");
+                    Check(parts > 0, "the body is made of the monster's own model", parts.ToString());
+                    Check(bugBody.itemProperties.itemName == "Hoarding bug body" || bugBody.itemProperties.itemName.EndsWith(" body"), "it's named after the monster", bugBody.itemProperties.itemName);
+                    Check(bugBody.itemProperties.twoHanded && Mathf.Abs((bugBody.itemProperties.weight - 1f) * 105f - 50f) < 1f, "Sell Bodies' weight and hands (50 lb, two hands)");
+                    float m = Plugin.BodyMultiplier.Value * (1f + (rm.currentLevel.maxEnemyPowerCount + rm.currentLevel.maxOutsideEnemyPowerCount - 10) / 100f) * rm.scrapValueMultiplier * 2.5f;
+                    Check(bugBody.scrapValue >= (int)(55 * m) && bugBody.scrapValue <= (int)(90 * m), "worth Sell Bodies' price for it, with the multipliers", $"{bugBody.scrapValue} (x{m:0.00})");
+                    Check(Mathf.Max(bugBody.Size.x, bugBody.Size.y, bugBody.Size.z) <= Plugin.BodyMaxSize.Value + 0.01f, "no bigger than BodyMaxSize", bugBody.Size.ToString());
+                    Check(bugBody.itemProperties.isScrap && bugBody.IsSpawned, "it's scrap everyone has");
+                    Bodies.BeforeSave();
+                    bool asListed = bugBody.itemProperties == MonsterBody.BaseItem && StartOfRound.Instance.allItemsList.itemsList.Contains(bugBody.itemProperties);
+                    int saved = bugBody.GetItemDataToSave();
+                    Bodies.AfterSave();
+                    Check(asListed && saved == bugBody.Kind && bugBody.itemProperties != MonsterBody.BaseItem, "the ship saves it (as the listed item, with its kind)", $"{asListed} {saved}");
+                    yield return LookAt(bugBody.transform.position, standFrom);
+                    yield return Picture("bug-body");
+                    Me.gameplayCamera.transform.localRotation = Quaternion.identity;
+                }
+                var thumperBody = BodyOf(TypeOf("CrawlerAI"));
+                Check(thumperBody != null && thumperBody.GetComponentsInChildren<MeshRenderer>().Length > 1, "a monster removed as it died still leaves its body (its look kept at the kill)");
+                var birdBody = BodyOf(TypeOf("DoublewingAI"));
+                Check(birdBody != null && !birdBody.itemProperties.twoHanded, "a Manticoil's body takes one hand");
+                // a body loaded with the ship: only its kind is known, it takes the monster's resting look
+                var loaded = Object.Instantiate(MonsterBody.Prefab, Me.transform.position + Me.transform.forward * 2f + Vector3.up, Quaternion.identity, rm.spawnedScrapContainer).GetComponent<MonsterBody>();
+                loaded.LoadItemSaveData(Kinds.Of(TypeOf("FlowermanAI") ?? TypeOf("HoarderBugAI")));
+                loaded.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
+                yield return new WaitForSeconds(1f);
+                Check(loaded.GetComponentsInChildren<MeshRenderer>().Length > 1 && loaded.itemProperties != MonsterBody.BaseItem, "a body loaded with the ship takes its monster's look", loaded.itemProperties.itemName);
+                yield return LookAt(loaded.transform.position, standFrom);
+                yield return Picture("loaded-body");
+                Me.gameplayCamera.transform.localRotation = Quaternion.identity;
+                // big monsters are shrunk to carry
+                var dog = Spawn("MouthDogAI", 6f);
+                yield return new WaitForSeconds(2f);
+                if (dog == null || dog.isEnemyDead) { Fact("the test's Eyeless Dog vanished; a second one"); dog = Spawn("MouthDogAI", 5f); yield return new WaitForSeconds(2f); }
+                if (dog != null) { HitIt(dog); yield return new WaitForSeconds(0.2f); dog.KillEnemyOnOwnerClient(); }
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 1.5f);
+                var dogBody = BodyOf(TypeOf("MouthDogAI"));
+                Check(dogBody != null && Mathf.Max(dogBody.Size.x, dogBody.Size.y, dogBody.Size.z) <= Plugin.BodyMaxSize.Value + 0.01f, "an Eyeless Dog's body is shrunk to a size you can carry", dogBody != null ? dogBody.Size.ToString() : "none");
+                if (dogBody != null) { yield return LookAt(dogBody.transform.position, standFrom); yield return Picture("dog-body"); Me.gameplayCamera.transform.localRotation = Quaternion.identity; }
+                // Masked: the mask
+                var masked = Spawn("MaskedPlayerEnemy");
+                yield return new WaitForSeconds(2f);
+                var masksBefore = new HashSet<GrabbableObject>(Object.FindObjectsOfType<GrabbableObject>().Where(IsMask));
+                if (masked != null) { HitIt(masked); yield return new WaitForSeconds(0.2f); masked.KillEnemyOnOwnerClient(); }
+                yield return new WaitForSeconds(2f);
+                var newMasks = Object.FindObjectsOfType<GrabbableObject>().Where(g => IsMask(g) && !masksBefore.Contains(g)).ToList();
+                if (masked != null) Check(newMasks.Count == 1 && newMasks[0].scrapValue > 0, "a killed Masked leaves its mask", newMasks.Count > 0 ? $"{newMasks[0].itemProperties.itemName} {newMasks[0].scrapValue}" : "none");
+                if (masked != null) Check(((MaskedPlayerEnemy)masked).maskTypes.All(x => x == null || !x.activeSelf), "and the mask is off its face");
+                // off: no body
+                Plugin.BodiesOn.Value = false;
+                var bug4 = Spawn("HoarderBugAI");
+                yield return new WaitForSeconds(2f);
+                int bodies0 = MonsterBody.All.Count;
+                if (bug4 != null) { HitIt(bug4); yield return new WaitForSeconds(0.2f); bug4.KillEnemyOnOwnerClient(); }
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 1f);
+                Check(MonsterBody.All.Count == bodies0, "KillsLeaveBodies off: no body");
+                Plugin.BodiesOn.Value = true;
+                Fact("bodies now: " + string.Join(", ", MonsterBody.All.Where(b => b != null).Select(b => b.itemProperties.itemName + " $" + b.scrapValue)));
 
                 // the lists
                 var noDrop = Plugin.NoDrop.Value;
@@ -351,6 +420,10 @@ namespace ExterminationCrew
                 if (bug != null) yield return KillAndLook(bug, false, true, drops);
                 Check(Hunt.Now.Killed >= 1 && drops.Count == 1, "lan host: killed a Hoarding bug, it dropped scrap", drops.Count > 0 ? $"{drops[0].itemProperties.itemName} {drops[0].scrapValue} id {drops[0].NetworkObjectId}" : "nothing");
                 if (drops.Count > 0) Fact($"lan host: drop {drops[0].NetworkObjectId} worth {drops[0].scrapValue}");
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 1.5f);
+                var hostBody = MonsterBody.All.FirstOrDefault(b => b != null && b.Kind != 0);
+                Check(hostBody != null, "lan host: the bug left its body");
+                if (hostBody != null) Fact($"lan host: body {hostBody.NetworkObjectId} worth {hostBody.scrapValue}");
                 yield return new WaitForSeconds(40f);   // the joiner checks
                 Fact($"lan host done: passed {passes}, failed {fails}");
                 guard = false;
@@ -374,6 +447,18 @@ namespace ExterminationCrew
                 Check(drop != null && !drop.isInFactory, "lan joiner: it's marked outside, as on the host", drop != null ? drop.isInFactory.ToString() : "");
                 var scan = drop != null ? drop.GetComponentInChildren<ScanNodeProperties>() : null;
                 Check(scan != null && scan.subText.Contains(drop.scrapValue.ToString()), "lan joiner: its scan shows the value", scan != null ? scan.subText : "no scan node");
+                // the body (5hx): the joiner builds it from the same dead monster
+                yield return Until(() => MonsterBody.All.Any(b => b != null && b.Kind != 0 && b.GetComponentsInChildren<MeshRenderer>().Length > 1), 25f);
+                var body = MonsterBody.All.FirstOrDefault(b => b != null && b.Kind != 0);
+                Check(body != null && body.GetComponentsInChildren<MeshRenderer>().Length > 1, "lan joiner: the bug's body is there, in the monster's own model", body != null ? $"{body.itemProperties.itemName} ${body.scrapValue}, {body.GetComponentsInChildren<MeshRenderer>().Length} renderers" : "none");
+                Check(body != null && body.itemProperties.itemName.EndsWith(" body") && body.itemProperties.twoHanded && body.scrapValue > 0, "lan joiner: with its name, hands and the host's value", body != null ? $"{body.itemProperties.itemName} {body.itemProperties.twoHanded} {body.scrapValue}" : "");
+                if (body != null)
+                {
+                    Fact($"lan joiner: body {body.NetworkObjectId} worth {body.scrapValue}, size {body.Size}");
+                    yield return LookAt(body.transform.position, Me.transform.position);
+                    yield return Picture("joiner-body");
+                    Me.gameplayCamera.transform.localRotation = Quaternion.identity;
+                }
                 var text = TerminalCommand.Text();
                 Check(text.Contains("Monsters killed today: " + Hunt.Now.Killed), "lan joiner: MONSTERS shows the host's count", text.Replace("\n", " | "));
                 Fact($"lan joiner done: passed {passes}, failed {fails}");

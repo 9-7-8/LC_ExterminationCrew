@@ -1,0 +1,21 @@
+EC FACT test = on
+EC PASS lan joiner: the host's count arrived (killed 1, on a moon True)
+EC FACT lan joiner sees Egg beater id 303 value 28 inside False shiproom False held False at (3.88, -1.51, -21.57)
+EC FACT lan joiner sees Metal sheet id 268 value 69 inside True shiproom False held False at (-13.74, -219.00, 84.72)
+EC FACT lan joiner sees Metal sheet id 267 value 69 inside True shiproom False held False at (69.14, -216.87, -23.08)
+EC FACT lan joiner sees Metal sheet id 266 value 69 inside True shiproom False held False at (42.15, -215.60, 37.23)
+EC FACT lan joiner sees Metal sheet id 265 value 69 inside True shiproom False held False at (-31.37, -217.08, 71.51)
+EC FACT lan joiner sees Metal sheet id 264 value 69 inside True shiproom False held False at (-23.05, -219.51, 38.49)
+EC PASS lan joiner: the drop is there (Egg beater id 303)
+EC PASS lan joiner: with the host's value (28)
+EC PASS lan joiner: it's marked outside, as on the host (False)
+EC PASS lan joiner: its scan shows the value (Value: $28)
+EC PASS lan joiner: the bug's body is there, in the monster's own model (Hoarding bug body $79, 6 renderers)
+EC PASS lan joiner: with its name, hands and the host's value (Hoarding bug body True 79)
+EC FACT lan joiner: body 304 worth 79, size (0.82, 0.89, 1.30)
+EC FACT picture = ec-1-joiner-body.png
+EC PASS lan joiner: MONSTERS shows the host's count ( |  |  | EXTERMINATION CREW |  | Monsters killed today: 1 | Monsters left: 0 | More can come until 10 PM. |  | )
+EC FACT lan joiner done: passed 8, failed 0
+EC PASS the end-of-day screen shows the kills (Monsters killed: 1 of 1)
+EC PASS in the game's own font
+EC FACT picture = ec-2-end-of-day.png

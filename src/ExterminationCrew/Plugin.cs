@@ -15,8 +15,8 @@ namespace ExterminationCrew
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.1.0";
-        internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.2.0";
+        internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
@@ -25,6 +25,9 @@ namespace ExterminationCrew
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
         internal static ConfigEntry<int> UnknownTier;
+        internal static ConfigEntry<bool> BodiesOn, ModdedBodies, MaskedMask, MoonDangerMultiplier, GameScrapMultiplier;
+        internal static ConfigEntry<string> NoBody, BodyValues, ModdedBodyValues, BodyWeights, ModdedBodyWeights, TwoHandedBodies, TwoHandedModdedBodies;
+        internal static ConfigEntry<float> BodyMultiplier, BodyDelay, BodyMaxSize;
 
         internal static bool On => Enabled == null || Enabled.Value;
 
@@ -97,12 +100,48 @@ namespace ExterminationCrew
                 TierMax[t] = Config.Bind(s, "MaxValue", DefaultMax[t], new ConfigDescription("Most a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
             }
 
+            const string B = "Bodies";
+            BodiesOn = Config.Bind(B, "KillsLeaveBodies", true,
+                "A killed monster leaves its body, which you can carry back to the ship and sell. The body is the monster's own model, shrunk to a size a person can carry. It comes on top of the scrap the kill drops. The host's setting counts.");
+            NoBody = Config.Bind(B, "NoBody", "Dingu, TourBus, SparkTower, Duck",
+                "Monsters that leave no body. Names as the game or their mod calls them, or as their scan says, separated by commas.");
+            ModdedBodies = Config.Bind(B, "UnlistedMonstersLeaveBodies", true,
+                "Monsters without their own line in BodyValues (most monsters from other mods) leave a body too, valued by how dangerous the game rates them (UnlistedBodyValues).");
+            MaskedMask = Config.Bind(B, "MaskedLeaveMask", true,
+                "A killed Masked leaves the mask it wore (Comedy or Tragedy) instead of a body, and the mask comes off its face.");
+            BodyValues = Config.Bind(B, "BodyValues", Bodies.DefaultValues,
+                "What each monster's body is worth before the multipliers: name = least-most, separated by commas (Sell Bodies' prices).");
+            ModdedBodyValues = Config.Bind(B, "UnlistedBodyValues", Bodies.DefaultModdedValues,
+                "Worth of other monsters' bodies by the game's danger rating (power level): 1 = 1 or less, 2 = 2, 3 = 3 or more.");
+            BodyWeights = Config.Bind(B, "BodyWeights", Bodies.DefaultWeights,
+                "How heavy each monster's body is, in pounds: name = pounds, separated by commas.");
+            ModdedBodyWeights = Config.Bind(B, "UnlistedBodyWeights", Bodies.DefaultModdedWeights,
+                "Weight in pounds of other monsters' bodies by danger rating (1, 2, 3 as above).");
+            TwoHandedBodies = Config.Bind(B, "TwoHandedBodies", Bodies.DefaultTwoHanded,
+                "Monsters whose body takes both hands to carry. Others are carried in one hand.");
+            TwoHandedModdedBodies = Config.Bind(B, "TwoHandedUnlistedBodies", "",
+                "Danger ratings (1, 2, 3) whose unlisted monsters' bodies take both hands, e.g. \"3\" or \"2, 3\".");
+            BodyMultiplier = Config.Bind(B, "ValueMultiplier", 1f, new ConfigDescription(
+                "Every body's worth is multiplied by this. 1 = as in BodyValues.", new AcceptableValueRange<float>(0f, 10f)));
+            MoonDangerMultiplier = Config.Bind(B, "MoonDangerMultiplier", true,
+                "Bodies are worth more on moons where more monsters can spawn (the moon's total power: 1% more per point above 10).");
+            GameScrapMultiplier = Config.Bind(B, "GameScrapMultiplier", true,
+                "Bodies follow the game's scrap value setting (changed by some mods), as scrap does: 1x at the game's own setting.");
+            BodyDelay = Config.Bind(B, "BodyDelay", 4f, new ConfigDescription(
+                "Seconds after a kill before the body can be picked up (the monster's death plays out first).", new AcceptableValueRange<float>(0f, 30f)));
+            BodyMaxSize = Config.Bind(B, "BodyMaxSize", 1.3f, new ConfigDescription(
+                "The longest side of a body, in metres: bigger monsters are shrunk to this. Smaller ones keep their size.", new AcceptableValueRange<float>(0.3f, 5f)));
+            ExterminationCrew.MonsterBody.Create();
+
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Drops/UnknownMonsterTier",
                 "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
+                "Bodies/KillsLeaveBodies", "Bodies/NoBody", "Bodies/UnlistedMonstersLeaveBodies", "Bodies/MaskedLeaveMask", "Bodies/BodyValues",
+                "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
+                "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue");
             LobbyCompat.TryRegister(Logger);
             var harmony = new Harmony(Guid);
@@ -111,6 +150,7 @@ namespace ExterminationCrew
             harmony.PatchAll(typeof(Reward));
             harmony.PatchAll(typeof(TerminalCommand));
             harmony.PatchAll(typeof(EndOfDay));
+            harmony.PatchAll(typeof(Bodies));
             var go = new GameObject("ExterminationCrew") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
             go.AddComponent<Ticker>();
@@ -127,6 +167,6 @@ namespace ExterminationCrew
         static Ticker me;
         void Awake() { me = this; }
         public static void Run(System.Collections.IEnumerator c) { if (me != null) me.StartCoroutine(c); }
-        void Update() { Hunt.Tick(); }
+        void Update() { Hunt.Tick(); Bodies.Tick(); }
     }
 }

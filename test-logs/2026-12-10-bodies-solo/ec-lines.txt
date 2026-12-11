@@ -1,0 +1,95 @@
+EC FACT test = on
+EC FACT moon = 41 Experimentation; last spawn hour 22; floor value 126; total 126
+EC FACT can hurt: BaboonBirdAI, BlobAI, ButlerEnemyAI, CaveDwellerAI, CentipedeAI, ClaySurgeonAI, CrawlerAI, DressGirlAI, FlowermanAI, ForestGiantAI, GiantKiwiAI, HoarderBugAI, JesterAI, LassoManAI, MaskedPlayerEnemy, MouthDogAI, NutcrackerEnemyAI, PufferAI, PumaAI, RadMechAI, RedLocustBees, SandSpiderAI, SandWormAI, SpringManAI
+EC FACT can't hurt: CadaverGrowthAI, DocileLocustBeesAI, DoublewingAI, FlowerSnakeEnemy, StingrayAI
+EC PASS DoublewingAI can't hurt players
+EC PASS DocileLocustBeesAI can't hurt players
+EC PASS FlowermanAI can hurt players
+EC PASS CrawlerAI can hurt players
+EC PASS HoarderBugAI can hurt players
+EC PASS JesterAI can hurt players
+EC PASS BlobAI can hurt players
+EC PASS PufferAI can hurt players
+EC PASS CentipedeAI can hurt players
+EC PASS NutcrackerEnemyAI can hurt players
+EC PASS ForestGiantAI can hurt players
+EC PASS MouthDogAI can hurt players
+EC PASS SpringManAI can hurt players
+EC PASS SandSpiderAI can hurt players
+EC PASS BaboonBirdAI can hurt players
+EC PASS RadMechAI can hurt players
+EC PASS DressGirlAI can hurt players
+EC PASS SandWormAI can hurt players
+EC PASS MaskedPlayerEnemy can hurt players
+EC PASS ButlerEnemyAI can hurt players
+EC PASS ClaySurgeonAI can hurt players
+EC PASS CaveDwellerAI can hurt players
+EC PASS RedLocustBees can hurt players
+EC PASS the moved curve starts where the moon's is at 8 AM (-1.39 vs -1.39)
+EC PASS it reaches the moon's midnight value at 10 PM (15.00 vs 15.00)
+EC PASS SpawnAmount 2 doubles the curve
+EC PASS the moon's own curve is back after planning
+EC PASS the game's scrap amount setting is back after the floor scrap (1)
+EC PASS the floor scrap's worth is known (126)
+EC PASS the last spawn hour is 10 PM by default
+EC PASS a moon's own last spawn hour beats the default (Titan = 23, 41 Experimentation = 19)
+EC PASS a new monster is on the host's list
+EC PASS a Hoarding bug counts
+EC PASS monsters left counts it (1)
+EC PASS killing it counts (0 → 1)
+EC PASS it dropped one piece of scrap (1)
+EC PASS worth a tier 1 drop (Egg beater 21)
+EC PASS from tier 1's vanilla list (Egg beater)
+EC PASS added to the moon's total (126 → 147)
+EC FACT picture = ec-1-drop.png
+EC PASS a kill that removes the body counts (1 → 2)
+EC PASS a Thumper drops tier 2 scrap (Chemical jug 57)
+EC PASS a monster removed without being hit is no kill and drops nothing (killed 2 → 2, drops 0)
+EC PASS and it's no longer left to kill (1 → 0)
+EC PASS a Manticoil doesn't count (it can't hurt anyone)
+EC PASS killing it doesn't add to the count
+EC PASS it still drops tier 0 scrap (Rubber Ducky 8)
+EC PASS a killed Hoarding bug left its body
+EC FACT bug body: Hoarding bug body, $68, 4 parts, size (0.82, 0.89, 1.30), weight 50 lb, two hands True
+EC PASS the body is made of the monster's own model (4)
+EC PASS it's named after the monster (Hoarding bug body)
+EC PASS Sell Bodies' weight and hands (50 lb, two hands)
+EC PASS worth Sell Bodies' price for it, with the multipliers (68 (x1.02))
+EC PASS no bigger than BodyMaxSize ((0.82, 0.89, 1.30))
+EC PASS it's scrap everyone has
+EC PASS the ship saves it (as the listed item, with its kind) (True 1259697521)
+EC FACT picture = ec-2-bug-body.png
+EC PASS a monster removed as it died still leaves its body (its look kept at the kill)
+EC PASS a Manticoil's body takes one hand
+EC PASS a body loaded with the ship takes its monster's look (Bracken body)
+EC FACT picture = ec-3-loaded-body.png
+EC PASS an Eyeless Dog's body is shrunk to a size you can carry ((1.30, 0.99, 1.28))
+EC FACT picture = ec-4-dog-body.png
+EC PASS a killed Masked leaves its mask (Tragedy 39)
+EC PASS and the mask is off its face
+EC PASS KillsLeaveBodies off: no body
+EC FACT bodies now: Hoarding bug body $68, Thumper body $146, Manticoil body $12, Bracken body $0, Eyeless dog body $196
+EC PASS a monster on the no-drop list drops nothing (0)
+EC PASS a monster on the never-count list doesn't count (names as the game writes them, any spacing)
+EC PASS it counts again when taken off the list
+EC PASS the always-count list makes a harmless monster count
+EC PASS no inside monsters are planned from 10 PM (0 times, vents 1 → 1)
+EC PASS no outside monsters spawn after 10 PM (11 → 11)
+EC PASS spawning is over
+EC PASS the moon is cleared when every counted monster is dead (left 0, killed 9)
+EC PASS the reward is the floor scrap's worth again (reward 126, floor 126, waiting 126)
+EC PASS everyone sees a tip (Moon cleared!)
+EC FACT picture = ec-5-cleared-tip.png
+EC FACT monsters page: |  |  | EXTERMINATION CREW |  | Monsters killed today: 9 | Monsters left: 0 |  | MOON CLEARED! A $126 reward waits at the Company. |  | 
+EC PASS MONSTERS shows the kills and the clear
+EC PASS typing MONSTERS on the terminal opens the page
+EC FACT picture = ec-6-terminal-monsters.png
+EC PASS the OTHER page lists MONSTERS
+EC FACT picture = ec-7-terminal-other.png
+EC FACT moon part done; the smoke test takes off next (end-of-day checks follow)
+EC PASS the end-of-day screen shows the kills (Monsters killed: 9 of 9
+EC PASS in the game's own font
+EC FACT picture = ec-8-end-of-day.png
+EC PASS the waiting reward is in the save (saved 126, waiting 126)
+EC PASS and read back from it (126)
+EC FACT done: passed 78, failed 0

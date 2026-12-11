@@ -14,6 +14,7 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 | Part | Default | Settings |
 |---|---|---|
 | **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 5 / 20 / 50 / 95 / 175 credits | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
+| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Saved with the ship. | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new monsters after it; the day's spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |
@@ -47,6 +48,31 @@ The item is spawned like the game spawns scrap (`spawnedScrapContainer`, `fallTi
 own value message (`RoundManager.SyncScrapValuesClientRpc`) resets the moon's totals, so the host sends a named message
 with the item's id and value; clients apply it as soon as the item exists (up to 10 s later).
 
+### Bodies
+Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no asset bundle at all.
+- One network item made in code (`MonsterBody`, a `PhysicsProp`): the prefab is added in `GameNetworkManager.Start`
+  (postfix) with a fixed `GlobalObjectIdHash`, its `Item` added to `StartOfRound.allItemsList` in `StartOfRound.Awake`
+  (postfix). No LethalLib.
+- Host, on a kill (`Hunt.Died`): after `BodyDelay` (4 s, the death plays out) the body spawns where the monster lies; its
+  value is Sell Bodies' formula (a roll in the range × `ValueMultiplier` × (1 + (moon power − 10)/100) × game scrap
+  multiplier × 2.5); it counts in the moon's total. The host sends the body's kind (a hash of the monster's `enemyName`)
+  and the monster's id by named message; then the corpse is moved away and synced, as Sell Bodies does (not if it still
+  holds an item, such as a Nutcracker's gun; a Hygrodere is despawned).
+- Everyone builds the look: each visible `SkinnedMeshRenderer` of the corpse is baked (`BakeMesh`) in its dead pose,
+  `MeshRenderer`s are copied, with the monster's own materials; LOD 1+ parts, the map's radar dot (layer `MapRadar`) and
+  layers the player camera doesn't draw are left out. Scaled so the longest side is at most `BodyMaxSize`, standing on
+  the floor; collider and scan node fitted. The corpse's renderers are hidden.
+- A monster removed as it dies (`EnemyAI.KillEnemy` prefix with `destroy`, e.g. Everything Can Die): its look is baked at
+  that moment on every computer and kept 60 s.
+- A body loaded with the ship, or seen by someone who joined later (they ask the host), takes the monster's resting model
+  (from its prefab).
+- Each kind of body has its own `Item` copy (name "<scan name> body", weight, hands). The game saves only items in its
+  list, so `GameNetworkManager.SaveItemsInShip` (prefix/postfix) swaps every body to the listed `Item` and back; the kind
+  is the item's save data.
+- Masked (`MaskedPlayerEnemy.KillEnemy` postfix, everyone): the mask comes off its face (and off a taken player's body);
+  the host spawns the vanilla Comedy or Tragedy it wore.
+- Not taken over from the fork: its Gameboy Easter egg and confetti (Entity378's art; her pick was our own bodies).
+
 ### Spawning
 - `RoundManager.PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` (prefix + postfix): while
   the game plans an hour, the moon's spawn curve is swapped for a copy read `24 − LastSpawnHour` hours ahead and times
@@ -74,7 +100,7 @@ with the item's id and value; clients apply it as soon as the item exists (up to
 ## Public API
 `ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `KilledToday`, `MonstersLeft`, `SpawningOver`,
 `MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`; host: `SetTier(name, tier)`,
-`AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `MoonClearedEvent`,
+`AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `BodyLeft`, `MoonClearedEvent`,
 `RewardDelivered`. Best effort stability: documented, may change before 1.0.
 
 ## Testing
@@ -85,7 +111,13 @@ last spawn hour (no inside planning from 10 PM, no outside spawns after it); flo
 once, removed without a hit = no kill); each drop's item, value and the moon's total; the never-count, always-count and
 no-drop lists; clearing the moon and its reward; the tip; the terminal page and the OTHER page; the end-of-day line in the
 game's font; the reward kept in the save; delivery by dropship at the Company; and over LAN, the counts, values and
-inside/outside flag reaching the other player. Not yet played by two people.
+inside/outside flag reaching the other player; bodies (0.2.0): a body per kill from the monster's own model, its
+name, price, weight and hands, the size cap, a monster removed as it dies, a body loaded with the ship, the save swap,
+Masked masks, the on/off switch, and over LAN the joiner building the same body with the host's value. Carrying and
+selling a body by hand haven't been tried. Not yet played by two people.
+
+![A Hoarding bug's body](docs/body-hoarding-bug.png)
+![An Eyeless Dog's body, ready to grab](docs/body-eyeless-dog.png)
 
 ![The terminal page](docs/terminal-monsters.png)
 ![The end-of-day screen](docs/end-of-day.png)
@@ -97,9 +129,11 @@ inside/outside flag reaching the other player. Not yet played by two people.
 | 2026-12-09 | Moon self-test (Experimentation) | One player; Core essentials, Blame Finder, EverythingCanDie Alternative 1.1.83 with the Friends Pack's monster settings | 63/63 checks; 0 errors from this mod |
 | 2026-12-09 | Company self-test (Gordion) | Same | 6/6: the reward comes down on the dropship |
 | 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
+| 2026-12-10 | 0.2.0 moon self-test with bodies ([log](test-logs/2026-12-10-bodies-solo/)) | Same | 78/78; Blame Finder: only LethalLevelLoader's known error and one game UI error, none from this mod; 0 reparent errors |
+| 2026-12-10 | 0.2.0 two players, LAN ([logs](test-logs/2026-12-10-bodies-lan/)) | Same, two copies | host 3/3, joiner 8/8 (the body in the monster's model, its name, hands and the host's value); 0 differences; 0 reparent errors |
 
 </details>
 
 
 ## Credits
-Code: GPL-3.0. The drop tiers come from a table made for GetLootForKills's config; no code from it or any other mod.
+Code: GPL-3.0. Body prices, weights and hands default to Sell Bodies' settings (malco's SellBodies, updated by Entity378 as SellBodiesFixed, MIT); none of its code or art is used. The drop tiers come from a table made for GetLootForKills's config; no code from it or any other mod.

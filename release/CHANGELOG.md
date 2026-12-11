@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+- **Monster bodies** (takes over the Sell Bodies v81 Fork): every killed monster leaves its body, made from the monster's
+  own model as it lay dead and shrunk to a size you can carry. Carry it to the ship and sell it. Modded monsters get their
+  own body too. Masked leave their mask. Comes on top of the scrap a kill drops.
+- Sell Bodies' prices, weights and one/two hands per monster as defaults; unlisted monsters by danger rating; value
+  multipliers for the moon's danger and the game's scrap setting; a list of monsters that leave no body; all in LethalConfig.
+- Bodies are saved with the ship and look the same for everyone in the lobby.
+
 ## 0.1.0
 - First version: kills drop vanilla scrap by tier, half floor scrap, last monster spawn at 10 PM (spawns start earlier to
   match), spawn amount, clearing a moon with a reward delivered by dropship at the Company, `monsters` on the terminal, a

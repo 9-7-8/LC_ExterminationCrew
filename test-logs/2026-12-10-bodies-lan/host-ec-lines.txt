@@ -1,0 +1,10 @@
+EC FACT test = on
+EC PASS lan host: the joiner is in the game
+EC PASS lan host: killed a Hoarding bug, it dropped scrap (Egg beater 28 id 303)
+EC FACT lan host: drop 303 worth 28
+EC PASS lan host: the bug left its body
+EC FACT lan host: body 304 worth 79
+EC FACT lan host done: passed 3, failed 0
+EC PASS the end-of-day screen shows the kills (Monsters killed: 1 of 1)
+EC PASS in the game's own font
+EC FACT picture = ec-1-end-of-day.png

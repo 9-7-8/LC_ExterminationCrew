@@ -45,6 +45,8 @@ namespace ExterminationCrew
         public static event Action<EnemyAI, bool> MonsterKilled;
         /// <summary>A killed monster dropped its scrap (host). The item may be null if nothing dropped.</summary>
         public static event Action<EnemyAI, GrabbableObject> ScrapDropped;
+        /// <summary>A killed monster left its body (or a Masked its mask) (host). The item may be null.</summary>
+        public static event Action<EnemyAI, GrabbableObject> BodyLeft;
         /// <summary>The crew cleared the moon (host). Int: the reward added.</summary>
         public static event Action<int> MoonClearedEvent;
         /// <summary>The dropship brought the reward at the Company (host). Int: what it was worth.</summary>
@@ -60,6 +62,7 @@ namespace ExterminationCrew
         static void Safe(Action a, string what) { try { a(); } catch (Exception x) { Plugin.Log.LogWarning($"A mod listening to {what} failed: {x.Message}"); } }
         internal static void RaiseKilled(EnemyAI e, bool counted) { if (MonsterKilled != null) Safe(() => MonsterKilled(e, counted), nameof(MonsterKilled)); }
         internal static void RaiseDropped(EnemyAI e, GrabbableObject g) { if (ScrapDropped != null) Safe(() => ScrapDropped(e, g), nameof(ScrapDropped)); }
+        internal static void RaiseBody(EnemyAI e, GrabbableObject g) { if (BodyLeft != null) Safe(() => BodyLeft(e, g), nameof(BodyLeft)); }
         internal static void RaiseCleared(int reward) { if (MoonClearedEvent != null) Safe(() => MoonClearedEvent(reward), nameof(MoonClearedEvent)); }
         internal static void RaiseDelivered(int worth) { if (RewardDelivered != null) Safe(() => RewardDelivered(worth), nameof(RewardDelivered)); }
     }

@@ -117,7 +117,7 @@ namespace ExterminationCrew
             killedAll++;
             if (t.Counted) killedCounted++;
             Plugin.Log.LogInfo($"Killed: {t.Name}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today");
-            if (t.Ai != null) Drops.For(t);
+            if (t.Ai != null) { Drops.For(t); Bodies.For(t); }
             Api.RaiseKilled(t.Ai, t.Counted);
             dirty = true;
         }
@@ -177,12 +177,14 @@ namespace ExterminationCrew
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
                 msg.RegisterNamedMessageHandler(AskMsg, (c, _) => Send(c));
+                Bodies.Hook(true);
             }
             else
             {
                 Now = new Tally();
                 msg.RegisterNamedMessageHandler(StateMsg, (_, r) => Got(Read(r)));
                 msg.RegisterNamedMessageHandler(ValueMsg, (_, r) => Values.Got(r));
+                Bodies.Hook(false);
             }
         }
 
@@ -191,6 +193,7 @@ namespace ExterminationCrew
         {
             var msg = NetworkManager.Singleton?.CustomMessagingManager;
             if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg }) msg.UnregisterNamedMessageHandler(m);
+            Bodies.Unhook();
             hooked = false; tracked.Clear(); active = false; Now = new Tally();
         }
 
