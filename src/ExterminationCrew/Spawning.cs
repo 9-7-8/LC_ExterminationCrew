@@ -38,7 +38,7 @@ namespace ExterminationCrew
             if (rm?.currentLevel == null || TimeOfDay.Instance == null) return false;
             if (LastHour(rm.currentLevel) >= 24) return false;
             if (CurrentHour < LastIndex) return false;
-            return rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied);
+            return rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.IsF(v.enemyType));   // tier F keeps spawning
         }
 
         static float Shift
@@ -96,42 +96,122 @@ namespace ExterminationCrew
 
         static bool PastLast(bool inside) => Changing && LastHour(RoundManager.Instance.currentLevel) < 24 && (inside ? CurrentHour >= LastIndex : CurrentHour > LastIndex);
 
+        // ---------------- tier F: the game's own rules ----------------
+        // Her ask (2026-12-12): harmless monsters "spawn according to vanilla rules ... our code shouldn't change the spawning patterns of
+        // F tier monsters". Each spawn step runs twice. Our pass (moved curves, the last spawn hour, the spawn amount) can pick only monsters
+        // that can hurt, with F's weights set to 0 for the call. Then the F pass runs the same game method on the moon's own curve with
+        // every other monster's weight at 0. Each of its slots goes ahead only with F's share of the moon's weights at that hour (otherwise
+        // the slot passes, empty), so F comes out about as often as the game alone would make it. Weights are put back after each call.
+        enum Kind { Inside, Outside, Daytime, Weed }
+        static Kind? FPass;
+        static float FShare;
+        static System.Random FRandom;
+        static int FSeed = int.MinValue;
+
+        static System.Collections.Generic.List<SpawnableEnemyWithRarity> ListOf(Kind k)
+        {
+            var rm = RoundManager.Instance; var l = rm.currentLevel;
+            return k == Kind.Inside ? l.Enemies : k == Kind.Outside ? l.OutsideEnemies : k == Kind.Daytime ? l.DaytimeEnemies : rm.WeedEnemies;
+        }
+
+        /// <summary>Sets to 0 the weights of tier F (keepF false) or of everyone else (keepF true); returns what to put back.</summary>
+        static System.Collections.Generic.List<(SpawnableEnemyWithRarity s, int r)> Hide(Kind k, bool keepF)
+        {
+            var back = new System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)>();
+            var list = ListOf(k);
+            if (list == null) return back;
+            foreach (var s in list)
+                if (s?.enemyType != null && s.rarity != 0 && Danger.IsF(s.enemyType) != keepF) { back.Add((s, s.rarity)); s.rarity = 0; }
+            return back;
+        }
+        static void Unhide(System.Collections.Generic.List<(SpawnableEnemyWithRarity s, int r)> back)
+        {
+            if (back != null) foreach (var (s, r) in back) s.rarity = r;
+        }
+
+        /// <summary>F's share of the moon's weights at this hour, the way the game weighs them (rarity x the monster's own curve).</summary>
+        static float ShareOfF(Kind k)
+        {
+            var rm = RoundManager.Instance; var list = ListOf(k);
+            if (list == null || rm.timeScript == null) return 0f;
+            float t = rm.timeScript.lengthOfHours * rm.currentHour / Mathf.Max(1f, rm.timeScript.totalTime);
+            float f = 0f, all = 0f;
+            foreach (var s in list)
+            {
+                if (s?.enemyType == null || s.rarity <= 0) continue;
+                float w = s.rarity * (s.enemyType.probabilityCurve != null ? Mathf.Max(0f, s.enemyType.probabilityCurve.Evaluate(t)) : 1f);
+                all += w; if (Danger.IsF(s.enemyType)) f += w;
+            }
+            return all > 0f ? f / all : 0f;
+        }
+
+        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; }
+
+        static bool Before(Kind k, bool past, out State st)
+        {
+            st = default;
+            if (!Changing) return true;
+            if (FPass == k) { st.Back = Hide(k, true); return true; }   // the F pass: the moon's own curve, only tier F
+            st.Back = Hide(k, false);
+            if (past) { if (k == Kind.Inside) RoundManager.Instance.enemySpawnTimes.Clear(); return false; }
+            if (k != Kind.Weed) st.Curves = Swap(k == Kind.Inside, k == Kind.Outside, k == Kind.Daytime);
+            return true;
+        }
+
+        static void After(Kind k, State st, System.Action again)
+        {
+            Restore(st.Curves);
+            Unhide(st.Back);
+            if (!Changing || FPass != null || Danger.Harmless.Count == 0) return;
+            var rm = RoundManager.Instance;
+            float share = ShareOfF(k);
+            if (share <= 0f) return;
+            if (FSeed != StartOfRound.Instance.randomMapSeed) { FSeed = StartOfRound.Instance.randomMapSeed; FRandom = new System.Random(FSeed + 6131); }
+            var times = k == Kind.Inside ? new System.Collections.Generic.List<int>(rm.enemySpawnTimes) : null;
+            FShare = share; FPass = k;
+            try { again(); }
+            catch (System.Exception e) { Plugin.Log.LogError($"Tier F's own spawn pass went wrong: {e}"); }
+            finally { FPass = null; }
+            if (times != null) { rm.enemySpawnTimes.AddRange(times); rm.enemySpawnTimes.Sort(); }
+        }
+
+        /// <summary>In the F pass, a slot goes ahead with F's share; otherwise it passes empty (true = "go on with the next slot").</summary>
+        static bool Slot(Kind k, ref bool __result)
+        {
+            if (FPass != k) return true;
+            if (FRandom.NextDouble() < FShare) return true;
+            __result = true;
+            return false;
+        }
+
         // inside: the game plans each hour's vent spawns here (the first at about 7 AM)
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour))]
-        static bool PlanInside(out Saved __state)
-        {
-            __state = default;
-            if (PastLast(true)) { RoundManager.Instance.enemySpawnTimes.Clear(); return false; }
-            __state = Swap(true, false, false);
-            return true;
-        }
-        [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour))]
-        static void PlannedInside(Saved __state) => Restore(__state);
+        static bool PlanInside(out State __state) => Before(Kind.Inside, PastLast(true), out __state);
+        [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour)), HarmonyPriority(Priority.High)]
+        static void PlannedInside(State __state) => After(Kind.Inside, __state, () => RoundManager.Instance.PlotOutEnemiesForNextHour());
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "AssignRandomEnemyToVent")]
+        static bool SlotInside(ref bool __result) => Slot(Kind.Inside, ref __result);
 
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
-        static bool PlanOutside(out Saved __state)
-        {
-            __state = default;
-            if (PastLast(false)) return false;
-            __state = Swap(false, true, false);
-            return true;
-        }
+        static bool PlanOutside(out State __state) => Before(Kind.Outside, PastLast(false), out __state);
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
-        static void PlannedOutside(Saved __state) => Restore(__state);
+        static void PlannedOutside(State __state) => After(Kind.Outside, __state, () => RoundManager.Instance.SpawnEnemiesOutside());
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "SpawnRandomOutsideEnemy")]
+        static bool SlotOutside(ref bool __result) => Slot(Kind.Outside, ref __result);
 
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnDaytimeEnemiesOutside))]
-        static bool PlanDaytime(out Saved __state)
-        {
-            __state = default;
-            if (PastLast(false)) return false;
-            __state = Swap(false, false, true);
-            return true;
-        }
+        static bool PlanDaytime(out State __state) => Before(Kind.Daytime, PastLast(false), out __state);
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnDaytimeEnemiesOutside))]
-        static void PlannedDaytime(Saved __state) => Restore(__state);
+        static void PlannedDaytime(State __state) => After(Kind.Daytime, __state, () => RoundManager.Instance.SpawnDaytimeEnemiesOutside());
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "SpawnRandomDaytimeEnemy")]
+        static bool SlotDaytime(ref bool __result) => Slot(Kind.Daytime, ref __result);
 
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnWeedEnemies))]
-        static bool PlanWeeds() => !PastLast(false);
+        static bool PlanWeeds(out State __state) => Before(Kind.Weed, PastLast(false), out __state);
+        [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnWeedEnemies))]
+        static void PlannedWeeds(State __state) => After(Kind.Weed, __state, () => RoundManager.Instance.SpawnWeedEnemies());
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnRandomWeedEnemy))]
+        static bool SlotWeed(ref bool __result) => Slot(Kind.Weed, ref __result);
 
         /// <summary>The spawn amount also raises the moon's cap on monsters (its "power").</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), "RefreshEnemiesList")]

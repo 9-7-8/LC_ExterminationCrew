@@ -19,7 +19,7 @@ namespace ExterminationCrew
     /// damage number followed back to a constant, or to a field whose value is read from the monster's prefab. A call that
     /// kills a player outright (<c>KillPlayer…</c>, an explosion) counts as 100 damage. The time between hits is the smallest
     /// cooldown-like number compared or set next to those calls (a field named like cooldown, timer, timeSince or attack);
-    /// 1 second if there is none. Score (Claude's draft, Q88): ln(1 + damage per second × hits to kill with a shovel); a monster
+    /// 1 second if there is none. Score (Claude's draft, Q88; since 2026-12-12 by time to kill): ln(1 + 100 / seconds to kill a player × hits to kill it with a shovel); a monster
     /// that can't be killed counts as three times the toughest one that can; a monster that can't hurt anyone scores 0; one
     /// whose damage couldn't be read gets its PowerLevel times the median score per PowerLevel of the others.</summary>
     [HarmonyPatch]
@@ -34,7 +34,7 @@ namespace ExterminationCrew
             public float Cooldown = 1f;  // seconds between hits
             public bool CooldownFound, FromEcda;
             public float Score; public string How = "";
-            public int Tier = -1;        // 0 = lowest (D)
+            public int Tier = -1;        // 0 = lowest (D); F (-2) = can't hurt players
         }
 
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -285,6 +285,13 @@ namespace ExterminationCrew
         /// these moons max out the danger level").</summary>
         internal static readonly string[] Letters = { "D", "C", "B", "A", "S" };
 
+        /// <summary>Tier F (her ask 2026-12-12): every monster that can't hurt a player. Left out of the danger math and the tiers'
+        /// sizes, and spawned by the game's own rules (Spawning.cs), "because usually they're more ambient than anything".</summary>
+        internal const int F = -2;
+        internal static readonly HashSet<EnemyType> Harmless = new HashSet<EnemyType>();
+        internal static bool IsF(EnemyType t) => t != null && Harmless.Contains(t);
+        internal static string Letter(int tier) => tier == F ? "F" : tier >= 0 && tier < Letters.Length ? Letters[tier] : "?";
+
         /// <summary>A moon's tier (0 = D), or -1 for the Company and moons with no fighting. No letter: C (Claude's draft, Q88).</summary>
         internal static int MoonTier(SelectableLevel l)
         {
@@ -308,11 +315,16 @@ namespace ExterminationCrew
                         if (list != null) foreach (var e in list) if (e?.enemyType != null) types.Add(e.enemyType);
             Ratings = types.Select(Rate).OrderBy(x => x.Name).ToList();
 
+            // tier F (can't hurt) stays out of all of this: the toughest killable monster, the per-power median and the tier split
             var killable = Ratings.Where(x => x.CanDie && x.CanHurt).Select(x => x.Health).DefaultIfEmpty(10).Max();
             foreach (var r in Ratings.Where(x => x.CanHurt && x.Damage > 0))
             {
                 float tough = r.CanDie ? r.Health : 3f * killable;
-                r.Score = Mathf.Log(1f + r.Damage / Mathf.Max(0.1f, r.Cooldown) * tough);
+                // how fast it kills a player from full health (her catch 2026-12-12: the Jester and the Ghost Girl kill in one hit, but the old
+                // damage-per-second came out low for them because their hits are 5 s apart): the first hit after 1 s, then one per cooldown
+                int hits = Mathf.CeilToInt(100f / r.Damage);
+                float kill = 1f + (hits - 1) * Mathf.Max(0.1f, r.Cooldown);
+                r.Score = Mathf.Log(1f + 100f / kill * tough);
             }
             var known = Ratings.Where(x => x.Score > 0 && x.Type.PowerLevel > 0).Select(x => x.Score / x.Type.PowerLevel).OrderBy(x => x).ToList();
             float perPower = known.Count > 0 ? known[known.Count / 2] : 1f;
@@ -325,9 +337,11 @@ namespace ExterminationCrew
             // as many tiers as the moons use, each moon tier taking an equal share of the dangerous monsters (harmless ones are D)
             var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
             TierCount = used.Count == 0 ? 1 : used.Count;
-            var ranked = Ratings.Where(x => x.Score > 0).OrderBy(x => x.Score).ToList();
+            var ranked = Ratings.Where(x => x.CanHurt && x.Score > 0).OrderBy(x => x.Score).ToList();
             for (int i = 0; i < ranked.Count; i++) ranked[i].Tier = used.Count == 0 ? 0 : used[Math.Min(used.Count - 1, i * used.Count / ranked.Count)];
-            foreach (var r in Ratings.Where(x => x.Score <= 0)) r.Tier = used.Count > 0 ? used[0] : 0;
+            foreach (var r in Ratings.Where(x => x.CanHurt && x.Score <= 0)) r.Tier = used.Count > 0 ? used[0] : 0;
+            Harmless.Clear();
+            foreach (var r in Ratings.Where(x => !x.CanHurt)) { r.Tier = F; Harmless.Add(r.Type); }
         }
 
         internal static string Report(StartOfRound sor)
@@ -335,14 +349,14 @@ namespace ExterminationCrew
             var sb = new StringBuilder();
             var inv = CultureInfo.InvariantCulture;
             sb.AppendLine($"Extermination Crew: monster danger scores and tiers ({DateTime.Now:yyyy-MM-dd HH:mm})");
-            sb.AppendLine("Score = ln(1 + damage per hit / seconds between hits x hits to kill with a shovel). An instant kill counts as 100 damage.");
+            sb.AppendLine("Score = ln(1 + 100 / seconds to kill a player from 100 health x hits to kill it with a shovel). The first hit lands after 1 s, then one per cooldown; an instant kill counts as 100 damage. Tier F = can't hurt a player, left out of the math.");
             sb.AppendLine($"Moon tiers in use: {string.Join(", ", sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).Select(x => Letters[x]))}");
             sb.AppendLine();
             sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read");
             foreach (var r in Ratings.OrderBy(x => x.Tier).ThenBy(x => x.Score))
-                sb.AppendLine($"{(r.Tier >= 0 ? Letters[r.Tier] : "?")} | {r.Score.ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {r.Mod} | {r.How}");
+                sb.AppendLine($"{Letter(r.Tier)} | {r.Score.ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {r.Mod} | {r.How}");
             sb.AppendLine();
-            sb.AppendLine("Moon | Risk | Tier | Monsters above its tier (would not spawn there)");
+            sb.AppendLine("Moon | Risk | Tier | Monsters above its tier (would not spawn there; tier F always can)");
             foreach (var l in sor.levels.Where(x => x != null))
             {
                 int mt = MoonTier(l);

@@ -41,7 +41,7 @@ namespace ExterminationCrew
                 {
                     var pool = rm.currentLevel.Enemies.Where(s => s?.enemyType != null && s.rarity > 0)
                         .Select(s => (spawn: s, tier: Danger.Ratings.FirstOrDefault(r => r.Type == s.enemyType)?.Tier ?? -1))
-                        .Where(x => x.tier >= 0 && x.tier <= top).ToList();
+                        .Where(x => x.tier >= 0 && x.tier <= top).ToList();   // never tier F (F is -2)
                     if (pool.Count == 0) said.Add($"no inside monster of tier {Danger.Letters[top]} or below here");
                     else if (rng.Next(100) >= Plugin.EarlyMonstersChance.Value) said.Add($"tier {Danger.Letters[top]} or below: not today (chance {Plugin.EarlyMonstersChance.Value}%)");
                     else
