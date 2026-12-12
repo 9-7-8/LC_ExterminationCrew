@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.3.0
 - Early monsters: a hoarding bug (setting) can come out in the first in-game hour on moons that have one inside.
 - Monster danger scores, worked out at launch from each monster's health, damage and attack rate, written to a table in the
   BepInEx folder (the first step towards moon tiers; spawns don't change yet).
