@@ -105,6 +105,9 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
   use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+- Inside and outside apart (not released yet): inside = the moons' `Enemies` lists, outside = `OutsideEnemies` and
+  `DaytimeEnemies`; each side gets its own toughest-killable, per-power median and tier split, and a monster on both is rated on each
+  (`Rating.On/Score/Tier[2]`). Early monsters use the inside tier. Table: [test-logs/2026-12-12-tiers-by-side](test-logs/2026-12-12-tiers-by-side).
 - Tier F spawns by the game's own rules (`Spawning.cs`, 0.4.1): each spawn step (`PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`,
   `SpawnDaytimeEnemiesOutside`, `SpawnWeedEnemies`) runs our changed pass with tier F's weights at 0, then the same method again on the
   moon's own curve with every other weight at 0; each pick of that pass (`AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`,

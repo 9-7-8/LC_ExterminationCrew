@@ -33,8 +33,14 @@ namespace ExterminationCrew
             public int Damage;           // per hit, 100 for an instant kill, 0 unknown
             public float Cooldown = 1f;  // seconds between hits
             public bool CooldownFound, FromEcda;
-            public float Score; public string How = "";
-            public int Tier = -1;        // 0 = lowest (D); F (-2) = can't hurt players
+            public string How = "";
+            // [0] inside, [1] outside (her ask 2026-12-12: "inside-only monsters should have a fully seperate tier-calculation system from
+            // the outside-only monsters"; the lists define where a monster can spawn, and one that can spawn on both sides is in both)
+            public bool[] On = new bool[2];
+            public float[] Score = new float[2];
+            public int[] Tier = { -1, -1 };   // 0 = lowest (D); F (-2) = can't hurt players; -1 = doesn't spawn on that side
+            public bool Inside => On[0];
+            public int TierInside => Tier[0];
         }
 
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -305,43 +311,57 @@ namespace ExterminationCrew
         internal static List<Rating> Ratings = new List<Rating>();
         internal static int TierCount;
 
-        /// <summary>Rates every monster the moons know, scores them, and splits them into as many tiers as the moons use.</summary>
+        internal static readonly string[] SideNames = { "inside", "outside" };
+
+        /// <summary>The lists of one side on a moon: inside = Enemies; outside = OutsideEnemies and DaytimeEnemies.</summary>
+        internal static IEnumerable<SpawnableEnemyWithRarity> SideList(SelectableLevel l, int side) =>
+            (side == 0 ? new[] { l.Enemies } : new[] { l.OutsideEnemies, l.DaytimeEnemies }).Where(x => x != null).SelectMany(x => x).Where(e => e?.enemyType != null);
+
+        /// <summary>Rates every monster the moons know, then scores and tiers the inside and the outside monsters each on their own.</summary>
         internal static void RateAll(StartOfRound sor)
         {
             var types = new HashSet<EnemyType>();
             foreach (var l in sor.levels)
-                if (l != null)
-                    foreach (var list in new[] { l.Enemies, l.OutsideEnemies, l.DaytimeEnemies })
-                        if (list != null) foreach (var e in list) if (e?.enemyType != null) types.Add(e.enemyType);
+                if (l != null) for (int side = 0; side < 2; side++) foreach (var e in SideList(l, side)) types.Add(e.enemyType);
             Ratings = types.Select(Rate).OrderBy(x => x.Name).ToList();
+            foreach (var l in sor.levels)
+                if (l != null)
+                    for (int side = 0; side < 2; side++)
+                        foreach (var e in SideList(l, side)) { var r = Ratings.First(x => x.Type == e.enemyType); r.On[side] = true; }
 
-            // tier F (can't hurt) stays out of all of this: the toughest killable monster, the per-power median and the tier split
-            var killable = Ratings.Where(x => x.CanDie && x.CanHurt).Select(x => x.Health).DefaultIfEmpty(10).Max();
-            foreach (var r in Ratings.Where(x => x.CanHurt && x.Damage > 0))
+            Harmless.Clear();
+            foreach (var r in Ratings.Where(x => !x.CanHurt)) { Harmless.Add(r.Type); for (int side = 0; side < 2; side++) if (r.On[side]) r.Tier[side] = F; }
+            var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
+            TierCount = used.Count == 0 ? 1 : used.Count;
+            for (int side = 0; side < 2; side++) RateSide(side, used);
+        }
+
+        /// <summary>One side's monsters only: the toughest killable one, the per-power median and the tier split all come from that side.
+        /// Tier F (can't hurt) stays out of all of it.</summary>
+        static void RateSide(int side, List<int> used)
+        {
+            var pool = Ratings.Where(x => x.On[side] && x.CanHurt).ToList();
+            var killable = pool.Where(x => x.CanDie).Select(x => x.Health).DefaultIfEmpty(10).Max();
+            foreach (var r in pool.Where(x => x.Damage > 0))
             {
                 float tough = r.CanDie ? r.Health : 3f * killable;
                 // how fast it kills a player from full health (her catch 2026-12-12: the Jester and the Ghost Girl kill in one hit, but the old
                 // damage-per-second came out low for them because their hits are 5 s apart): the first hit after 1 s, then one per cooldown
                 int hits = Mathf.CeilToInt(100f / r.Damage);
                 float kill = 1f + (hits - 1) * Mathf.Max(0.1f, r.Cooldown);
-                r.Score = Mathf.Log(1f + 100f / kill * tough);
+                r.Score[side] = Mathf.Log(1f + 100f / kill * tough);
             }
-            var known = Ratings.Where(x => x.Score > 0 && x.Type.PowerLevel > 0).Select(x => x.Score / x.Type.PowerLevel).OrderBy(x => x).ToList();
+            var known = pool.Where(x => x.Damage > 0 && x.Type.PowerLevel > 0).Select(x => x.Score[side] / x.Type.PowerLevel).OrderBy(x => x).ToList();
             float perPower = known.Count > 0 ? known[known.Count / 2] : 1f;
-            foreach (var r in Ratings.Where(x => x.CanHurt && x.Damage == 0))
+            foreach (var r in pool.Where(x => x.Damage == 0))
             {
-                r.Score = Mathf.Max(0.01f, r.Type.PowerLevel) * perPower;
-                r.How += $"; scored from PowerLevel {r.Type.PowerLevel.ToString("0.##", CultureInfo.InvariantCulture)}";
+                r.Score[side] = Mathf.Max(0.01f, r.Type.PowerLevel) * perPower;
+                string note = $"; scored from PowerLevel {r.Type.PowerLevel.ToString("0.##", CultureInfo.InvariantCulture)}";
+                if (!r.How.Contains(note)) r.How += note;
             }
-
-            // as many tiers as the moons use, each moon tier taking an equal share of the dangerous monsters (harmless ones are D)
-            var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
-            TierCount = used.Count == 0 ? 1 : used.Count;
-            var ranked = Ratings.Where(x => x.CanHurt && x.Score > 0).OrderBy(x => x.Score).ToList();
-            for (int i = 0; i < ranked.Count; i++) ranked[i].Tier = used.Count == 0 ? 0 : used[Math.Min(used.Count - 1, i * used.Count / ranked.Count)];
-            foreach (var r in Ratings.Where(x => x.CanHurt && x.Score <= 0)) r.Tier = used.Count > 0 ? used[0] : 0;
-            Harmless.Clear();
-            foreach (var r in Ratings.Where(x => !x.CanHurt)) { r.Tier = F; Harmless.Add(r.Type); }
+            // as many tiers as the moons use, each moon tier taking an equal share of this side's dangerous monsters
+            var ranked = pool.OrderBy(x => x.Score[side]).ToList();
+            for (int i = 0; i < ranked.Count; i++) ranked[i].Tier[side] = used.Count == 0 ? 0 : used[Math.Min(used.Count - 1, i * used.Count / ranked.Count)];
         }
 
         internal static string Report(StartOfRound sor)
@@ -352,19 +372,24 @@ namespace ExterminationCrew
             sb.AppendLine("Score = ln(1 + 100 / seconds to kill a player from 100 health x hits to kill it with a shovel). The first hit lands after 1 s, then one per cooldown; an instant kill counts as 100 damage. Tier F = can't hurt a player, left out of the math.");
             sb.AppendLine($"Moon tiers in use: {string.Join(", ", sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).Select(x => Letters[x]))}");
             sb.AppendLine();
-            sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read");
-            foreach (var r in Ratings.OrderBy(x => x.Tier).ThenBy(x => x.Score))
-                sb.AppendLine($"{Letter(r.Tier)} | {r.Score.ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {r.Mod} | {r.How}");
-            sb.AppendLine();
-            sb.AppendLine("Moon | Risk | Tier | Monsters above its tier (would not spawn there; tier F always can)");
+            for (int side = 0; side < 2; side++)
+            {
+                sb.AppendLine($"{(side == 0 ? "INSIDE" : "OUTSIDE (outside and daytime lists)")} monsters, tiered on their own");
+                sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read");
+                foreach (var r in Ratings.Where(x => x.On[side]).OrderBy(x => x.Tier[side]).ThenBy(x => x.Score[side]))
+                    sb.AppendLine($"{Letter(r.Tier[side])} | {r.Score[side].ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {r.Mod} | {r.How}");
+                sb.AppendLine();
+            }
+            sb.AppendLine("Moon | Risk | Tier | Inside monsters above its tier | Outside monsters above its tier (would not spawn there; tier F always can)");
             foreach (var l in sor.levels.Where(x => x != null))
             {
                 int mt = MoonTier(l);
                 if (mt < 0) continue;
-                var above = new[] { l.Enemies, l.OutsideEnemies, l.DaytimeEnemies }.Where(x => x != null).SelectMany(x => x)
-                    .Where(e => e?.enemyType != null && e.rarity > 0).Select(e => Ratings.FirstOrDefault(r => r.Type == e.enemyType)).Where(r => r != null && r.Tier > mt)
-                    .Select(r => r.Name).Distinct().OrderBy(x => x);
-                sb.AppendLine($"{l.PlanetName} | {l.riskLevel} | {Letters[mt]} | {string.Join(", ", above)}");
+                var cols = new string[2];
+                for (int side = 0; side < 2; side++)
+                    cols[side] = string.Join(", ", SideList(l, side).Where(e => e.rarity > 0).Select(e => Ratings.FirstOrDefault(r => r.Type == e.enemyType))
+                        .Where(r => r != null && r.Tier[side] > mt).Select(r => r.Name).Distinct().OrderBy(x => x));
+                sb.AppendLine($"{l.PlanetName} | {l.riskLevel} | {Letters[mt]} | {cols[0]} | {cols[1]}");
             }
             return sb.ToString();
         }

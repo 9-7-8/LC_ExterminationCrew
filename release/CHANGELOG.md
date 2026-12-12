@@ -1,5 +1,8 @@
 # Changelog
 
+## Not released yet
+- Inside and outside monsters get their danger tiers worked out separately. A monster that can spawn on both sides is rated on each.
+
 ## 0.4.1
 - Fixed: monsters that kill in one hit (the Jester, the Ghost Girl) came out in the lowest danger tier, so they could be picked as an early monster. Danger is now scored by how fast a monster kills a player.
 - New tier F for monsters that can't hurt anyone. They're left out of the danger math and spawn by the game's own rules: the earlier spawns, the last spawn hour and the spawn amount don't change them.
