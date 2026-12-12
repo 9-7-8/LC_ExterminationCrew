@@ -18,6 +18,7 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new monsters after it; the day's spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |
+| **Early monsters.** These inside monsters can come out of the vents in the first in-game hour, so there's something to hunt as soon as you land. Only on moons that have them inside; they count against the moon's power and their own limit. | Hoarding bug, 1, 100% | `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
 | **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward of this share of the day's floor scrap, delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 100 % | `Reward/ClearRewardPercent`, `Reward/RewardItems` |
 | **What counts.** Not on the never-count list, able to hurt a player (read from the monster's code), and killable (`canDie`, read live). | circuit bees and mask hornets never count | `Counting/NeverCount`, `Counting/AlwaysCount` |
 | **`monsters` on the terminal.** Killed today, left, whether more can come, the clear, and any reward waiting. Listed on the OTHER page. | | |
@@ -78,6 +79,12 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   the game plans an hour, the moon's spawn curve is swapped for a copy read `24 − LastSpawnHour` hours ahead and times
   `SpawnAmount`, then put back (the moon's own curves never stay changed, so other mods' changes still count). From the
   last spawn hour on, inside planning is skipped; outside, daytime and weed spawns (`SpawnWeedEnemies`) after it.
+- `RoundManager.PlotOutEnemiesForNextHour` (postfix, last; `EarlyMonsters.cs`): after the game plans the first batch of the day
+  (`currentHour` 0), each `EarlyMonsters` monster in the moon's inside list that still fits (spawning on, under `MaxCount`, power
+  left, a free vent) is booked into a free vent the way `AssignRandomEnemyToVent` does it (power, diversity, `numberSpawned`,
+  `SyncVentSpawnTimeClientRpc`, `enemySpawnTimes`), timed within the first in-game hour. The game's own early ones count.
+  Its own random numbers (map seed + 9781). Tested 2026-12-11 (test-logs/2026-12-11-early-monsters): with 2 wanted on
+  Experimentation, 2 hoarding bugs came out at 20 s and 52 s; self-test 78 passed, 0 failed.
 - `RoundManager.RefreshEnemiesList` (postfix): the power caps times `SpawnAmount`.
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.

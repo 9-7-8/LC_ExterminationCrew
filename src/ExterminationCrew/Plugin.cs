@@ -21,7 +21,8 @@ namespace ExterminationCrew
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
-        internal static ConfigEntry<string> MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems;
+        internal static ConfigEntry<string> MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames;
+        internal static ConfigEntry<int> EarlyMonstersEach, EarlyMonstersChance;
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
         internal static ConfigEntry<int> UnknownTier;
@@ -74,6 +75,15 @@ namespace ExterminationCrew
             SpawnAmount = Config.Bind("Spawning", "SpawnAmount", 1f, new ConfigDescription(
                 "How many monsters spawn, as a share of the game's own amount (1 = the game's own, 2 = about twice as many). The host's setting counts.",
                 new AcceptableValueRange<float>(0.25f, 4f)));
+
+            EarlyMonsterNames = Config.Bind("Spawning", "EarlyMonsters", "Hoarding bug",
+                "Inside monsters that can come out of the vents as soon as the day starts, so there's something to hunt from the first hour (names as the game or the bestiary calls them, separated by commas). They're only added on moons that have them inside, and they count against the moon's monster power and their own limit like any spawn. Empty = none. The host's setting counts.");
+            EarlyMonstersEach = Config.Bind("Spawning", "EarlyMonstersEach", 1, new ConfigDescription(
+                "How many of each early monster come out in the first in-game hour (the game's own early ones count towards this). 0 = none.",
+                new AcceptableValueRange<int>(0, 5)));
+            EarlyMonstersChance = Config.Bind("Spawning", "EarlyMonstersChance", 100, new ConfigDescription(
+                "The chance each day, for each early monster, that it comes early (percent).",
+                new AcceptableValueRange<int>(0, 100)));
 
             Blacklist = Config.Bind("Counting", "NeverCount", "Red Locust Bees, Butler Bees",
                 "Monsters that never count towards clearing a moon (they still drop scrap when killed). Names as the game or their mod calls them, or as their scan says, separated by commas; spaces and capitals don't matter. Monsters that can't hurt anyone, and monsters that can't be killed, never count anyway.");
@@ -135,7 +145,7 @@ namespace ExterminationCrew
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Drops/UnknownMonsterTier",
-                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
+                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
@@ -147,6 +157,7 @@ namespace ExterminationCrew
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
             harmony.PatchAll(typeof(Spawning));
+            harmony.PatchAll(typeof(EarlyMonsters));
             harmony.PatchAll(typeof(Reward));
             harmony.PatchAll(typeof(TerminalCommand));
             harmony.PatchAll(typeof(EndOfDay));
