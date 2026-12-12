@@ -1,0 +1,371 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Text;
+using BepInEx;
+using GameNetcodeStuff;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ExterminationCrew
+{
+    /// <summary>QUEUE 13 (her design 2026-12-11): every monster's danger score, worked out at launch from its health, the damage
+    /// of one hit, and how often it can hit. Nothing in the game holds those numbers, so they're read from each monster's code,
+    /// the same way <see cref="Harm"/> does: every call that damages a player (<c>PlayerControllerB.Damage…</c>) has its
+    /// damage number followed back to a constant, or to a field whose value is read from the monster's prefab. A call that
+    /// kills a player outright (<c>KillPlayer…</c>, an explosion) counts as 100 damage. The time between hits is the smallest
+    /// cooldown-like number compared or set next to those calls (a field named like cooldown, timer, timeSince or attack);
+    /// 1 second if there is none. Score (Claude's draft, Q88): ln(1 + damage per second × hits to kill with a shovel); a monster
+    /// that can't be killed counts as three times the toughest one that can; a monster that can't hurt anyone scores 0; one
+    /// whose damage couldn't be read gets its PowerLevel times the median score per PowerLevel of the others.</summary>
+    [HarmonyPatch]
+    internal static class Danger
+    {
+        internal class Rating
+        {
+            public EnemyType Type;
+            public string Name, Class, Mod;
+            public int Health; public bool CanDie, CanHurt, Kills;
+            public int Damage;           // per hit, 100 for an instant kill, 0 unknown
+            public float Cooldown = 1f;  // seconds between hits
+            public bool CooldownFound, FromEcda;
+            public float Score; public string How = "";
+            public int Tier = -1;        // 0 = lowest (D)
+        }
+
+        const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        static readonly string[] CooldownWords = { "cooldown", "timesince", "timer", "attack", "hitinterval", "delay" };
+
+        internal static Rating Rate(EnemyType type)
+        {
+            var r = new Rating { Type = type, Name = type.enemyName, CanDie = type.canDie };
+            var ai = type.enemyPrefab != null ? type.enemyPrefab.GetComponentInChildren<EnemyAI>(true) : null;
+            if (ai == null) { r.How = "no EnemyAI on its prefab"; return r; }
+            var t = ai.GetType();
+            r.Class = t.Name;
+            r.Mod = t.Assembly == typeof(EnemyAI).Assembly ? "the game" : t.Assembly.GetName().Name;
+            r.Health = Math.Max(1, ai.enemyHP);
+            if (EcdaHealth(type.enemyName, out bool killable, out float hp))
+            {
+                r.CanDie = killable; r.Health = Math.Max(1, Mathf.CeilToInt(hp)); r.FromEcda = true;
+            }
+            r.CanHurt = Harm.CanHurt(ai);
+            if (!r.CanHurt) { r.How = "can't hurt players"; return r; }
+            try { ReadDamage(t, ai, r); }
+            catch (Exception x) { r.How = "couldn't read its code: " + x.Message; }
+            return r;
+        }
+
+        // ---------- EverythingCanDie Alternative (soft) ----------
+
+        static BepInEx.Configuration.ConfigFile ecda;
+        static bool ecdaLooked;
+
+        /// <summary>With EverythingCanDie Alternative installed, its settings decide which monsters can die and their health
+        /// ([Mobs] NAME.Unimmortal and NAME.Health, NAME = the monster's name in capitals with only letters and digits).</summary>
+        static bool EcdaHealth(string enemyName, out bool killable, out float hp)
+        {
+            killable = false; hp = 0;
+            if (!ecdaLooked)
+            {
+                ecdaLooked = true;
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("nwnt.EverythingCanDieAlternative", out var info) && info.Instance != null)
+                    ecda = info.Instance.Config;
+            }
+            if (ecda == null || string.IsNullOrEmpty(enemyName)) return false;
+            string key = new string(enemyName.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+            var defs = ecda.Keys;
+            var killDef = defs.FirstOrDefault(d => d.Section == "Mobs" && d.Key == key + ".Unimmortal");
+            var hpDef = defs.FirstOrDefault(d => d.Section == "Mobs" && d.Key == key + ".Health");
+            if (killDef != null && hpDef != null)
+            {
+                killable = ecda[killDef].BoxedValue is bool b && b;
+                hp = Convert.ToSingle(ecda[hpDef].BoxedValue, CultureInfo.InvariantCulture);
+                return true;
+            }
+            // not bound yet (it binds a monster's settings when it first sees it): read its settings file
+            if (ecdaFile == null)
+            {
+                ecdaFile = new Dictionary<string, string>();
+                try
+                {
+                    string section = "";
+                    foreach (var raw in File.ReadAllLines(ecda.ConfigFilePath))
+                    {
+                        var line = raw.Trim();
+                        if (line.StartsWith("[") && line.EndsWith("]")) { section = line.Trim('[', ']'); continue; }
+                        int eq = line.IndexOf('=');
+                        if (section == "Mobs" && eq > 0 && !line.StartsWith("#")) ecdaFile[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+                    }
+                }
+                catch (Exception x) { Plugin.Log.LogWarning("Couldn't read EverythingCanDie Alternative's settings file: " + x.Message); }
+            }
+            if (!ecdaFile.TryGetValue(key + ".Unimmortal", out var k) || !ecdaFile.TryGetValue(key + ".Health", out var h)) return false;
+            killable = k.Equals("true", StringComparison.OrdinalIgnoreCase);
+            return float.TryParse(h, NumberStyles.Float, CultureInfo.InvariantCulture, out hp);
+        }
+        static Dictionary<string, string> ecdaFile;
+
+        // ---------- reading the code ----------
+
+        /// <summary>A damage call: 0 = not one, 1 = damage (argument 0 is the amount), 2 = kills.</summary>
+        static int DamageKind(MethodBase m)
+        {
+            var d = m.DeclaringType;
+            if (d == null) return 0;
+            if (d == typeof(PlayerControllerB) || d.IsSubclassOf(typeof(PlayerControllerB)))
+            {
+                if (m.Name.StartsWith("KillPlayer")) return 2;
+                if (m.Name.StartsWith("DamagePlayer")) { var p = m.GetParameters(); return p.Length > 0 && p[0].ParameterType == typeof(int) ? 1 : 0; }
+                return 0;
+            }
+            return m.Name == "SpawnExplosion" || m.Name == "CreateExplosion" ? 2 : 0;
+        }
+
+        static void ReadDamage(Type t, EnemyAI prefab, Rating r)
+        {
+            var game = typeof(EnemyAI).Assembly;
+            var todo = new Queue<(MethodBase m, int depth)>();
+            for (var c = t; c != null && c != typeof(EnemyAI); c = c.BaseType)
+                foreach (var k in new[] { c }.Concat(Nested(c)))
+                    foreach (var m in k.GetMethods(All).Cast<MethodBase>().Concat(k.GetConstructors(All)))
+                        todo.Enqueue((m, 0));
+            var seen = new HashSet<MethodBase>();
+            var damages = new List<int>();
+            var cooldowns = new List<float>();
+            var typeCooldowns = new List<float>();
+            bool unknown = false;
+            while (todo.Count > 0)
+            {
+                var (m, depth) = todo.Dequeue();
+                if (!seen.Add(m) || m.IsAbstract || m.GetMethodBody() == null) continue;
+                List<KeyValuePair<OpCode, object>> body;
+                try { body = PatchProcessor.ReadMethodBody(m).ToList(); }
+                catch { continue; }
+                bool hitsHere = false;
+                var stack = new List<object>();
+                for (int i = 0; i < body.Count; i++)
+                {
+                    var (op, arg) = (body[i].Key, body[i].Value);
+                    if (arg is MethodBase callee)
+                    {
+                        int kind = DamageKind(callee);
+                        if (kind == 2) { r.Kills = true; hitsHere = true; }
+                        else if (kind == 1)
+                        {
+                            hitsHere = true;
+                            int n = callee.GetParameters().Length;
+                            object amount = stack.Count >= n ? stack[stack.Count - n] : null;
+                            int? v = Value(amount, prefab);
+                            if (v.HasValue && v.Value > 0) damages.Add(v.Value); else unknown = true;
+                        }
+                        else if (depth < 2 && callee.DeclaringType != null && callee.DeclaringType.Assembly == t.Assembly && t.Assembly != game)
+                            todo.Enqueue((callee, depth + 1));
+                    }
+                    Step(stack, op, arg);
+                }
+                foreach (var c in Cooldowns(body, prefab)) (hitsHere ? cooldowns : typeCooldowns).Add(c);
+            }
+            if (r.Kills) r.Damage = 100;
+            else if (damages.Count > 0) r.Damage = Math.Min(100, damages.Max());
+            var cds = cooldowns.Count > 0 ? cooldowns : typeCooldowns;
+            if (cds.Count > 0) { r.Cooldown = cds.Min(); r.CooldownFound = true; }
+            r.How = (r.Kills ? "kills outright" : damages.Count > 0 ? $"hits for {r.Damage}" : "damage not readable")
+                + (unknown && !r.Kills && damages.Count > 0 ? " (some hits not readable)" : "")
+                + (r.CooldownFound ? $", every {r.Cooldown.ToString("0.##", CultureInfo.InvariantCulture)} s" : ", no cooldown found (1 s)");
+        }
+
+        /// <summary>A stack slot's int value: a constant, or a field read from the prefab (or a static field).</summary>
+        static int? Value(object slot, EnemyAI prefab)
+        {
+            if (slot is int i) return i;
+            if (slot is FieldInfo f && (f.FieldType == typeof(int) || f.FieldType == typeof(float)))
+            {
+                try
+                {
+                    object o = f.IsStatic ? f.GetValue(null) : f.DeclaringType != null && f.DeclaringType.IsInstanceOfType(prefab) ? f.GetValue(prefab) : null;
+                    if (o is int iv) return iv;
+                    if (o is float fv) return Mathf.RoundToInt(fv);
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        /// <summary>Numbers a cooldown-like field is compared with or set to: "ldfld F; ldc.r4 X; compare" and "ldc.r4 X; stfld F".</summary>
+        static IEnumerable<float> Cooldowns(List<KeyValuePair<OpCode, object>> body, EnemyAI prefab)
+        {
+            for (int i = 0; i + 1 < body.Count; i++)
+            {
+                if (body[i].Key == OpCodes.Ldfld && Cool(body[i].Value as FieldInfo) && body[i + 1].Key == OpCodes.Ldc_R4 && i + 2 < body.Count && Compare(body[i + 2].Key))
+                {
+                    float x = (float)body[i + 1].Value;
+                    if (x >= 0.1f && x <= 10f) yield return x;
+                }
+                else if (body[i].Key == OpCodes.Ldc_R4 && body[i + 1].Key == OpCodes.Stfld && Cool(body[i + 1].Value as FieldInfo))
+                {
+                    float x = (float)body[i].Value;
+                    if (x >= 0.1f && x <= 10f) yield return x;
+                }
+            }
+        }
+
+        static bool Cool(FieldInfo f)
+        {
+            if (f == null || f.FieldType != typeof(float)) return false;
+            string n = f.Name.ToLowerInvariant();
+            return CooldownWords.Any(n.Contains);
+        }
+
+        static bool Compare(OpCode o) =>
+            o == OpCodes.Blt || o == OpCodes.Blt_S || o == OpCodes.Bgt || o == OpCodes.Bgt_S || o == OpCodes.Ble || o == OpCodes.Ble_S
+            || o == OpCodes.Bge || o == OpCodes.Bge_S || o == OpCodes.Blt_Un || o == OpCodes.Blt_Un_S || o == OpCodes.Bgt_Un || o == OpCodes.Bgt_Un_S
+            || o == OpCodes.Ble_Un || o == OpCodes.Ble_Un_S || o == OpCodes.Bge_Un || o == OpCodes.Bge_Un_S
+            || o == OpCodes.Clt || o == OpCodes.Cgt || o == OpCodes.Clt_Un || o == OpCodes.Cgt_Un;
+
+        /// <summary>A rough evaluation stack: int constants and int/float fields are kept, everything else is "unknown" (null).
+        /// Straight-line only: an unconditional jump or return empties it.</summary>
+        static void Step(List<object> s, OpCode op, object arg)
+        {
+            object push = null;
+            int pops, pushes;
+            if (op == OpCodes.Ldc_I4 || op == OpCodes.Ldc_I4_S) { s.Add(Convert.ToInt32(arg)); return; }
+            if (op == OpCodes.Ldc_I4_0) { s.Add(0); return; } if (op == OpCodes.Ldc_I4_1) { s.Add(1); return; }
+            if (op == OpCodes.Ldc_I4_2) { s.Add(2); return; } if (op == OpCodes.Ldc_I4_3) { s.Add(3); return; }
+            if (op == OpCodes.Ldc_I4_4) { s.Add(4); return; } if (op == OpCodes.Ldc_I4_5) { s.Add(5); return; }
+            if (op == OpCodes.Ldc_I4_6) { s.Add(6); return; } if (op == OpCodes.Ldc_I4_7) { s.Add(7); return; }
+            if (op == OpCodes.Ldc_I4_8) { s.Add(8); return; } if (op == OpCodes.Ldc_I4_M1) { s.Add(-1); return; }
+            if (op == OpCodes.Ldfld) { Pop(s, 1); s.Add(arg as FieldInfo); return; }
+            if (op == OpCodes.Ldsfld) { s.Add(arg as FieldInfo); return; }
+            if (op == OpCodes.Dup) { s.Add(s.Count > 0 ? s[s.Count - 1] : null); return; }
+            if (op == OpCodes.Br || op == OpCodes.Br_S || op == OpCodes.Ret || op == OpCodes.Throw || op == OpCodes.Leave || op == OpCodes.Leave_S) { s.Clear(); return; }
+            if (arg is MethodBase mb && (op == OpCodes.Call || op == OpCodes.Callvirt || op == OpCodes.Newobj))
+            {
+                pops = mb.GetParameters().Length + (!mb.IsStatic && op != OpCodes.Newobj ? 1 : 0);
+                pushes = op == OpCodes.Newobj || (mb is MethodInfo mi && mi.ReturnType != typeof(void)) ? 1 : 0;
+            }
+            else
+            {
+                pops = PopCount(op.StackBehaviourPop);
+                pushes = PushCount(op.StackBehaviourPush);
+            }
+            Pop(s, pops);
+            for (int k = 0; k < pushes; k++) s.Add(push);
+        }
+
+        static void Pop(List<object> s, int n) { n = Math.Min(n, s.Count); s.RemoveRange(s.Count - n, n); }
+
+        static int PopCount(StackBehaviour b)
+        {
+            switch (b)
+            {
+                case StackBehaviour.Pop0: case StackBehaviour.Varpop: return 0;
+                case StackBehaviour.Pop1: case StackBehaviour.Popi: case StackBehaviour.Popref: return 1;
+                case StackBehaviour.Popi_popi_popi: case StackBehaviour.Popref_popi_popi: case StackBehaviour.Popref_popi_popi8:
+                case StackBehaviour.Popref_popi_popr4: case StackBehaviour.Popref_popi_popr8: case StackBehaviour.Popref_popi_popref:
+                case StackBehaviour.Popref_popi_pop1: return 3;
+                default: return 2;
+            }
+        }
+
+        static int PushCount(StackBehaviour b) => b == StackBehaviour.Push0 || b == StackBehaviour.Varpush ? 0 : b == StackBehaviour.Push1_push1 ? 2 : 1;
+
+        static IEnumerable<Type> Nested(Type t)
+        {
+            foreach (var n in t.GetNestedTypes(All)) { yield return n; foreach (var nn in Nested(n)) yield return nn; }
+        }
+
+        // ---------- scores and tiers ----------
+
+        /// <summary>The moon risk letters, lowest first. S+ and S++ are S (her words: "the plus just means how early in the day
+        /// these moons max out the danger level").</summary>
+        internal static readonly string[] Letters = { "D", "C", "B", "A", "S" };
+
+        /// <summary>A moon's tier (0 = D), or -1 for the Company and moons with no fighting. No letter: C (Claude's draft, Q88).</summary>
+        internal static int MoonTier(SelectableLevel l)
+        {
+            if (l == null || !l.spawnEnemiesAndScrap) return -1;
+            string risk = (l.riskLevel ?? "").Trim().ToUpperInvariant();
+            if (risk.StartsWith("S")) return Array.IndexOf(Letters, "S");
+            int i = Array.IndexOf(Letters, risk.Length > 0 ? risk.Substring(0, 1) : "");
+            return i >= 0 ? i : 1;
+        }
+
+        internal static List<Rating> Ratings = new List<Rating>();
+        internal static int TierCount;
+
+        /// <summary>Rates every monster the moons know, scores them, and splits them into as many tiers as the moons use.</summary>
+        internal static void RateAll(StartOfRound sor)
+        {
+            var types = new HashSet<EnemyType>();
+            foreach (var l in sor.levels)
+                if (l != null)
+                    foreach (var list in new[] { l.Enemies, l.OutsideEnemies, l.DaytimeEnemies })
+                        if (list != null) foreach (var e in list) if (e?.enemyType != null) types.Add(e.enemyType);
+            Ratings = types.Select(Rate).OrderBy(x => x.Name).ToList();
+
+            var killable = Ratings.Where(x => x.CanDie && x.CanHurt).Select(x => x.Health).DefaultIfEmpty(10).Max();
+            foreach (var r in Ratings.Where(x => x.CanHurt && x.Damage > 0))
+            {
+                float tough = r.CanDie ? r.Health : 3f * killable;
+                r.Score = Mathf.Log(1f + r.Damage / Mathf.Max(0.1f, r.Cooldown) * tough);
+            }
+            var known = Ratings.Where(x => x.Score > 0 && x.Type.PowerLevel > 0).Select(x => x.Score / x.Type.PowerLevel).OrderBy(x => x).ToList();
+            float perPower = known.Count > 0 ? known[known.Count / 2] : 1f;
+            foreach (var r in Ratings.Where(x => x.CanHurt && x.Damage == 0))
+            {
+                r.Score = Mathf.Max(0.01f, r.Type.PowerLevel) * perPower;
+                r.How += $"; scored from PowerLevel {r.Type.PowerLevel.ToString("0.##", CultureInfo.InvariantCulture)}";
+            }
+
+            // as many tiers as the moons use, each moon tier taking an equal share of the dangerous monsters (harmless ones are D)
+            var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
+            TierCount = used.Count == 0 ? 1 : used.Count;
+            var ranked = Ratings.Where(x => x.Score > 0).OrderBy(x => x.Score).ToList();
+            for (int i = 0; i < ranked.Count; i++) ranked[i].Tier = used.Count == 0 ? 0 : used[Math.Min(used.Count - 1, i * used.Count / ranked.Count)];
+            foreach (var r in Ratings.Where(x => x.Score <= 0)) r.Tier = used.Count > 0 ? used[0] : 0;
+        }
+
+        internal static string Report(StartOfRound sor)
+        {
+            var sb = new StringBuilder();
+            var inv = CultureInfo.InvariantCulture;
+            sb.AppendLine($"Extermination Crew: monster danger scores and tiers ({DateTime.Now:yyyy-MM-dd HH:mm})");
+            sb.AppendLine("Score = ln(1 + damage per hit / seconds between hits x hits to kill with a shovel). An instant kill counts as 100 damage.");
+            sb.AppendLine($"Moon tiers in use: {string.Join(", ", sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).Select(x => Letters[x]))}");
+            sb.AppendLine();
+            sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read");
+            foreach (var r in Ratings.OrderBy(x => x.Tier).ThenBy(x => x.Score))
+                sb.AppendLine($"{(r.Tier >= 0 ? Letters[r.Tier] : "?")} | {r.Score.ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {r.Mod} | {r.How}");
+            sb.AppendLine();
+            sb.AppendLine("Moon | Risk | Tier | Monsters above its tier (would not spawn there)");
+            foreach (var l in sor.levels.Where(x => x != null))
+            {
+                int mt = MoonTier(l);
+                if (mt < 0) continue;
+                var above = new[] { l.Enemies, l.OutsideEnemies, l.DaytimeEnemies }.Where(x => x != null).SelectMany(x => x)
+                    .Where(e => e?.enemyType != null && e.rarity > 0).Select(e => Ratings.FirstOrDefault(r => r.Type == e.enemyType)).Where(r => r != null && r.Tier > mt)
+                    .Select(r => r.Name).Distinct().OrderBy(x => x);
+                sb.AppendLine($"{l.PlanetName} | {l.riskLevel} | {Letters[mt]} | {string.Join(", ", above)}");
+            }
+            return sb.ToString();
+        }
+
+        [HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.Start)), HarmonyPostfix, HarmonyPriority(Priority.Last)]
+        static void AtLobbyStart(StartOfRound __instance)
+        {
+            try
+            {
+                RateAll(__instance);
+                string file = Path.Combine(Paths.BepInExRootPath, "ExterminationCrew-monster-tiers.txt");
+                File.WriteAllText(file, Report(__instance));
+                Plugin.Log.LogInfo($"Monster tiers: {Ratings.Count} monsters in {TierCount} tiers; the table is in BepInEx/{Path.GetFileName(file)}");
+            }
+            catch (Exception x) { Plugin.Log.LogError("Couldn't work out the monster tiers: " + x); }
+        }
+    }
+}

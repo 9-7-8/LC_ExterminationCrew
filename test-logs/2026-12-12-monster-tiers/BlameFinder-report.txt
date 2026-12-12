@@ -1,0 +1,136 @@
+Blame Finder 0.2.2 report
+Written 2026-12-12 00:49:16, 2 min 24 s after the game started. Now: quitting.
+Game version: v81 (mods changed the lobby version number to 10031). BepInEx plugins loaded: 69.
+Every distinct error since the game started, and the mod it most likely comes from. "Most likely" is a
+best guess from the stack trace (the first mod code in it), so read the reason next to it. Repeats are counted, not listed.
+
+SUMMARY
+  No mod named: 2 distinct errors, 5 times
+  In total: 5 errors (2 distinct).
+
+MISSING METHODS, FIELDS AND TYPES (startup scan)
+  Checked 72 DLLs in 0.8 s.
+  Checked as loaded, not as on disk (a preloader loads another copy): PjonkGoose.dll (loaded from BepInEx/cache/ModpackHarmonizer-v81CallFixer/PjonkGoose/B0D2207C462CD93E/PjonkGoose.dll).
+  HeavyItemSCPs (ProjectSCP-HeavyItemSCPs 2.0.0):
+    calls Utils.SpawnMapObject(NamespacedKey<DawnMapObjectInfo>, Vector3, Quaternion, Transform, bool), which the installed SnowyLib (Snowlance-SnowyLib 1.30.0) doesn't have (used in <<SpawnFakeLandminesAroundPlayer>g__SpawnLandminesAroundPlayerCoroutine|0>d.MoveNext)
+  Rats (Snowlance-Rats 1.4.2):
+    calls Vector3Extensions.GetFloorPosition(Vector3, float), which the installed SnowyLib (Snowlance-SnowyLib 1.30.0) doesn't have (used in RatAI.DropObjectOnLocalClient)
+  LethalCompanyHarpGhost (Bob123-Haunted_Harpist 1.3.24):
+    calls EnemyAI.EnableEnemyMesh(bool, bool), which this game version doesn't have (used in <ExitTheGameThroughOutsideNode>d__45.MoveNext)
+  If that code runs, it fails with MissingMethodException, MissingFieldException or TypeLoadException. The mod needs an update for this game version.
+
+BAD DATA (left by one mod, often tripped over by another)
+  None found in the terminal, item list or moons' spawn lists.
+
+LAUNCH TIME AND MEMORY
+  Not measured: BlameFinder.Preloader.dll isn't in BepInEx/patchers (it comes in the same package).
+
+LANDINGS (how long each landing took, step by step)
+  The last 1 landing(s), oldest first. Each step: time since the step before (and since the lever), game memory.
+  From "doors opening" to "landed" the game waits 20 s on purpose (door animation, planet card); the rest is loading.
+
+  00:47:53 41 Experimentation, interior Level1Flow, seed 56757535, as host: 27.6 s
+               (  0.0 s)  lever pulled  [7.06 GB]
+    +   0.5 s  (  0.5 s)  moon scene loaded  [7.16 GB]
+    +   0.5 s  (  1.0 s)  every player loaded the moon (host)  [7.17 GB]
+    +   0.0 s  (  1.0 s)  dungeon generation started  [7.17 GB]
+    +   5.0 s  (  6.0 s)  dungeon generated  [7.18 GB]
+    +   0.0 s  (  6.0 s)  navmesh bake started  [7.18 GB]
+    +   0.1 s  (  6.1 s)  navmesh baked  [7.18 GB]
+    +   0.0 s  (  6.2 s)  dungeon set up (lights, weather, outside hazards)  [7.18 GB]
+    +   0.7 s  (  6.8 s)  level ready (scrap, enemies' vents, props)  [7.16 GB]
+    +   0.7 s  (  7.5 s)  doors opening (the game waits 20 s from here on purpose)  [7.16 GB]
+    +  20.1 s  ( 27.6 s)  landed (lever usable)  [7.20 GB]
+    Longest freezes (frames over 0.25 s):
+        0.3 s at 7.0 s, after "level ready (scrap, enemies' vents, props)"; last log line before it: [Unity Log] BoxCollider does not support negative scale or size. The effective box size has been forced positive and is likely to give unexpected collision geometry. If you...
+
+  Mods patching these steps (their code runs inside that step's time):
+    lever pulled: Coroner (postfix), Biodiversity (postfix), LethalLevelLoader (transpiler)
+    every player loaded the moon (host): Extermination Crew (prefix)
+    dungeon generated: JLL (prefix), EverythingCanDieAlternative (postfix), SnowyLib (postfix)
+    dungeon set up (lights, weather, outside hazards): JLL (prefix), EverythingCanDieAlternative (postfix), SnowyLib (postfix)
+    level ready (scrap, enemies' vents, props): LethalLevelLoader (prefix), LethalLevelLoader (postfix), JLL (postfix)
+    landed (lever usable): LethalLevelLoader (prefix), JLL (prefix), SnowyLib (postfix), Rats (postfix), Lethal Anomalies (postfix)
+
+ERRORS BY MOD
+
+=== No mod named: 2 distinct errors, 5 times
+[1] Failed getting load state of FSB for audio clip "SeamineBeep": 4 times, first seen landing on 41 Experimentation at 00:48:10
+    Error from Unity's log: Failed getting load state of FSB for audio clip "SeamineBeep"
+    Why: no stack trace, so no code to blame
+    Stack: none
+[2] Failed getting load state of FSB for audio clip "BerthaPing": 1 time, first seen while the ship was leaving 41 Experimentation at 00:48:35
+    Error from Unity's log: Failed getting load state of FSB for audio clip "BerthaPing"
+    Why: no stack trace, so no code to blame
+    Stack: none
+
+PLUGINS (69)
+  BaconMemory 1.1.0 (baconmemory) from baconya-BaconMemory 1.1.0
+  BigEyes 1.3.10 (wexop.bigeyes) from Wexop-BigEyes 1.3.11
+  BigMouth 1.1.4 (wexop.bigmouth) from Wexop-BigMouth 1.1.5
+  Biodiversity 0.3.0 (com.github.biodiversitylc.Biodiversity) from super_fucking_cool_and_badass_team-Biodiversity 0.2.95
+  Blame Finder 0.2.2 (nine78.blamefinder) from BlameFinderTest
+  Blood Witch 1.1.1 (reiko888.BloodWitch) from Reiko88-BloodWitch 1.1.1
+  Coroner 2.3.0 (com.elitemastereric.coroner) from EliteMasterEric-Coroner 2.4.2
+  CountryRoadCreature 1.0.9 (wexop.country_road_creature) from Wexop-CountryRoadCreature 1.0.9
+  CSync 5.0.1 (com.sigurd.csync) from Sigurd-CSync 5.0.1
+  DawnLib 0.9.27 (com.github.teamxiaolan.dawnlib) from TeamXiaolan-DawnLib 0.9.27
+  DawnLib.Compatibility 0.9.27 (com.github.teamxiaolan.dawnlib.compatibility) from TeamXiaolan-DawnLib 0.9.27
+  DawnLib.DuskMod 0.9.27 (com.github.teamxiaolan.dawnlib.dusk) from TeamXiaolan-DawnLib 0.9.27
+  DestroyItemInSlotFix 1.0.0 (JacobG5.DestroyItemInSlotFix) from JacobG5-DestroyItemInSlotFix 1.0.0
+  DinguPet 0.8.0 (com.tavin.dingupet) from SEXO67-DinguPet 0.8.0
+  EverythingCanDieAlternative 1.1.83 (nwnt.EverythingCanDieAlternative) from Lutschlon-EverythingCanDieAlternative 1.1.83
+  Extermination Crew 0.2.0 (nine78.exterminationcrew) from ExterminationCrew
+  HeavyItemSCPs 2.0.0 (ProjectSCP.HeavyItemSCPs) from ProjectSCP-HeavyItemSCPs 2.0.0
+  Interactive Terminal API 1.3.3 (WhiteSpike.InteractiveTerminalAPI) from WhiteSpike-Interactive_Terminal_API 1.3.3
+  JLL 1.10.1 (JacobG5.JLL) from JacobG5-JLL 1.10.1
+  JLLItemModule 1.3.7 (JacobG5.JLLItemModule) from JacobG5-JLL 1.10.1
+  JPOGTrex 1.1.9 (JPOGTrex) from 347956-JPOGTrex 1.1.9
+  Lethal Anomalies 0.3.1 (Zeldahu.LethalAnomalies) from Zeldahu-LethalAnomalies 0.3.1
+  Lethal Company Input Utils 0.7.14 (com.rune580.LethalCompanyInputUtils) from Rune580-LethalCompany_InputUtils 0.7.14
+  LethalCompanyHarpGhost 1.3.24 (LethalCompanyHarpGhost) from Bob123-Haunted_Harpist 1.3.24
+  LethalConfig 1.4.6 (ainavt.lc.lethalconfig) from AinaVT-LethalConfig 1.4.6
+  LethalLevelLoader 1.7.13 (imabatby.lethallevelloader) from IAmBatby-LethalLevelLoader 1.7.13
+  LethalLib 1.2.0 (evaisa.lethallib) from Evaisa-LethalLib 1.2.0
+  LethalNetworkAPI 3.4.2 (LethalNetworkAPI) from xilophor-LethalNetworkAPI 3.4.2
+  Locker 1.6.3 (com.zealsprince.locker) from zealsprince-Locker 1.6.3
+  MaxWasUnavailable.LethalModDataLib 1.2.2 (MaxWasUnavailable.LethalModDataLib) from MaxWasUnavailable-LethalModDataLib 1.2.2
+  menstalker_yaboiduckisnickerbar 1.2.2 (snickerbarYaboiDucki.menstalker_yaboiduckisnickerbar) from YaBoiDucki-men_stalker 3.1.2
+  Modpack Builder smoke test 1.0.0 (modpackbuilder.smoketest) from ModpackBuilderSmokeTest
+  Modpack Harmonizer 0.1.26 (nine78.modpackharmonizer) from 9_7_8-Modpack_Harmonizer 0.1.26
+  Monster Framework 0.1.0 (nine78.monsterframework) from MonsterFramework
+  Moonswept 1.4.0 (MoonsweptTeam.Moonswept) from MoonsweptTeam-Moonswept 1.4.0
+  More Ship Upgrades 3.14.3 (com.malco.lethalcompany.moreshipupgrades) from malco-Lategame_Upgrades 3.14.3
+  More Suits 1.5.4 (x753.More_Suits) from x753-More_Suits 1.5.4
+  MoreCompany 1.14.0 (me.swipez.melonloader.morecompany) from notnotnotswipez-MoreCompany 1.14.0
+  Observer 2.1.0 (Reiko888.Observer) from Reiko88-Observer 2.1.0
+  PathfindingLib 2.4.2 (Zaggy1024.PathfindingLib) from Zaggy1024-PathfindingLib 2.4.2
+  Peepers 1.0.5 (x753.Peepers) from x753-Peepers 1.0.5
+  PjonkGoose 2.0.1 (PjonkGoose) from XuXiaolan-PjonkGoose 2.0.1
+  PSCPLibrary 0.1.1 (ProjectSCP.PSCPLibrary) from ProjectSCP-PSCPLibrary 0.1.1
+  PSCPLibrary.IT 1.0.0 (ProjectSCP.PSCPLibrary.IT) from ProjectSCP-PSCPLibrary 0.1.1
+  Rats 1.4.2 (Snowlance.Rats) from Snowlance-Rats 1.4.2
+  Render Check 0.1.0 (nine78.rendercheck) from RenderCheck
+  ReservedFlashlightSlot 2.0.10 (FlipMods.ReservedFlashlightSlot) from FlipMods-ReservedFlashlightSlot 2.0.10
+  ReservedItemSlotCore 2.0.55 (FlipMods.ReservedItemSlotCore) from FlipMods-ReservedItemSlotCore 2.0.55
+  SCP1507 1.1.5 (ProjectSCP.SCP1507) from ProjectSCP-SCP1507 1.1.5
+  SCP2006 1.1.0 (ProjectSCP.SCP2006) from ProjectSCP-SCP2006 1.1.0
+  SCP3166 1.1.1 (ProjectSCP.SCP3166) from ProjectSCP-SCP3166 1.1.1
+  SCP682 1.0.6 (ProjectSCP.SCP682) from ProjectSCP-SCP682 1.0.6
+  SCP682.UnityRef 1.0.6 (ProjectSCP.SCP682.UnityRef) from ProjectSCP-SCP682 1.0.6
+  SCP939 1.0.4 (project_scp.scp939) from ProjectSCP-SCP939 1.0.4
+  SCP999 2.4.0 (ProjectSCP.SCP999) from ProjectSCP-SCP999 2.4.0
+  Scuttler 0.1.0 (nine78.example.scuttler) from Scuttler
+  ShipInventoryUpdated 2.0.10 (org.lethalcompanymodding.shipinventoryupdated) from LethalCompanyModding-ShipInventoryUpdated 2.0.10
+  SnowyLib 1.30.0 (Snowlance.SnowyLib) from Snowlance-SnowyLib 1.30.0
+  Solid's Library 1.2.1 (solidlib) from SolidStone-SolidLib 1.3.1
+  Soul Devourer Enemy 1.0.0 (SoulDev) from bcs4313-Soul_Devourer_Enemy 1.3.5
+  StaticNetcodeLib 1.2.0 (Xilophor.StaticNetcodeLib) from xilophor-StaticNetcodeLib 1.2.0
+  Surfaced 1.7.1 (Surfaced) from SurfacedTeam-Surfaced 1.7.1
+  TestAccountCore 1.18.0 (TestAccount666.TestAccountCore) from TestAccount666-TestAccountCore 1.18.0
+  TheCabinet 1.12.1 (VectorV.TheCabinet) from Cabinet_crew-TheCabinet 1.12.1
+  TooManySuits 2.0.4 (TooManySuits) from Verity-TooManySuits 2.0.4
+  Virox Drone 0.1.0 (nine78.viroxdrone) from ViroxDrone
+  WesleyMoonScripts 1.1.7 (JacobG5.WesleyMoonScripts) from JacobG5-JLL 1.10.1
+  Wesleys Interior Tools 1.0.3 (MagicWesley.WesleysInteriorTools) from Magic_Wesley-Wesleys_Shenanigans 1.0.26
+  Zz Scaffold Test 0.1.0 (nine78.zzscaffoldtest) from ZzScaffoldTest

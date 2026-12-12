@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+- Early monsters: a hoarding bug (setting) can come out in the first in-game hour on moons that have one inside.
+- Monster danger scores, worked out at launch from each monster's health, damage and attack rate, written to a table in the
+  BepInEx folder (the first step towards moon tiers; spawns don't change yet).
+
 ## 0.2.0
 - **Monster bodies** (takes over the Sell Bodies v81 Fork): every killed monster leaves its body, made from the monster's
   own model as it lay dead and shrunk to a size you can carry. Carry it to the ship and sell it. Modded monsters get their

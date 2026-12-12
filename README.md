@@ -89,6 +89,20 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.
 
+### Monster danger scores (work in progress; nothing changes spawns yet)
+- `StartOfRound.Start` (postfix, last; `Danger.cs`): every monster on any moon's inside, outside or daytime list is scored from
+  its own code and written to `BepInEx/ExterminationCrew-monster-tiers.txt`, with the tier it would get and, per moon, the
+  monsters above the moon's tier. Damage per hit: each call to a `PlayerControllerB.DamagePlayer…` method has its damage number
+  followed back (a rough evaluation stack) to a constant or to a field read from the monster's prefab; `KillPlayer…` and
+  explosions count as 100. Time between hits: the smallest cooldown-like float (field named like cooldown, timer, timeSince,
+  attack, delay) compared or set in the methods that hit, else in the class, else 1 s. Health and "can die" come from
+  EverythingCanDie Alternative's settings when it's installed (soft: its `[Mobs] NAME.Health` / `NAME.Unimmortal`), else the
+  prefab's `enemyHP` and `canDie`. Score = ln(1 + damage / seconds × hits to kill); unkillable = 3× the toughest killable;
+  harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
+  use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
+  score order; harmless monsters are the lowest tier. First table: [test-logs/2026-12-12-monster-tiers](test-logs/2026-12-12-monster-tiers)
+  (vanilla moons, the Friends Pack's monster mods and its ECDA settings; 79 monsters).
+
 ### Clearing and the reward
 - Cleared when: past the last spawn hour (the game's hour count), no vent still holds a monster, nothing that counts is
   alive, at least one was killed, and the ship is still landed. Crew-wide: who killed what doesn't matter.

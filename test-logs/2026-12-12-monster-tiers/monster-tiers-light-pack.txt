@@ -1,0 +1,97 @@
+Extermination Crew: monster danger scores and tiers (2026-12-12 00:47)
+Score = ln(1 + damage per hit / seconds between hits x hits to kill with a shovel). An instant kill counts as 100 damage.
+Moon tiers in use: D, C, B, A, S
+
+Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read
+D | 0.00 | Aloe | 6 (ECDA) | - | 1 | com.github.biodiversitylc.Biodiversity | can't hurt players
+D | 0.00 | BagpipeGhost | 6 (ECDA) | - | 1 | LethalCompanyHarpGhost | can't hurt players
+D | 0.00 | Boom bird | 3 (ECDA) | - | 1 | com.github.biodiversitylc.Biodiversity | can't hurt players
+D | 0.00 | Cadaver Growths | 3 (ECDA) | - | 1 | the game | can't hurt players
+D | 0.00 | Cleaning Drone | 3 (ECDA) | - | 1 | MoonsweptTeam.Moonswept | can't hurt players
+D | 0.00 | Docile Locust Bees | 3 (ECDA) | - | 1 | the game | can't hurt players
+D | 0.00 | EnforcerGhost | 6 (ECDA) | - | 1 | LethalCompanyHarpGhost | can't hurt players
+D | 0.00 | HarpGhost | 4 (ECDA) | - | 1 | LethalCompanyHarpGhost | can't hurt players
+D | 0.00 | Horse | 1 (ECDA) | - | 1 | Surfaced | can't hurt players
+D | 0.00 | Leaf boy | 3 (ECDA) | - | 1 | com.github.biodiversitylc.Biodiversity | can't hurt players
+D | 0.00 | Manticoil | 2 (ECDA) | - | 1 | the game | can't hurt players
+D | 0.00 | Ogopogo | 30 (ECDA) | - | 1 | com.github.biodiversitylc.Biodiversity | can't hurt players
+D | 0.00 | Peeper | 1 (ECDA) | - | 1 | Peepers | can't hurt players
+D | 0.00 | Prototax | 1 (ECDA) | - | 1 | com.github.biodiversitylc.Biodiversity | can't hurt players
+D | 0.00 | Rock | 3 (ECDA) | - | 1 | com.github.biodiversitylc.Biodiversity | can't hurt players
+D | 0.00 | Scary | 1 (ECDA) | - | 1 | Surfaced | can't hurt players
+D | 0.00 | SCP-2006 | 1 (ECDA) | - | 1 | ProjectSCP.SCP2006 | can't hurt players
+D | 0.00 | SCP-999 | 1 (ECDA) | - | 1 | ProjectSCP.SCP999 | can't hurt players
+D | 0.00 | Stingray | 4 (ECDA) | - | 1 | the game | can't hurt players
+D | 0.00 | Tulip Snake | 3 (ECDA) | - | 1 | the game | can't hurt players
+D | 0.03 | Urchin | 2 (ECDA) | - | 1 | Surfaced | damage not readable, every 1 s; scored from PowerLevel 0
+D | 1.72 | BellCrab | 3 (ECDA) | - | 1 | Surfaced | damage not readable, no cooldown found (1 s); scored from PowerLevel 0.5
+D | 1.79 | scp1507 | 1 (ECDA) | 5 | 1 | ProjectSCP.SCP1507 | hits for 5, every 1 s
+D | 2.14 | Centipede | 3 (ECDA) | 10 | 4 | the game | hits for 10, every 4 s
+D | 2.40 | Bruce | 1 (ECDA) | 100 | 10 | Surfaced | kills outright, every 10 s
+D | 3.04 | Vermin | 2 (ECDA) | 5 | 0.5 | com.github.biodiversitylc.Biodiversity | hits for 5, every 0.5 s
+D | 3.44 | BigMouth | 3 (ECDA) | - | 1 | BigMouth | damage not readable, every 1 s; scored from PowerLevel 1
+D | 3.44 | Observer | 3 (ECDA) | - | 0.4 | Reiko888.Observers | damage not readable, every 0.4 s; scored from PowerLevel 1
+D | 3.44 | Scuttler | 3 (ECDA) | - | 1 | MonsterFramework | damage not readable, no cooldown found (1 s); scored from PowerLevel 1
+D | 3.44 | Virox Drone | 2 (ECDA) | - | 1 | MonsterFramework | damage not readable, no cooldown found (1 s); scored from PowerLevel 1
+D | 3.44 | Zz Scaffold Test | 5 (ECDA) | - | 1 | MonsterFramework | damage not readable, no cooldown found (1 s); scored from PowerLevel 1
+D | 3.71 | scp1507Alpha | 2 (ECDA) | 20 | 1 | ProjectSCP.SCP1507 | hits for 20, no cooldown found (1 s)
+C | 4.11 | Girl | 3 (ECDA) | 100 | 5 | the game | kills outright, every 5 s
+C | 4.11 | Jester | 3 (ECDA) | 100 | 5 | the game | kills outright, every 5 s
+C | 4.11 | Puffer | 3 (ECDA) | 20 | 1 | the game | hits for 20, every 1 s
+C | 4.28 | Mobile Turret | 3 (ECDA) | 5 | 0.21 | MoonsweptTeam.Moonswept | hits for 5, every 0.21 s
+C | 4.51 | SCP682 | 18 (ECDA) | 5 | 1 | ProjectSCP.SCP682 | hits for 5 (some hits not readable), every 1 s
+C | 4.62 | Mantis Shrimp | 1 (ECDA) | 100 | 1 | Surfaced | kills outright, every 1 s
+C | 4.62 | Nemo | 1 (ECDA) | 100 | 1 | Surfaced | hits for 100 (some hits not readable), no cooldown found (1 s)
+C | 5.02 | BigEyes | 3 (ECDA) | 100 | 2 | BigEyes | kills outright, every 2 s
+C | 5.08 | Baboon hawk | 4 (ECDA) | 20 | 0.5 | the game | hits for 20, every 0.5 s
+C | 5.08 | SCP 939 | 4 (ECDA) | 20 | 0.5 | SCP939 | hits for 20, every 0.5 s
+C | 5.17 | Feiopar | 4 (ECDA) | 7 | 0.16 | the game | hits for 7, every 0.16 s
+C | 5.20 | Hoarding bug | 3 (ECDA) | 30 | 0.5 | the game | hits for 30, every 0.5 s
+B | 5.30 | Earth Leviathan | 3 (ECDA) | 100 | 1.5 | the game | kills outright, every 1.5 s
+B | 5.48 | Lasso | 3 (ECDA) | 40 | 0.5 | the game | hits for 40, every 0.5 s
+B | 5.51 | Crawler | 4 (ECDA) | 40 | 0.65 | the game | hits for 40, every 0.65 s
+B | 5.59 | Men-stalker | 5 (ECDA) | 40 | 0.75 | menstalker_yaboiduckisnickerbar | hits for 40, every 0.75 s
+B | 5.71 | Blood Witch | 3 (ECDA) | 100 | 1 | Reiko888.BloodWitch | hits for 100 (some hits not readable), every 1 s
+B | 5.71 | Clay Surgeon | 3 (ECDA) | 100 | 1 | the game | kills outright, every 1 s
+B | 5.71 | Coil Crab | 3 (ECDA) | 100 | 1 | com.github.biodiversitylc.Biodiversity | kills outright, no cooldown found (1 s)
+B | 5.71 | Locker | 3 (ECDA) | 100 | 1 | Locker | kills outright, no cooldown found (1 s)
+B | 5.71 | T-rex | 15 (ECDA) | 20 | 1 | JPOGTrex | hits for 20, every 1 s
+B | 5.87 | Soul Devourer | 6 (ECDA) | 100 | 1.7 | SoulDev | kills outright, every 1.7 s
+B | 5.87 | Soul Devourer Inside | 6 (ECDA) | 100 | 1.7 | SoulDev | kills outright, every 1.7 s
+A | 5.89 | Bunker Spider | 4 (ECDA) | 90 | 1 | the game | hits for 90, every 1 s
+A | 5.99 | CountryRoadCreature | 3 (ECDA) | 100 | 0.75 | CountryRoadCreature | kills outright, every 0.75 s
+A | 6.04 | Blob | 3 (ECDA) | 35 | 0.25 | the game | hits for 35, every 0.25 s
+A | 6.40 | Masked | 3 (ECDA) | 100 | 0.5 | the game | kills outright, every 0.5 s
+A | 6.40 | SCP-427-1 | 30 (ECDA) | 40 | 2 | ProjectSCP.HeavyItemSCPs | hits for 40 (some hits not readable), every 2 s
+A | 6.62 | RadMech | 3 (ECDA) | 100 | 0.4 | the game | kills outright, every 0.4 s
+A | 6.62 | Red Locust Bees | 3 (ECDA) | 100 | 0.4 | the game | kills outright, every 0.4 s
+A | 6.91 | Flowerman | 5 (ECDA) | 100 | 0.5 | the game | kills outright, every 0.5 s
+A | 6.91 | Nutcracker | 5 (ECDA) | 100 | 0.5 | the game | kills outright, every 0.5 s
+A | 6.91 | PjonkGoose | 15 (ECDA) | 100 | 1.5 | PjonkGoose | kills outright, every 1.5 s
+A | 6.91 | Tour Bus | 10 (ECDA) | 100 | 1 | Zeldahu.LethalAnomalies | kills outright, no cooldown found (1 s)
+A | 7.21 | Smile | 3 (ECDA) | 90 | 0.2 | WesleysInteriorTools | hits for 90, every 0.2 s
+S | 7.21 | Spring | 3 (ECDA) | 90 | 0.2 | the game | hits for 90, every 0.2 s
+S | 7.31 | SparkTower | 15 (ECDA) | 100 | 1 | Zeldahu.LethalAnomalies | kills outright, no cooldown found (1 s)
+S | 7.60 | Cabinet | 20 (ECDA) | 100 | 1 | VectorV.TheCabinet | kills outright, no cooldown found (1 s)
+S | 7.94 | GiantKiwi | 28 (ECDA) | 10 | 0.1 | the game | hits for 10, every 0.1 s
+S | 8.01 | Tourist | 30 (ECDA) | 100 | 1 | Zeldahu.LethalAnomalies | kills outright, no cooldown found (1 s)
+S | 8.07 | Butler | 8 (ECDA) | 100 | 0.25 | the game | kills outright, every 0.25 s
+S | 8.48 | MouthDog | 12 (ECDA) | 100 | 0.25 | the game | kills outright, every 0.25 s
+S | 8.52 | Maneater | 5 (ECDA) | 100 | 0.1 | the game | kills outright, every 0.1 s
+S | 10.31 | ForestGiant | 30 (ECDA) | 100 | 0.1 | the game | kills outright, every 0.1 s
+S | 10.31 | SCP-323-1 | 20 (ECDA) | - | 1 | ProjectSCP.HeavyItemSCPs | damage not readable, every 1 s; scored from PowerLevel 3
+S | 13.75 | SCP-3166 | 1 (ECDA) | - | 1 | ProjectSCP.SCP3166 | damage not readable, every 1 s; scored from PowerLevel 4
+
+Moon | Risk | Tier | Monsters above its tier (would not spawn there)
+41 Experimentation | D | D | BigEyes, Blob, Bunker Spider, Cabinet, CountryRoadCreature, Crawler, Earth Leviathan, Flowerman, ForestGiant, Girl, Hoarding bug, Locker, Men-stalker, MouthDog, Nutcracker, PjonkGoose, Puffer, RadMech, Red Locust Bees, SCP 939, SCP682, Soul Devourer, Soul Devourer Inside, SparkTower, Tourist
+220 Assurance | C | C | Blob, Bunker Spider, Clay Surgeon, CountryRoadCreature, Crawler, Earth Leviathan, Flowerman, ForestGiant, GiantKiwi, Locker, Maneater, Men-stalker, MouthDog, Nutcracker, PjonkGoose, Red Locust Bees, Soul Devourer, Soul Devourer Inside, SparkTower, Tourist
+56 Vow | C | C | Blob, Bunker Spider, Cabinet, Clay Surgeon, CountryRoadCreature, Crawler, Earth Leviathan, Flowerman, ForestGiant, GiantKiwi, Locker, Maneater, Men-stalker, MouthDog, PjonkGoose, RadMech, Red Locust Bees, Soul Devourer, Soul Devourer Inside, SparkTower, Spring, Tourist
+61 March | B | B | Blob, Bunker Spider, Cabinet, CountryRoadCreature, Flowerman, ForestGiant, Maneater, MouthDog, Nutcracker, PjonkGoose, Red Locust Bees, SparkTower, Spring, Tourist
+20 Adamance | B | B | Blob, Bunker Spider, Cabinet, CountryRoadCreature, Flowerman, ForestGiant, GiantKiwi, Maneater, Masked, MouthDog, Nutcracker, PjonkGoose, RadMech, Red Locust Bees, SparkTower, Spring, Tourist
+85 Rend | A | A | Butler, Cabinet, ForestGiant, MouthDog, SparkTower, Spring, Tourist
+7 Dine | S | S | 
+21 Offense | B | B | Blob, Bunker Spider, CountryRoadCreature, Flowerman, ForestGiant, Maneater, MouthDog, Nutcracker, PjonkGoose, RadMech, SparkTower, Spring, Tourist
+8 Titan | S+ | S | 
+68 Artifice | S++ | S | 
+44 Liquidation | S++ | S | 
+5 Embrion | S | S | 

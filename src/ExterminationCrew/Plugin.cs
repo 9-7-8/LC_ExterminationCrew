@@ -158,6 +158,7 @@ namespace ExterminationCrew
             harmony.PatchAll(typeof(Hunt));
             harmony.PatchAll(typeof(Spawning));
             harmony.PatchAll(typeof(EarlyMonsters));
+            harmony.PatchAll(typeof(Danger));
             harmony.PatchAll(typeof(Reward));
             harmony.PatchAll(typeof(TerminalCommand));
             harmony.PatchAll(typeof(EndOfDay));
