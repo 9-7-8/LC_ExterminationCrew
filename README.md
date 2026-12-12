@@ -93,7 +93,7 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.
 
-### Monster danger scores (work in progress; nothing changes spawns yet)
+### Monster danger scores (work in progress; only early monsters and tier F use them)
 - `StartOfRound.Start` (postfix, last; `Danger.cs`): every monster on any moon's inside, outside or daytime list is scored from
   its own code and written to `BepInEx/ExterminationCrew-monster-tiers.txt`, with the tier it would get and, per moon, the
   monsters above the moon's tier. Damage per hit: each call to a `PlayerControllerB.DamagePlayer…` method has its damage number
@@ -101,10 +101,16 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   explosions count as 100. Time between hits: the smallest cooldown-like float (field named like cooldown, timer, timeSince,
   attack, delay) compared or set in the methods that hit, else in the class, else 1 s. Health and "can die" come from
   EverythingCanDie Alternative's settings when it's installed (soft: its `[Mobs] NAME.Health` / `NAME.Unimmortal`), else the
-  prefab's `enemyHP` and `canDie`. Score = ln(1 + damage / seconds × hits to kill); unkillable = 3× the toughest killable;
+  prefab's `enemyHP` and `canDie`. Score (since 0.4.1) = ln(1 + 100 / seconds to kill a player from 100 health × hits to kill it), the first hit after 1 s, then one per cooldown (0.4.0 used damage per second, which put one-hit killers with slow attacks, the Jester and the Ghost Girl, in tier D); unkillable = 3× the toughest killable;
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
   use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
-  score order; harmless monsters are the lowest tier. First table: [test-logs/2026-12-12-monster-tiers](test-logs/2026-12-12-monster-tiers)
+  score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+- Tier F spawns by the game's own rules (`Spawning.cs`, 0.4.1): each spawn step (`PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`,
+  `SpawnDaytimeEnemiesOutside`, `SpawnWeedEnemies`) runs our changed pass with tier F's weights at 0, then the same method again on the
+  moon's own curve with every other weight at 0; each pick of that pass (`AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`,
+  `SpawnRandomDaytimeEnemy`, `SpawnRandomWeedEnemy`, prefix) goes ahead with F's share of the moon's weights at that hour, else passes
+  empty. Weights are put back after each call; vents holding tier F don't hold up the clear. Tested 2026-12-12
+  ([test-logs/2026-12-12-tier-f](test-logs/2026-12-12-tier-f)): on Experimentation the daytime pass let 2 of 2 harmless picks through. First table: [test-logs/2026-12-12-monster-tiers](test-logs/2026-12-12-monster-tiers)
   (vanilla moons, the Friends Pack's monster mods and its ECDA settings; 79 monsters).
 
 ### Clearing and the reward

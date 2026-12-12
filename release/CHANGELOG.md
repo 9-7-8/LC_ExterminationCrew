@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+- Fixed: monsters that kill in one hit (the Jester, the Ghost Girl) came out in the lowest danger tier, so they could be picked as an early monster. Danger is now scored by how fast a monster kills a player.
+- New tier F for monsters that can't hurt anyone. They're left out of the danger math and spawn by the game's own rules: the earlier spawns, the last spawn hour and the spawn amount don't change them.
+
 ## 0.4.0
 - Early monsters: no more guaranteed hoarding bug. Now, on half of days (setting), one inside monster of the lowest danger tier (D) can come out in the first in-game hour, picked by the moon's own weights (`EarlyTier`). Named monsters can still be added (`EarlyMonsters`, empty by default).
 - With Crew Expendable 0.3.0 or later, its dead crews carry weapons three times as often (`CrewExpendableWeapons`), so a facility usually has one to find.
