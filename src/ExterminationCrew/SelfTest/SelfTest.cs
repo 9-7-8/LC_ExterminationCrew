@@ -27,7 +27,7 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
@@ -71,7 +71,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -171,6 +171,41 @@ namespace ExterminationCrew
                     Check(heldMid && Me.isPlayerDead, "unprotected giant grab kills", $"held mid-animation {heldMid}, dead {Me.isPlayerDead}, cause {Me.causeOfDeath}");
                 }
                 Fact("nokilltest done");
+            }
+
+            /// <summary>--ec-killpaytest (Q77): three Hoarding bugs killed by a player, by a trap (a hit with no player) and by another monster
+            /// (FakeAttacker below); the first two must pay, the third must not (MonsterKillsDrop off by default). Also: a monster's own health
+            /// starts at Extermination Crew's setting, not 10000 (so Hitmarker's kill messages work).</summary>
+            IEnumerator KillPayTest()
+            {
+                yield return new WaitForSeconds(3f);
+                foreach (var how in new[] { "player", "trap", "monster" })
+                {
+                    var e = Spawn("HoarderBugAI", 8f);
+                    if (e == null) { Check(false, "kill pay " + how, "couldn't spawn it"); continue; }
+                    yield return new WaitForSeconds(1.5f);
+                    int want = Killable.HealthOf(e.enemyType, Math.Max(1, e.enemyType.enemyPrefab.GetComponentInChildren<EnemyAI>(true).enemyHP));
+                    if (how == "player") Check(e.enemyHP == want, "own health is the setting", $"enemyHP {e.enemyHP}, setting {want}");
+                    Hunt.LastDeath = default;
+                    for (int i = 0; i < 20 && e != null && !e.isEnemyDead; i++)
+                    {
+                        try
+                        {
+                            if (how == "player") e.HitEnemyOnLocalClient(1, Me.transform.forward, Me, true, -1);
+                            else if (how == "trap") e.HitEnemyOnLocalClient(1, Vector3.forward, null, false, -1);
+                            else FakeAttacker.Strike(e);
+                        }
+                        catch (Exception x) { Fact($"hit ({how}): {x.Message}"); }
+                        yield return new WaitForSeconds(0.4f);
+                    }
+                    yield return new WaitForSeconds(1f);
+                    var d = Hunt.LastDeath;
+                    bool byOk = how == "player" ? d.By == (int)Me.playerClientId : how == "trap" ? d.By == Hunt.ByTrap : d.By == Hunt.ByMonster;
+                    bool payOk = how == "monster" ? !d.Pays : d.Pays;
+                    Check(d.Name != null && d.Recent && byOk && payOk, "kill pay " + how, $"died {(d.Name != null)}, by {d.By}, pays {d.Pays}");
+                    try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
+                }
+                Fact("killpaytest done");
             }
 
             internal IEnumerator Picture(string name)
@@ -601,5 +636,11 @@ namespace ExterminationCrew
                 Write();
             }
         }
+    }
+
+    /// <summary>A stand-in for another monster's attack code (never spawned): its hit comes from an EnemyAI type, as a monster fight's would.</summary>
+    internal abstract class FakeAttacker : EnemyAI
+    {
+        internal static void Strike(EnemyAI victim) => victim.HitEnemyOnLocalClient(1, Vector3.forward, null, false, -1);
     }
 }

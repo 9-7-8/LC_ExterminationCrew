@@ -26,7 +26,6 @@ namespace ExterminationCrew
     {
         const string HitMsg = "ExterminationCrew.Hit";
         const string EcdaGuid = "nwnt.EverythingCanDieAlternative";
-        const int HighHp = 10000;
 
         internal static ConfigEntry<bool> AllKillable;
         static readonly Dictionary<string, ConfigEntry<int>> healthSettings = new Dictionary<string, ConfigEntry<int>>();
@@ -105,8 +104,9 @@ namespace ExterminationCrew
                 msg.RegisterNamedMessageHandler(HitMsg, (from, r) =>
                 {
                     r.ReadValueSafe(out ulong id); r.ReadValueSafe(out int force);
+                    int by = Hunt.ByTrap; try { r.ReadValueSafe(out by); } catch { }   // older Extermination Crew on a guest sends no hitter
                     if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(id, out var no) && no != null)
-                        Take(no.GetComponent<EnemyAI>(), force);
+                        Take(no.GetComponent<EnemyAI>(), force, by);
                 });
         }
 
@@ -117,31 +117,42 @@ namespace ExterminationCrew
             health.Clear();
         }
 
-        // ---------- each monster: the game's own health is kept high on every machine, so its own code never kills it at another number ----------
-        [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
+        // ---------- each monster: the game's own health starts at the setting on every machine (since 0.4.5), so mods that read it (Hitmarker's
+        // kill messages, health bars) see the real number; 0.4.2 to 0.4.4 held it at 10000, which hid every kill message ----------
+        [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start)), HarmonyPriority(Priority.Last)]
         static void Spawned(EnemyAI __instance)
         {
             if (!Active || __instance == null || __instance.enemyType == null) return;
-            if (__instance.enemyType != null && !__instance.enemyType.canDie) __instance.enemyType.canDie = true;   // types added after launch
-            __instance.enemyHP = HighHp;
+            if (!__instance.enemyType.canDie) __instance.enemyType.canDie = true;   // types added after launch
+            int hp = HealthOf(__instance.enemyType, OwnHealth(__instance));
+            __instance.enemyHP = hp;
+            Plugin.Instance.StartCoroutine(KeepSetting(__instance, hp));
         }
 
-        [HarmonyPrefix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.HitEnemy))]
-        static void KeepHigh(EnemyAI __instance) { if (Active && __instance != null && !__instance.isEnemyDead && __instance.enemyHP < HighHp / 2) __instance.enemyHP = HighHp; }
+        /// <summary>Another mod raising a monster's health just after it spawns (a Hoarding bug came out at 4 instead of 3 in the pack,
+        /// 2026-12-12) is put back to the setting, once the next frame and once a second later. Lower is left alone: that's hits.</summary>
+        static IEnumerator KeepSetting(EnemyAI ai, int hp)
+        {
+            yield return null;
+            if (ai != null && !ai.isEnemyDead && ai.enemyHP > hp) ai.enemyHP = hp;
+            yield return new WaitForSeconds(1f);
+            if (ai != null && !ai.isEnemyDead && ai.enemyHP > hp) ai.enemyHP = hp;
+        }
 
         // ---------- a hit, on the machine of whoever made it ----------
         [HarmonyPrefix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.HitEnemyOnLocalClient))]
-        static void Hit(EnemyAI __instance, int force)
+        static void Hit(EnemyAI __instance, int force, PlayerControllerB playerWhoHit)
         {
             try
             {
                 if (!Active || __instance == null || __instance.isEnemyDead || force <= 0) return;
                 var nm = NetworkManager.Singleton;
                 if (nm == null || !__instance.IsSpawned) return;
-                if (nm.IsServer) { Take(__instance, force); return; }
-                using (var w = new FastBufferWriter(16, Allocator.Temp))
+                int by = Hunt.HitBy(__instance, playerWhoHit);
+                if (nm.IsServer) { Take(__instance, force, by); return; }
+                using (var w = new FastBufferWriter(24, Allocator.Temp))
                 {
-                    w.WriteValueSafe(__instance.NetworkObjectId); w.WriteValueSafe(force);
+                    w.WriteValueSafe(__instance.NetworkObjectId); w.WriteValueSafe(force); w.WriteValueSafe(by);
                     nm.CustomMessagingManager.SendNamedMessage(HitMsg, NetworkManager.ServerClientId, w);
                 }
             }
@@ -149,9 +160,10 @@ namespace ExterminationCrew
         }
 
         /// <summary>Host: takes a hit off the monster's health; at 0 it dies on every machine.</summary>
-        static void Take(EnemyAI ai, int force)
+        static void Take(EnemyAI ai, int force, int by)
         {
             if (ai == null || ai.isEnemyDead || !ai.IsSpawned) return;
+            Hunt.NoteHit(ai, by);
             ulong id = ai.NetworkObjectId;
             if (!health.TryGetValue(id, out float hp)) hp = HealthOf(ai.enemyType, OwnHealth(ai));
             hp -= force;

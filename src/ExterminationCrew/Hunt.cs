@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using BepInEx.Configuration;
+using GameNetcodeStuff;
 using HarmonyLib;
 using Unity.Collections;
 using Unity.Netcode;
@@ -18,6 +21,7 @@ namespace ExterminationCrew
         internal class Tracked
         {
             public EnemyAI Ai; public string Name; public bool Dead, Counted; public float LastHit = -999f; public Vector3 At;
+            public int LastBy = ByNobody;   // who made the last hit: a player's client id, or ByTrap / ByMonster
         }
 
         /// <summary>What everyone's screen shows.</summary>
@@ -35,6 +39,43 @@ namespace ExterminationCrew
         /// <summary>Killing blows only count if something hit the monster this recently (a monster that removes itself,
         /// like a fox with no weeds, isn't a kill).</summary>
         const float HitWindow = 20f;
+
+        // Who killed it (Q77, her answer 2026-12-11: "Yes, but with tolerance if a trap placed by a player killed something. Only despawns should
+        // absolutely never count as \"being killed\". Monster-on-monster should be a config setting, because some players may want to count it,
+        // others may not."). A player's hit or a trap's or explosion's pays; another monster's pays only with MonsterKillsDrop; a monster removed
+        // with no hit (a despawn) never pays, as before.
+        internal const int ByTrap = -1, ByMonster = -2, ByNobody = -3;
+        internal static ConfigEntry<bool> MonsterKillsDrop;
+        internal static (string Name, int By, bool Recent, bool Pays) LastDeath;   // read by the self-test
+        internal static void Bind(ConfigFile cfg) => MonsterKillsDrop = cfg.Bind("Drops", "MonsterKillsDrop", false,
+            "A monster killed by another monster (fights from mods such as Natural Selection) drops scrap and a body as a player's kill does. Off: only kills by players and by traps or explosions pay. Monsters removed without a hit never pay. Host's setting counts.");
+
+        /// <summary>On the hitter's machine: who made this hit (a player, another monster's code, or anything else = a trap or explosion).</summary>
+        internal static int HitBy(EnemyAI victim, PlayerControllerB player)
+        {
+            if (player != null) return (int)player.playerClientId;
+            try
+            {
+                foreach (var f in new StackTrace(1, false).GetFrames() ?? new StackFrame[0])
+                {
+                    System.Reflection.MethodBase m;
+                    try { m = Harmony.GetMethodFromStackframe(f); } catch { m = f.GetMethod(); }
+                    for (var t = m?.DeclaringType; t != null; t = t.DeclaringType)
+                    {
+                        if (t == typeof(EnemyAI) || (victim != null && t == victim.GetType())) break;   // the hit itself, or the monster's own code
+                        if (typeof(EnemyAI).IsAssignableFrom(t)) return ByMonster;
+                    }
+                }
+            }
+            catch { }
+            return ByTrap;
+        }
+
+        internal static void NoteHit(EnemyAI ai, int by)
+        {
+            if (!IsServer || !active || ai == null || !tracked.TryGetValue(ai, out var t)) return;
+            t.LastHit = Time.time; t.LastBy = by;
+        }
 
         internal static bool IsServer => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
         internal static IEnumerable<Tracked> All => tracked.Values;
@@ -91,7 +132,12 @@ namespace ExterminationCrew
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.HitEnemy))]
-        static void Hit(EnemyAI __instance) { if (IsServer && active && tracked.TryGetValue(__instance, out var t)) t.LastHit = Time.time; }
+        static void Hit(EnemyAI __instance, PlayerControllerB playerWhoHit)
+        {
+            if (!IsServer || !active || !tracked.TryGetValue(__instance, out var t)) return;
+            if (Killable.Active && Time.time - t.LastHit < 0.5f) return;   // Extermination Crew's own hit already said who
+            t.LastHit = Time.time; t.LastBy = HitBy(__instance, playerWhoHit);
+        }
 
         /// <summary>The game calls this on the host for every kill (also the ones that remove the body at once).</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.KillEnemy))]
@@ -110,6 +156,12 @@ namespace ExterminationCrew
             else if (type.canDie) Died(t);
         }
 
+        static string PlayerName(int id)
+        {
+            var all = StartOfRound.Instance?.allPlayerScripts;
+            return all != null && id < all.Length && all[id] != null ? all[id].playerUsername : "player " + id;
+        }
+
         static void Died(Tracked t)
         {
             if (t.Dead) return;
@@ -118,8 +170,13 @@ namespace ExterminationCrew
             t.Counted = t.Ai != null && Counts(t.Ai);
             killedAll++;
             if (t.Counted) killedCounted++;
-            Plugin.Log.LogInfo($"Killed: {t.Name}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today");
-            if (t.Ai != null) { Drops.For(t); Bodies.For(t); }
+            bool recent = Time.time - t.LastHit <= HitWindow;
+            bool byMonster = recent && t.LastBy == ByMonster;
+            bool pays = !byMonster || (MonsterKillsDrop != null && MonsterKillsDrop.Value);
+            string by = !recent ? "" : t.LastBy >= 0 ? $" by {PlayerName(t.LastBy)}" : t.LastBy == ByMonster ? " by another monster" : " by a trap or explosion";
+            Plugin.Log.LogInfo($"Killed: {t.Name}{by}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today{(pays ? "" : "; no drop (monster kills don't pay: Drops/MonsterKillsDrop)")}");
+            LastDeath = (t.Name, t.LastBy, recent, pays);
+            if (t.Ai != null && pays) { Drops.For(t); Bodies.For(t); }
             Api.RaiseKilled(t.Ai, t.Counted);
             dirty = true;
         }

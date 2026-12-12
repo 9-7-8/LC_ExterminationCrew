@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+- Who killed it: a kill pays (scrap and a body) when a player or a trap or explosion made the last hit. A monster killed by another monster pays only with the new setting Drops/MonsterKillsDrop (off by default); a monster removed without a hit never pays, as before. The log names the killer.
+- Fixed: kill messages from other mods (Hitmarker) never showed, because Extermination Crew held monsters' own health at 10000. A monster's own health now starts at its Extermination Crew setting, and a mod raising it right after spawn is put back.
+
 ## 0.4.4
 - Fixed: a player a Forest Giant let go of fell from its hand and took fall damage (15 in a test). They're now set down on the ground.
 

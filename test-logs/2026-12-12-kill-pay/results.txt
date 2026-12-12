@@ -1,0 +1,8 @@
+[Info   :Extermination Crew] EC PASS own health is the setting (enemyHP 3, setting 3)
+[Info   :Extermination Crew] Killed: Nutcracker by a trap or explosion (counts); 1 killed that count today
+[Info   :Extermination Crew] Killed: Hoarding bug by Zmaj (counts); 2 killed that count today
+[Info   :Extermination Crew] EC PASS kill pay player (died True, by 0, pays True)
+[Info   :Extermination Crew] Killed: Hoarding bug by a trap or explosion (counts); 3 killed that count today
+[Info   :Extermination Crew] EC PASS kill pay trap (died True, by -1, pays True)
+[Info   :Extermination Crew] Killed: Hoarding bug by another monster (counts); 4 killed that count today; no drop (monster kills don't pay: Drops/MonsterKillsDrop)
+[Info   :Extermination Crew] EC PASS kill pay monster (died True, by -2, pays False)

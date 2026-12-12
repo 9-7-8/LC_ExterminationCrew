@@ -122,11 +122,18 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   full pack with the Harmonizer's outside hold off): with stand-in armor giant and Masked took 50, let go, no regrab; without armor the
   giant held the player mid-animation and killed them (Crushing). 0.4.4: the let-go player is set down on the ground below
   (`TeleportPlayer` to a raycast hit), after a run where the drop from the giant's hand cost 15 health as fall damage; rerun 5/5.
+- Who killed it (0.4.5, Q77): the hitter's machine classifies each hit (`Hunt.HitBy`: the `playerWhoHit`, else an `EnemyAI`
+  subclass on the call stack other than the victim = another monster, else a trap or explosion) and sends it with the hit; the host
+  keeps the last one per monster. A death pays unless the last hit (within 20 s) was another monster's and `Drops/MonsterKillsDrop` is
+  off (default). Tested 2026-12-12 ([test-logs/2026-12-12-kill-pay](test-logs/2026-12-12-kill-pay), `--ec-killpaytest`, a stand-in
+  `FakeAttacker : EnemyAI` for a monster's hit): player and trap kills paid, the monster kill didn't. Since 0.4.5 a monster's own
+  `enemyHP` starts at its health setting (postfix on `EnemyAI.Start`, last; put back a frame and a second later if another mod raised it)
+  instead of 10000, so mods that read it (Hitmarker) work.
 - Every monster killable (0.4.2; `Killable.cs`): at the lobby every monster type on the moons gets `canDie = true`; each monster's
   health is a setting (`Monster health/<name>`, default its own health from the database). `EnemyAI.HitEnemyOnLocalClient` (prefix) on the
   hitter's machine sends the hit to the host (named message `ExterminationCrew.Hit`); the host takes `force` off its count and at 0 calls
-  `KillEnemyClientRpc(false)`; if the monster is still up 2 s later it's despawned. `EnemyAI.Start` (postfix) and `HitEnemy` (prefix) keep
-  the game's own `enemyHP` at 10000 so a monster's own code never kills it at another number. With Everything Can Die Alternative
+  `KillEnemyClientRpc(false)`; if the monster is still up 2 s later it's despawned. `EnemyAI.Start` (postfix) sets
+  the game's own `enemyHP` to the setting (0.4.2 to 0.4.4 held it at 10000). With Everything Can Die Alternative
   installed, its Harmony ID is un-patched at the main menu and before each lobby (`Harmony.UnpatchID`). Clearing a moon skips tier F.
   Tested 2026-12-12 ([test-logs/2026-12-12-kill-test](test-logs/2026-12-12-kill-test), full pack): without ECDA, 12 of 12 monsters
   died (SCP682's own death doesn't take, so it was despawned); with ECDA installed, EC turned it off (15 methods) and killed 4 of 4.
