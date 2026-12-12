@@ -79,7 +79,7 @@ namespace ExterminationCrew
                 string arg = Args.FirstOrDefault(a => a.StartsWith("--ec-kill="));
                 var names = arg != null ? arg.Substring(10).Split(',') : new[] { "Blob", "Spring", "Roller", "SCP-3166", "SCP682", "Blood Witch", "Docile Locust Bees", "CountryRoadCreature" };
                 yield return new WaitForSeconds(3f);
-                foreach (var n in names.Select(x => x.Trim()).Where(x => x.Length > 0))
+                foreach (var n in names.Select(x => x.Replace('_', ' ').Trim()).Where(x => x.Length > 0))   // _ for a space (the launcher splits on spaces)
                 {
                     var et = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && string.Equals(t.enemyName, n, StringComparison.OrdinalIgnoreCase));
                     if (et == null) { Check(false, "kill " + n, "no such monster loaded"); continue; }

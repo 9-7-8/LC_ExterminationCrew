@@ -1,0 +1,15 @@
+[Info   :Extermination Crew] Blood Witch killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Blood Witch (died after 3 hits (health 18720))
+[Info   :Extermination Crew] Docile Locust Bees killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Docile Locust Bees (died after 3 hits (health 16052))
+[Info   :Extermination Crew] CountryRoadCreature killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill CountryRoadCreature (died after 3 hits (health 23609))
+[Info   :Extermination Crew] Hoarding bug killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Hoarding bug (died after 3 hits (health 5642))
+[Info   :Extermination Crew] Jester killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Jester (died after 3 hits (health 27709))
+[Info   :Extermination Crew] Nutcracker killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Nutcracker (died after 5 hits (health 19560))
+[Info   :Extermination Crew] ForestGiant killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill ForestGiant (died after 38 hits (health 22895))
+[Info   :Extermination Crew] Masked killed (its health ran out).

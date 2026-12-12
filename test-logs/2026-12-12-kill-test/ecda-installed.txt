@@ -1,0 +1,9 @@
+[Warning:Extermination Crew] Everything Can Die Alternative is installed: Extermination Crew turned it off (15 game methods un-patched) and makes every monster killable itself. Turn off "Monster health/EveryMonsterKillable" to let that mod do it instead.
+[Info   :Extermination Crew] Jester killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Jester (died after 3 hits (health 17707))
+[Info   :Extermination Crew] Blob killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Blob (died after 3 hits (health 25007))
+[Info   :Extermination Crew] Hoarding bug killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Hoarding bug (died after 3 hits (health 8489))
+[Info   :Extermination Crew] Spring killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Spring (died after 3 hits (health 20085))

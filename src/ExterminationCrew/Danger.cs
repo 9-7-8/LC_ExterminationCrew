@@ -72,7 +72,8 @@ namespace ExterminationCrew
             // the shipped database: its numbers when the mod's version matches, or where reading the code failed
             MonsterDatabase.Merge(r);
             r.Health = r.OwnHealth; r.CanDie = r.OwnCanDie;
-            if (EcdaHealth(type.enemyName, out bool killable, out float hp))
+            if (Killable.TryHealth(type, r.OwnHealth, out int ecHp)) { r.CanDie = true; r.Health = ecHp; }
+            else if (Killable.EcdaInstalled && EcdaHealth(type.enemyName, out bool killable, out float hp))   // only when EC's own killing is off
             {
                 r.CanDie = killable; r.Health = Math.Max(1, Mathf.CeilToInt(hp)); r.FromEcda = true;
             }

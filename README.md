@@ -105,6 +105,14 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
   use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+- Every monster killable (not released yet; `Killable.cs`): at the lobby every monster type on the moons gets `canDie = true`; each monster's
+  health is a setting (`Monster health/<name>`, default its own health from the database). `EnemyAI.HitEnemyOnLocalClient` (prefix) on the
+  hitter's machine sends the hit to the host (named message `ExterminationCrew.Hit`); the host takes `force` off its count and at 0 calls
+  `KillEnemyClientRpc(false)`; if the monster is still up 2 s later it's despawned. `EnemyAI.Start` (postfix) and `HitEnemy` (prefix) keep
+  the game's own `enemyHP` at 10000 so a monster's own code never kills it at another number. With Everything Can Die Alternative
+  installed, its Harmony ID is un-patched at the main menu and before each lobby (`Harmony.UnpatchID`). Clearing a moon skips tier F.
+  Tested 2026-12-12 ([test-logs/2026-12-12-kill-test](test-logs/2026-12-12-kill-test), full pack): without ECDA, 12 of 12 monsters
+  died (SCP682's own death doesn't take, so it was despawned); with ECDA installed, EC turned it off (15 methods) and killed 4 of 4.
 - Monster database (not released yet; `MonsterDatabase.cs`, `monsters.json` beside the DLL): 88 monsters, each decompiled and
   checked by hand (2026-12-12) for: can hurt, kills outright, damage per hit, seconds between hits, chase speed, and its own health /
   can-die where its code overrides the prefab; plus the prefab's NavMeshAgent speed, PowerLevel and MaxCount. Keyed by the monster's

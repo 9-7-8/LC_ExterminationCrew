@@ -19,6 +19,7 @@ namespace ExterminationCrew
         public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.1";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
+        internal static Plugin Instance;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
@@ -57,7 +58,7 @@ namespace ExterminationCrew
 
         void Awake()
         {
-            Log = Logger;
+            Log = Logger; Instance = this;
             Enabled = Config.Bind("General", "Enabled", true,
                 "Everything this mod does. Off: kills drop nothing, scrap and spawns are the game's own, and nothing is counted. The host's setting counts.");
             ShowEndOfDay = Config.Bind("General", "ShowOnEndOfDayScreen", true,
@@ -146,6 +147,7 @@ namespace ExterminationCrew
                 "The longest side of a body, in metres: bigger monsters are shrunk to this. Smaller ones keep their size.", new AcceptableValueRange<float>(0.3f, 5f)));
             CrewWeapons = Config.Bind("Other mods", "CrewExpendableWeapons", 3f, new ConfigDescription(
                 "With Crew Expendable (0.3.0 or later): how much more often its dead crews carry a weapon (shovel, stun grenade, zap gun, shotgun, knife), so a facility usually has at least one to find even when the crew can't buy any. 1 = as Crew Expendable has it. 3 (the default) gives at least one weapon in about 9 of 10 facilities whose bodies carry 6 pieces of gear. Only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
+            Killable.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
@@ -158,13 +160,14 @@ namespace ExterminationCrew
                 "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
                 "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
-                "Other mods/CrewExpendableWeapons");
+                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable");
             LobbyCompat.TryRegister(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
             harmony.PatchAll(typeof(Spawning));
             harmony.PatchAll(typeof(EarlyMonsters));
             harmony.PatchAll(typeof(Danger));
+            harmony.PatchAll(typeof(Killable));
             harmony.PatchAll(typeof(Reward));
             harmony.PatchAll(typeof(TerminalCommand));
             harmony.PatchAll(typeof(EndOfDay));

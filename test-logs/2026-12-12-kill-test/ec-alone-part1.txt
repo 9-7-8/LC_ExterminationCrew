@@ -1,0 +1,20 @@
+230 hard links, 4713 copies -> C:/Users/isabe/AppData/Roaming/Thunderstore Mod Manager/DataFolder/LethalCompany/profiles/MB-ECKill
+0
+save_guard: all 115 of the player's files match the snapshot (5 put back)
+[Info   :Extermination Crew] EC FACT test = on
+[Info   :Extermination Crew] Every monster can be killed: 37 monster types the game marked "can't die" are now killable.
+[Info   :Extermination Crew] Blob killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Blob (died after 3 hits (health 25057))
+[Info   :Extermination Crew] Spring killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Spring (died after 3 hits (health 13015))
+[Info   :Extermination Crew] Roller killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill Roller (died after 1 hits (health 8433))
+[Info   :Extermination Crew] SCP-3166 killed (its health ran out).
+[Info   :Extermination Crew] EC PASS kill SCP-3166 (died after 1 hits (health 1))
+[Info   :Extermination Crew] SCP682 killed (its health ran out).
+[Warning:Extermination Crew] SCP682 didn't die on its own; removing it.
+[Info   :Extermination Crew] EC PASS kill SCP682 (died after 23 hits (health 5674))
+[Info   :Extermination Crew] EC FAIL kill Blood (no such monster loaded)
+[Info   :Extermination Crew] EC FACT killtest done
+
+[exited with code 0]

@@ -85,7 +85,9 @@ namespace ExterminationCrew
         {
             if (e?.enemyType == null || Names.In(e, Plugin.Blacklist)) return false;
             if (!e.enemyType.canDie && !Api.KillableAnyway(e)) return false;
-            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || Harm.CanHurt(e);
+            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || (Danger.Ratings.Any(r => r.Type == e.enemyType) ? !Danger.IsF(e.enemyType) : Harm.CanHurt(e));
+            // tier F never counts for the clear (her rule 2026-12-12: "they should not be required to kill F-tier monsters, only D-tier and above"); the
+            // tier comes from the checked numbers (monster database), and a monster not rated yet falls back to reading its code
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.HitEnemy))]
