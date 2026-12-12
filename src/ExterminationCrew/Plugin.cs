@@ -14,9 +14,11 @@ namespace ExterminationCrew
     [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(CrewExpendableWeapons.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Punching.HandsGuid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Punching.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.6";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.7";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -153,6 +155,7 @@ namespace ExterminationCrew
             NoInstantKills.Bind(Config);
             Hunt.Bind(Config);
             HitMarkers.Bind(Config);
+            Punching.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
@@ -165,7 +168,8 @@ namespace ExterminationCrew
                 "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
                 "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
-                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds");
+                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
+                "Punching/EmptyHandPunch", "Punching/PunchDamage", "Punching/PunchTime", "Punching/StunSecondsPerLevel", "Punching/KnockbackMetresPerLevel");
             LobbyCompat.TryRegister(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
@@ -184,6 +188,7 @@ namespace ExterminationCrew
             DontDestroyOnLoad(go);
             go.AddComponent<Ticker>();
             CrewExpendableWeapons.Start();
+            Punching.Start(harmony);
 #if DEBUG
             SelfTest.Start(go);
 #endif
@@ -197,6 +202,6 @@ namespace ExterminationCrew
         static Ticker me;
         void Awake() { me = this; }
         public static void Run(System.Collections.IEnumerator c) { if (me != null) me.StartCoroutine(c); }
-        void Update() { Hunt.Tick(); Bodies.Tick(); }
+        void Update() { Hunt.Tick(); Bodies.Tick(); Punching.Tick(); }
     }
 }
