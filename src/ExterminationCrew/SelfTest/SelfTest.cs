@@ -27,7 +27,7 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
@@ -66,10 +66,46 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
+
+            /// <summary>--ec-killtest (her ask 2026-12-12: every monster must be killable in the ECM, fixed in Extermination Crew): spawns each
+            /// listed monster (--ec-kill=Name,Name; default the eight whose own code ignores hits or brings them back) and hits it as a shovel
+            /// would (HitEnemy force 1) until it dies or 60 hits; then watches 10 s for it coming back.</summary>
+            IEnumerator KillTest()
+            {
+                string arg = Args.FirstOrDefault(a => a.StartsWith("--ec-kill="));
+                var names = arg != null ? arg.Substring(10).Split(',') : new[] { "Blob", "Spring", "Roller", "SCP-3166", "SCP682", "Blood Witch", "Docile Locust Bees", "CountryRoadCreature" };
+                yield return new WaitForSeconds(3f);
+                foreach (var n in names.Select(x => x.Trim()).Where(x => x.Length > 0))
+                {
+                    var et = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && string.Equals(t.enemyName, n, StringComparison.OrdinalIgnoreCase));
+                    if (et == null) { Check(false, "kill " + n, "no such monster loaded"); continue; }
+                    var at = Me.transform.position + Me.transform.forward * 8f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 8f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
+                    EnemyAI e = null;
+                    try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et); if (r.TryGet(out var no)) e = no.GetComponent<EnemyAI>(); }
+                    catch (Exception x) { Fact($"spawn {n}: {x.Message}"); }
+                    if (e == null) { Check(false, "kill " + n, "couldn't spawn it"); continue; }
+                    yield return new WaitForSeconds(1.5f);
+                    int hits = 0; int hpStart = e.enemyHP;
+                    // the way a shovel lands (EnemyAICollisionDetect -> HitEnemyOnLocalClient), which is where Everything Can Die takes health
+                    while (e != null && !e.isEnemyDead && hits < 60)
+                    {
+                        try { e.HitEnemyOnLocalClient(1, Me.transform.forward, Me, true, -1); } catch (Exception x) { Fact($"hit {n}: {x.Message}"); }
+                        hits++; yield return new WaitForSeconds(0.35f);
+                    }
+                    bool died = e == null || e.isEnemyDead;
+                    yield return new WaitForSeconds(10f);
+                    bool stayed = e == null || e.isEnemyDead;
+                    Check(died && stayed, "kill " + n, died ? $"died after {hits} hits (health {hpStart}){(stayed ? "" : ", but came back")}" : $"still alive after {hits} hits, health {(e != null ? e.enemyHP : -1)}, canDie {(e != null && e.enemyType.canDie)}");
+                    if (e != null) { try { var no = e.GetComponent<Unity.Netcode.NetworkObject>(); if (no != null && no.IsSpawned) no.Despawn(true); } catch { } }
+                    yield return new WaitForSeconds(1f);
+                }
+                Fact("killtest done");
+            }
 
             internal IEnumerator Picture(string name)
             {

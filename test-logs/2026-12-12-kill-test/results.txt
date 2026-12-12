@@ -1,0 +1,10 @@
+[Info   :Extermination Crew] EC FACT test = on
+[Info   :Extermination Crew] EC PASS kill Blob (died after 3 hits (health 1849))
+[Info   :Extermination Crew] EC PASS kill Spring (died after 3 hits (health 750))
+[Info   :Extermination Crew] EC PASS kill Roller (died after 3 hits (health 2071))
+[Info   :Extermination Crew] EC PASS kill SCP-3166 (died after 1 hits (health 1))
+[Info   :Extermination Crew] EC PASS kill SCP682 (died after 20 hits (health 1495))
+[Info   :Extermination Crew] EC PASS kill Blood Witch (died after 3 hits (health 1926))
+[Info   :Extermination Crew] EC PASS kill Docile Locust Bees (died after 3 hits (health 2849))
+[Info   :Extermination Crew] EC PASS kill CountryRoadCreature (died after 3 hits (health 2541))
+[Info   :Extermination Crew] EC FACT killtest done
