@@ -16,14 +16,14 @@ namespace ExterminationCrew
     [BepInDependency(CrewExpendableWeapons.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.5";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.6";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
-        internal static ConfigEntry<string> MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier;
+        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier;
         internal static ConfigEntry<int> EarlyMonstersEach, EarlyMonstersChance;
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
@@ -145,15 +145,18 @@ namespace ExterminationCrew
                 "Seconds after a kill before the body can be picked up (the monster's death plays out first).", new AcceptableValueRange<float>(0f, 30f)));
             BodyMaxSize = Config.Bind(B, "BodyMaxSize", 1.3f, new ConfigDescription(
                 "The longest side of a body, in metres: bigger monsters are shrunk to this. Smaller ones keep their size.", new AcceptableValueRange<float>(0.3f, 5f)));
+            GreyBodies = Config.Bind(B, "GreyBodies", "Urchin",
+                "Monsters whose bodies are drawn grey, so a dead one can't be mistaken for a live one (names, comma-separated). Your own setting.");
             CrewWeapons = Config.Bind("Other mods", "CrewExpendableWeapons", 3f, new ConfigDescription(
                 "With Crew Expendable (0.3.0 or later): how much more often its dead crews carry a weapon (shovel, stun grenade, zap gun, shotgun, knife), so a facility usually has at least one to find even when the crew can't buy any. 1 = as Crew Expendable has it. 3 (the default) gives at least one weapon in about 9 of 10 facilities whose bodies carry 6 pieces of gear. Only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
             Killable.Bind(Config);
             NoInstantKills.Bind(Config);
             Hunt.Bind(Config);
+            HitMarkers.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
-                "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Drops/UnknownMonsterTier",
+                "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
                 "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/EarlyTier", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
@@ -162,10 +165,12 @@ namespace ExterminationCrew
                 "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
                 "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
-                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKillsDrop");
+                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds");
             LobbyCompat.TryRegister(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
+            harmony.PatchAll(typeof(HitMarkers));
+            harmony.PatchAll(typeof(Redundant));
             harmony.PatchAll(typeof(Spawning));
             harmony.PatchAll(typeof(EarlyMonsters));
             harmony.PatchAll(typeof(Danger));

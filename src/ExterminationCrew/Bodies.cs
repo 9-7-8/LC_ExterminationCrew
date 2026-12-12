@@ -323,7 +323,7 @@ namespace ExterminationCrew
 
         internal static void Clear() { foreach (var s in kept.Values) Free(s); kept.Clear(); }
 
-        static void Free(Snapshot s) { foreach (var p in s.Parts) if (p.own && p.mesh != null) Object.Destroy(p.mesh); }
+        internal static void Free(Snapshot s) { foreach (var p in s.Parts) if (p.own && p.mesh != null) Object.Destroy(p.mesh); }
 
         /// <summary>The visible parts of a model, placed relative to its root (with the root's own scale). A live monster's skinned
         /// parts are copied in the pose they're in; a prefab's are in their resting pose.</summary>
@@ -540,7 +540,16 @@ namespace ExterminationCrew
                 look = Snapshots.Of(corpse, live: true);
             }
             if ((look == null || look.Parts.Count == 0) && Source != 0) look = Snapshots.Kept(Source);
-            if ((look == null || look.Parts.Count == 0) && type.enemyPrefab != null) look = Snapshots.Of(type.enemyPrefab, live: false);
+            // a monster that shrinks as it dies (the Urchin) would leave a body too small to see: under half its own size, use its prefab's look
+            Snapshot whole = type.enemyPrefab != null ? Snapshots.Of(type.enemyPrefab, live: false) : null;
+            if (look != null && look.Parts.Count > 0 && whole != null && whole.Parts.Count > 0 && Longest(look) < 0.5f * Longest(whole))
+            {
+                Plugin.Log.LogInfo($"{type.enemyName}'s dead model is under half its size (it shrinks as it dies): its body uses its full-size look.");
+                look = whole;
+            }
+            if ((look == null || look.Parts.Count == 0) && whole != null) look = whole;
+            if (whole != null && look != whole) Snapshots.Free(whole);
+            grey = Plugin.GreyBodies.Value.Split(',').Any(n => string.Equals(n.Trim(), type.enemyName, System.StringComparison.OrdinalIgnoreCase));
             if (look == null || look.Parts.Count == 0) { Plugin.Log.LogWarning($"{type.enemyName} has no model to make a body from"); return; }
             Build(look);
             // the dead monster disappears where the body takes its place, on every screen
@@ -553,6 +562,45 @@ namespace ExterminationCrew
         {
             base.DiscardItem();
             if (holdingSwap != null) { itemProperties = holdingSwap; holdingSwap = null; }
+        }
+
+        /// <summary>The longest side of a snapshot's parts together, in the units Build uses.</summary>
+        static float Longest(Snapshot look)
+        {
+            var b = new Bounds(); bool any = false;
+            foreach (var (mesh, _, at, _) in look.Parts)
+            {
+                if (mesh == null) continue;
+                var mb = mesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var w = at.MultiplyPoint3x4(c);
+                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
+                }
+            }
+            return any ? Mathf.Max(b.size.x, b.size.y, b.size.z) : 0f;
+        }
+
+        bool grey;
+        static Material greyMat;
+
+        /// <summary>Her ask 2026-12-12: "Make the dead urchin grey colored so you can tell it's a dead one". A body on the GreyBodies list is
+        /// drawn in one flat grey (the game's own HDRP/Lit shader, no texture, no glow).</summary>
+        static Material[] Grey(Material[] mats)
+        {
+            if (greyMat == null)
+            {
+                var src = mats.FirstOrDefault(m => m != null);
+                greyMat = src != null ? new Material(src) : new Material(Shader.Find("HDRP/Lit"));
+                greyMat.name = "EC dead grey";
+                var g = new Color(0.32f, 0.32f, 0.32f, 1f);
+                foreach (var p in new[] { "_BaseColor", "_Color" }) if (greyMat.HasProperty(p)) greyMat.SetColor(p, g);
+                foreach (var p in new[] { "_BaseColorMap", "_MainTex", "_EmissiveColorMap" }) if (greyMat.HasProperty(p)) greyMat.SetTexture(p, null);
+                foreach (var p in new[] { "_EmissiveColor", "_EmissionColor" }) if (greyMat.HasProperty(p)) greyMat.SetColor(p, Color.black);
+                greyMat.DisableKeyword("_EMISSION");
+            }
+            return mats.Select(_ => greyMat).ToArray();
         }
 
         void Build(Snapshot look)
@@ -573,7 +621,7 @@ namespace ExterminationCrew
                 p.transform.localScale = at.lossyScale;
                 p.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = p.AddComponent<MeshRenderer>();
-                mr.sharedMaterials = mats;
+                mr.sharedMaterials = grey ? Grey(mats) : mats;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 var mb = mesh.bounds;
                 for (int i = 0; i < 8; i++)

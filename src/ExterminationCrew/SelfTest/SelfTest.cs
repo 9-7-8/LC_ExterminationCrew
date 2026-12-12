@@ -185,11 +185,17 @@ namespace ExterminationCrew
             }
 
             /// <summary>--ec-killpaytest (Q77): three Hoarding bugs killed by a player, by a trap (a hit with no player) and by another monster
-            /// (FakeAttacker below); the first two must pay, the third must not (MonsterKillsDrop off by default). Also: a monster's own health
+            /// (FakeAttacker below); all three must drop (MonsterKilledByMonsterDrops on by default). Also: a monster's own health
             /// starts at Extermination Crew's setting, not 10000 (so Hitmarker's kill messages work).</summary>
             IEnumerator KillPayTest()
             {
                 yield return new WaitForSeconds(3f);
+                bool firstHit = false;
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(HitMarkers.HitmarkerGuid))
+                {
+                    int left = Harmony.GetAllPatchedMethods().Count(m => { var pi = Harmony.GetPatchInfo(m); return pi != null && pi.Owners.Contains(HitMarkers.HitmarkerGuid); });
+                    Check(left == 0, "Hitmarker turned off", $"{left} methods still patched by it");
+                }
                 foreach (var how in new[] { "player", "trap", "monster" })
                 {
                     var e = Spawn("HoarderBugAI", 8f);
@@ -207,14 +213,62 @@ namespace ExterminationCrew
                             else FakeAttacker.Strike(e);
                         }
                         catch (Exception x) { Fact($"hit ({how}): {x.Message}"); }
+                        if (how == "player" && i == 0) firstHit = true;
+                        if (firstHit)
+                        {
+                            firstHit = false;
+                            yield return new WaitForSeconds(0.1f);
+                            Check(HitMarkers.View.Marked, "hit marker shows", $"marked {HitMarkers.View.Marked}");
+                            Check(HitMarkers.View.Texts.Any(t => t.Contains("LEFT")), "damage line shows", string.Join(" / ", HitMarkers.View.Texts));
+                            yield return Picture("hit-marker");
+                        }
                         yield return new WaitForSeconds(0.4f);
                     }
                     yield return new WaitForSeconds(1f);
                     var d = Hunt.LastDeath;
+                    var lines = HitMarkers.View.Texts.ToList();
+                    string want2 = how == "player" ? "YOU KILLED" : how == "trap" ? "BY A TRAP" : "BY ANOTHER MONSTER";
+                    Check(lines.Any(t => t.Contains(want2)), "kill line " + how, string.Join(" / ", lines));
+                    if (how == "player") yield return Picture("kill-line");
                     bool byOk = how == "player" ? d.By == (int)Me.playerClientId : how == "trap" ? d.By == Hunt.ByTrap : d.By == Hunt.ByMonster;
-                    bool payOk = how == "monster" ? !d.Pays : d.Pays;
-                    Check(d.Name != null && d.Recent && byOk && payOk, "kill pay " + how, $"died {(d.Name != null)}, by {d.By}, pays {d.Pays}");
+                    bool payOk = d.Drops;
+                    Check(d.Name != null && d.Recent && byOk && payOk, "kill pay " + how, $"died {(d.Name != null)}, by {d.By}, drops {d.Drops}");
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
+                }
+                // the Urchin (her report 2026-12-12: "urchins weren't dropping their dead body"): it shrinks as it dies, then removes itself
+                var ut = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && t.enemyName == "Urchin");
+                if (ut == null) Fact("no Urchin in this pack");
+                else
+                {
+                    EnemyAI u = null;
+                    var at = Me.transform.position + Me.transform.forward * 4f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 6f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
+                    try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, ut); if (r.TryGet(out var no)) u = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact("urchin spawn: " + x.Message); }
+                    if (u == null) Check(false, "urchin body", "couldn't spawn it");
+                    else
+                    {
+                        yield return new WaitForSeconds(1.5f);
+                        int kind = Kinds.Of(ut);
+                        var before = new HashSet<MonsterBody>(MonsterBody.All);
+                        Hunt.LastDeath = default;
+                        for (int i = 0; i < 20 && u != null && !u.isEnemyDead && Hunt.LastDeath.Name == null; i++)
+                        {
+                            try { u.HitEnemyOnLocalClient(1, Me.transform.forward, Me, true, -1); } catch (Exception x) { Fact("urchin hit: " + x.Message); }
+                            yield return new WaitForSeconds(0.4f);
+                        }
+                        Check(Hunt.LastDeath.Name != null && Hunt.LastDeath.Drops, "urchin kill counts", $"died {Hunt.LastDeath.Name != null}, drops {Hunt.LastDeath.Drops}");
+                        yield return new WaitForSeconds(Plugin.BodyDelay.Value + 3f);
+                        var body = MonsterBody.All.FirstOrDefault(x => x != null && !before.Contains(x) && x.Kind == kind);
+                        float size = 0f;
+                        if (body != null)
+                        {
+                            var rs = body.GetComponentsInChildren<MeshRenderer>();
+                            if (rs.Length > 0) { var bb = rs[0].bounds; foreach (var rr in rs) bb.Encapsulate(rr.bounds); size = Mathf.Max(bb.size.x, bb.size.y, bb.size.z); }
+                        }
+                        Check(body != null && size >= 0.3f, "urchin body", $"body {(body != null)}, size {size:0.00} m");
+                        if (body != null) { var ms = body.GetComponentsInChildren<MeshRenderer>().SelectMany(x => x.sharedMaterials).Where(m => m != null).ToList(); Check(ms.Count > 0 && ms.All(m => m.name == "EC dead grey"), "urchin body grey", string.Join(", ", ms.Select(m => m.name).Distinct())); }
+                        if (body != null) { Fact($"urchin body at {body.transform.position}, player at {Me.transform.position}, held {body.isHeld}, in ship {body.isInShipRoom}"); var bp = body.transform.position; Me.TeleportPlayer(bp + new Vector3(2f, 0.5f, 0f)); yield return new WaitForSeconds(0.5f); yield return LookAt(bp, bp + new Vector3(2f, 0f, 0f)); yield return Picture("urchin-body"); }
+                    }
                 }
                 Fact("killpaytest done");
             }
@@ -240,6 +294,9 @@ namespace ExterminationCrew
                     EnemyAI e = null;
                     try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et); if (r.TryGet(out var no)) e = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact($"spawn {n}: {x.Message}"); }
                     if (e == null) { Check(false, "damage " + n, "couldn't spawn it"); continue; }
+                    // nothing else may hit the player meanwhile: every other monster goes first (2026-12-12, batch 1 was spoiled by a leftover)
+                    foreach (var other in RoundManager.Instance.SpawnedEnemies.ToList()) { try { if (other != null && other != e && other.IsSpawned) other.NetworkObject.Despawn(true); } catch { } }
+                    yield return new WaitForSeconds(0.5f);
                     Me.health = 100; Me.criticallyInjured = false;
                     hits.Clear();
                     float end = Time.time + 25f;
@@ -254,6 +311,7 @@ namespace ExterminationCrew
                     var gaps = seen.Zip(seen.Skip(1), (a, b) => b.At - a.At).Where(g => g > 0.01f).ToList();
                     var rating = Danger.Ratings.FirstOrDefault(x => x.Type == et);
                     int dbDmg = rating?.Damage ?? 0; float dbCd = rating?.Cooldown ?? 0f;
+                    if (dbDmg == 0) { var db = MonsterDatabase.Find(et.enemyName, et.enemyPrefab.GetComponent<EnemyAI>()?.GetType().Assembly == typeof(EnemyAI).Assembly ? "the game" : et.enemyPrefab.GetComponent<EnemyAI>()?.GetType().Assembly.GetName().Name); if (db != null && db.canHurt) { dbDmg = db.damage; dbCd = db.cooldown; } }
                     string verdict;
                     if (seen.Count == 0) verdict = dbDmg > 0 ? "no hit seen (didn't attack in 25 s)" : "harmless, as the database says";
                     else if (dbDmg == 0) verdict = "HURTS but the database says harmless";

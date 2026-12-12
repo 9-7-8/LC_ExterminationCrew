@@ -20,8 +20,13 @@ to the Company.
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that
   can't be killed. Add any monster, modded ones too, to the never-count or always-count lists.
 - **Vanilla scrap only.** No scrap mod needed.
-- **Made for monster-hunting packs** with stronger weapons and more health (it pairs well with EverythingCanDie
-  Alternative, which makes every monster killable), but it works in an otherwise vanilla game too, if you're brave.
+- **Every monster can die.** Each one gets health you can set (modded monsters too), so a shovel, a knife or a shotgun can
+  bring down even a Jester or a Forest Giant. No other mod needed (it turns EverythingCanDie Alternative off if you have it).
+- **No more instant deaths.** Monsters that kill in one hit deal 100 damage instead, so armour and health upgrades count. A Forest
+  Giant or a Masked grabs you, hurts you and lets go; the full kill plays only when the damage would really kill you.
+- **Hits you can feel.** A hit marker on your crosshair, red on the killing blow, a little tick, the damage you did and the health
+  it has left, and a line saying who killed what. (Replaces the Hitmarker mod, which it turns off if you have it.)
+- **Every kill drops.** Whatever killed it (you, a trap, a mine, even another monster), a dead monster leaves scrap and its body to sell.
 
 Every setting is in the config file and in LethalConfig. Everyone in the lobby needs the mod; the host's settings count.
 

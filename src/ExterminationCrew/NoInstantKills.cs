@@ -27,7 +27,8 @@ namespace ExterminationCrew
     /// a cooldown and then they can try and grab you again"): when the grab starts, the grabbed player's machine deals the damage at once. If
     /// it would kill, the player is held at 0 health and the full animation plays and kills them as the game does; if not, the monster lets go
     /// on every machine 0.8 s later, and it can't grab that player again for GrabCooldown seconds. A doomed player who is rescued (the giant is
-    /// stunned mid-grab) lives with 5 health.</summary>
+    /// stunned mid-grab) keeps the health they had before the grab, and takes only the fall when dropped (her answer 2026-12-12, Q98: "If the
+    /// giant is stunned before it eats you, you take no damage other than the fall damage of being dropped").</summary>
     [HarmonyPatch]
     internal static class NoInstantKills
     {
@@ -191,7 +192,7 @@ namespace ExterminationCrew
                 {
                     doomed.Add(p.playerClientId);
                     Plugin.Log.LogInfo($"{who} grabbed {p.playerUsername}: {before} health, the grab kills (full animation).");
-                    Plugin.Instance.StartCoroutine(Rescued(p, e));
+                    Plugin.Instance.StartCoroutine(Rescued(p, e, before));
                     return;
                 }
                 Plugin.Log.LogInfo($"{who} grabbed {p.playerUsername}: took {before - p.health} health ({p.health} left), so it lets go.");
@@ -242,16 +243,18 @@ namespace ExterminationCrew
             catch (Exception x) { Plugin.Log.LogWarning("A monster couldn't let go: " + x.Message); }
         }
 
-        /// <summary>A doomed player whose grab ends without the kill (a stun) lives on with 5 health.</summary>
-        static IEnumerator Rescued(PlayerControllerB p, EnemyAI e)
+        /// <summary>A doomed player whose grab ends without the kill (a stun) keeps the health they had before the grab; the drop's fall
+        /// damage, if any, is the game's own.</summary>
+        static IEnumerator Rescued(PlayerControllerB p, EnemyAI e, int before)
         {
             float end = Time.realtimeSinceStartup + 15f;
             yield return new WaitForSeconds(0.5f);
             while (Time.realtimeSinceStartup < end && p != null && !p.isPlayerDead && p.inAnimationWithEnemy == e && e != null && !e.isEnemyDead) yield return null;
             if (p == null || p.isPlayerDead || !doomed.Remove(p.playerClientId)) yield break;
             if (Time.realtimeSinceStartup >= end) { Plugin.Log.LogWarning($"{p.playerUsername}'s grab never finished; they die as it meant."); p.KillPlayer(Vector3.zero, true, CauseOfDeath.Crushing); yield break; }
-            p.health = 5; p.criticallyInjured = true; HUDManager.Instance.UpdateHealthUI(5, false);
-            Plugin.Log.LogInfo($"{p.playerUsername} got away from a grab that would have killed them; 5 health left.");
+            int hp = Mathf.Clamp(before, 1, 100);
+            if (p.health < hp) { p.health = hp; p.criticallyInjured = hp < 10; HUDManager.Instance.UpdateHealthUI(hp, false); }
+            Plugin.Log.LogInfo($"{p.playerUsername} got away from a grab that would have killed them; no damage from it ({p.health} health).");
         }
 
         /// <summary>A monster still holding a survivor 3 s later lets go (most let go themselves once no body appears).</summary>

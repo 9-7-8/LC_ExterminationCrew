@@ -16,8 +16,8 @@ namespace ExterminationCrew
     /// Each monster gets health ("Monster health" settings, one per monster, its own prefab health by default). A hit lands on the hitter's
     /// machine in EnemyAI.HitEnemyOnLocalClient (shovels, knives, shotguns, mines and most modded weapons go through it); the hitter sends
     /// it to the host (named message), the host takes it off the monster's health and, at 0, kills it on every machine
-    /// (KillEnemyClientRpc). A monster whose own death doesn't take (it stays up) is removed 2 s later. The game's own enemyHP is kept high
-    /// so a monster's own code never kills it at a different number. Monsters the game marks "can't die" are marked killable at launch.
+    /// (KillEnemyClientRpc). A monster whose own death doesn't take (it stays up) is removed 2 s later. The game's own enemyHP starts at
+    /// the setting (0.4.5; it was held at 10000 before, which hid other mods' kill messages). Monsters the game marks "can't die" are marked killable at launch.
     /// When Everything Can Die Alternative is installed, Extermination Crew turns it off (her words 2026-12-12: "code inside of itself to just
     /// turn off everything can die if it detects that everything can die is installed"): all of its Harmony patches (one ID) are removed
     /// at the main menu and again before each lobby, so only one mod ever takes health.</summary>
@@ -168,6 +168,7 @@ namespace ExterminationCrew
             if (!health.TryGetValue(id, out float hp)) hp = HealthOf(ai.enemyType, OwnHealth(ai));
             hp -= force;
             health[id] = hp;
+            try { HitMarkers.HitBack(ai, force, by, hp); } catch (Exception e) { Plugin.Log.LogWarning("Damage line not sent: " + e.Message); }
             if (hp > 0f) return;
             health.Remove(id);
             Plugin.Log.LogInfo($"{ai.enemyType.enemyName} killed (its health ran out).");

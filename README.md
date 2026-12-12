@@ -127,10 +127,19 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   database; writes `BepInEx/ec-damage-test.txt`. First run 2026-12-12, full pack ([table](test-logs/2026-12-12-damage-test/ec-damage-test.txt)):
   Hoarding bug, Thumper and Hygrodere match; the Urchin hit for 8-9 (database 10); the Bunker Spider hit for 35 (database 90, the
   game's own code: Arachnophilia's "Spider Damage" setting, default 35); Centipede and Baboon hawk didn't attack in 25 s.
+- Hit markers (0.4.6, queue 24c; `HitMarkers.cs`): our own code, drawn to the stylebook (terminal font, orange, 2-3 px square
+  lines). `EnemyAI.HitEnemyOnLocalClient` (prefix, low priority) on the hitter's machine shows the crosshair mark and plays a tick
+  made in code (`AudioClip.Create`, no sound file). The host's `Killable.Take` sends the hitter the health left (named message
+  `ExterminationCrew.HitBack`) for the damage line; `Hunt.Died` sends everyone the kill (`ExterminationCrew.KillLine`: name and
+  killer) for the kill line and the killer's red mark. When Hitmarker (`com.github.zehsteam.Hitmarker`) is installed and any hit
+  marker setting is on, its Harmony patches are removed at the main menu (`MenuManager.Start`, prefix), with a warning, as with
+  Everything Can Die Alternative. Tested 2026-12-12 ([test-logs/2026-12-12-hit-markers](test-logs/2026-12-12-hit-markers), `--ec-killpaytest`,
+  full pack with Hitmarker installed): Hitmarker turned off, mark and damage line shown, kill lines for a player, trap and monster kill,
+  all three dropping; an Urchin kill counted, its body full size (1.3 m) and grey.
 - Who killed it (0.4.5, Q77): the hitter's machine classifies each hit (`Hunt.HitBy`: the `playerWhoHit`, else an `EnemyAI`
   subclass on the call stack other than the victim = another monster, else a trap or explosion) and sends it with the hit; the host
-  keeps the last one per monster. A death pays unless the last hit (within 20 s) was another monster's and `Drops/MonsterKillsDrop` is
-  off (default). Tested 2026-12-12 ([test-logs/2026-12-12-kill-pay](test-logs/2026-12-12-kill-pay), `--ec-killpaytest`, a stand-in
+  keeps the last one per monster. Since 0.4.6 every death drops scrap and a body (her rule: kills never pay by themselves; all they do is drop
+  scrap and bodies to sell); `Drops/MonsterKilledByMonsterDrops` (on) can stop drops from monster-on-monster kills; despawns drop nothing. Tested 2026-12-12 ([test-logs/2026-12-12-kill-pay](test-logs/2026-12-12-kill-pay), `--ec-killpaytest`, a stand-in
   `FakeAttacker : EnemyAI` for a monster's hit): player and trap kills paid, the monster kill didn't. Since 0.4.5 a monster's own
   `enemyHP` starts at its health setting (postfix on `EnemyAI.Start`, last; put back a frame and a second later if another mod raised it)
   instead of 10000, so mods that read it (Hitmarker) work.

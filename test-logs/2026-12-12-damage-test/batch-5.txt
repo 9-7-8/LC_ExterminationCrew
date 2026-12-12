@@ -1,0 +1,12 @@
+Monster | Hits in 25 s | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict
+The Fiend | 24 | 50 | 1.02-1.66 | 50 | 1 | matches
+Chair | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)
+Thing | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)
+Cabinet | 4 | 100 (kill) | 9.85 | 100 | 1 | matches
+VoodooEnemy | 0 | - | - | 20 | 1 | no hit seen (didn't attack in 25 s)
+Arachnohead | 24 | 90 | 1-1.02 | 90 | 1 | matches
+Honey stinger | 14 | 30 | 0.5-3.02 | 30 | 0.5 | matches
+Smile | 0 | - | - | 90 | 0.2 | no hit seen (didn't attack in 25 s)
+SparkTower | 0 | - | - | 100 | 10 | no hit seen (didn't attack in 25 s)
+Tour Bus | 2 | 100 (kill) | - | 100 | 1 | matches
+Tourist | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)

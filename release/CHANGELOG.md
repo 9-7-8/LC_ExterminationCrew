@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.6
+- Hit markers: a mark on the crosshair when your hit lands (red and larger on a kill), a short tick, a damage line with the health left, and kill lines saying who killed what (everyone's, only yours, or off). All in "Hit markers" settings, each player's own.
+- Every monster death drops scrap and a body again, whoever or whatever killed it; only a monster removed without a hit drops nothing. Kills never pay by themselves: you sell what they drop. The 0.4.5 setting is replaced by Drops/MonsterKilledByMonsterDrops (on), which a server can turn off.
+- A player a Forest Giant or Masked would have killed, but who got away (the monster stunned mid-grab), keeps the health they had; only the fall from being dropped can hurt.
+- Fixed: Urchins left a body too small to see (they shrink as they die). A body from a monster that shrank to under half its size now uses its full-size look. A monster that dies in its own code and removes itself within 5 s of a hit now counts as a kill. Dead Urchins are grey, so you can tell a body from a live one (setting Bodies/GreyBodies, any monster can be added).
+- GetLootForKills does the same job as Extermination Crew's drops, so when it's installed it is turned off, with a warning in the log (turn off Scrap/KillsDropScrap to keep it instead).
+- Hitmarker does the same job, so when it's installed Extermination Crew turns it off and says so in the log. Turn off everything under "Hit markers" to keep Hitmarker instead.
+
 ## 0.4.5
 - Who killed it: a kill pays (scrap and a body) when a player or a trap or explosion made the last hit. A monster killed by another monster pays only with the new setting Drops/MonsterKillsDrop (off by default); a monster removed without a hit never pays, as before. The log names the killer.
 - Fixed: kill messages from other mods (Hitmarker) never showed, because Extermination Crew held monsters' own health at 10000. A monster's own health now starts at its Extermination Crew setting, and a mod raising it right after spawn is put back.
