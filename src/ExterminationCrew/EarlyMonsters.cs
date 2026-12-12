@@ -33,12 +33,36 @@ namespace ExterminationCrew
                 float hourLength = rm.timeScript != null ? rm.timeScript.lengthOfHours : TimeOfDay.Instance.lengthOfHours;
                 var said = new List<string>();
                 bool booked = false;
+                // the tier pick (her ask 2026-12-12: no guaranteed hoarding bug, "let it rely just on the 'it's possible to spawn d tier
+                // enemies inside as soon as the day starts'"): on EarlyMonstersChance, one monster of EarlyTier or below, by the moon's weights
+                var picks = new List<string>();
+                int top = Array.IndexOf(Danger.Letters, (Plugin.EarlyTier.Value ?? "").Trim().ToUpperInvariant());
+                if (top >= 0)
+                {
+                    var pool = rm.currentLevel.Enemies.Where(s => s?.enemyType != null && s.rarity > 0)
+                        .Select(s => (spawn: s, tier: Danger.Ratings.FirstOrDefault(r => r.Type == s.enemyType)?.Tier ?? -1))
+                        .Where(x => x.tier >= 0 && x.tier <= top).ToList();
+                    if (pool.Count == 0) said.Add($"no inside monster of tier {Danger.Letters[top]} or below here");
+                    else if (rng.Next(100) >= Plugin.EarlyMonstersChance.Value) said.Add($"tier {Danger.Letters[top]} or below: not today (chance {Plugin.EarlyMonstersChance.Value}%)");
+                    else
+                    {
+                        int roll = rng.Next(pool.Sum(x => x.spawn.rarity));
+                        var pick = pool.First(x => (roll -= x.spawn.rarity) < 0).spawn.enemyType.enemyName;
+                        picks.Add(pick);
+                    }
+                }
                 foreach (string name in Names())
                 {
                     int index = rm.currentLevel.Enemies.FindIndex(s => s?.enemyType != null && s.rarity > 0
                         && string.Equals(s.enemyType.enemyName, name, StringComparison.OrdinalIgnoreCase));
                     if (index < 0) { said.Add($"{name}: not in this moon's inside list"); continue; }
                     if (rng.Next(100) >= Plugin.EarlyMonstersChance.Value) { said.Add($"{name}: not today (chance {Plugin.EarlyMonstersChance.Value}%)"); continue; }
+                    picks.Add(name);
+                }
+                foreach (string name in picks)
+                {
+                    int index = rm.currentLevel.Enemies.FindIndex(s => s?.enemyType != null && s.rarity > 0
+                        && string.Equals(s.enemyType.enemyName, name, StringComparison.OrdinalIgnoreCase));
                     var type = rm.currentLevel.Enemies[index].enemyType;
                     int already = rm.allEnemyVents.Count(v => v != null && v.occupied && v.enemyType == type);
                     int added = 0; string why = null;

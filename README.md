@@ -18,7 +18,8 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new monsters after it; the day's spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |
-| **Early monsters.** These inside monsters can come out of the vents in the first in-game hour, so there's something to hunt as soon as you land. Only on moons that have them inside; they count against the moon's power and their own limit. | Hoarding bug, 1, 100% | `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
+| **Early monsters.** On each day, with a chance, one inside monster of the lowest danger tier (D) can come out of the vents in the first in-game hour, picked by the moon's own weights, so there may be something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 1, 50%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
+| **More weapons on Crew Expendable's bodies.** With Crew Expendable 0.3.0 or later, its dead crews carry weapons this many times as often, through its public API, so a facility usually has one to find. | x3 | `Other mods/CrewExpendableWeapons` |
 | **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward of this share of the day's floor scrap, delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 100 % | `Reward/ClearRewardPercent`, `Reward/RewardItems` |
 | **What counts.** Not on the never-count list, able to hurt a player (read from the monster's code), and killable (`canDie`, read live). | circuit bees and mask hornets never count | `Counting/NeverCount`, `Counting/AlwaysCount` |
 | **`monsters` on the terminal.** Killed today, left, whether more can come, the clear, and any reward waiting. Listed on the OTHER page. | | |
@@ -80,11 +81,14 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   `SpawnAmount`, then put back (the moon's own curves never stay changed, so other mods' changes still count). From the
   last spawn hour on, inside planning is skipped; outside, daytime and weed spawns (`SpawnWeedEnemies`) after it.
 - `RoundManager.PlotOutEnemiesForNextHour` (postfix, last; `EarlyMonsters.cs`): after the game plans the first batch of the day
-  (`currentHour` 0), each `EarlyMonsters` monster in the moon's inside list that still fits (spawning on, under `MaxCount`, power
-  left, a free vent) is booked into a free vent the way `AssignRandomEnemyToVent` does it (power, diversity, `numberSpawned`,
+  (`currentHour` 0): on `EarlyMonstersChance`, one monster of `EarlyTier` or below (the danger table's tiers) from the moon's inside
+  list, drawn by the moon's rarity; and each named `EarlyMonsters` monster on its own chance. Each one that still fits (spawning on,
+  under `MaxCount`, power left, a free vent) is booked into a free vent the way `AssignRandomEnemyToVent` does it (power, diversity, `numberSpawned`,
   `SyncVentSpawnTimeClientRpc`, `enemySpawnTimes`), timed within the first in-game hour. The game's own early ones count.
   Its own random numbers (map seed + 9781). Tested 2026-12-11 (test-logs/2026-12-11-early-monsters): with 2 wanted on
-  Experimentation, 2 hoarding bugs came out at 20 s and 52 s; self-test 78 passed, 0 failed.
+  Experimentation, 2 hoarding bugs came out at 20 s and 52 s; self-test 78 passed, 0 failed. The tier pick (2026-12-12, her ask: no
+  guaranteed hoarding bug, only the chance of a D-tier monster): on Experimentation a D-tier Snare Flea was booked for 50 s.
+  How the game's own inside spawning works: `docs/vanilla-inside-spawning.md`.
 - `RoundManager.RefreshEnemiesList` (postfix): the power caps times `SpawnAmount`.
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.
@@ -117,6 +121,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `Terminal.ParsePlayerSentence` (postfix): `monsters`. `Terminal.TextPostProcess` (postfix): the OTHER page line.
 - `HUDManager.FillEndGameStats` (postfix): a copy of the screen's own scrap-total text, one line lower.
 - `RoundManager.LoadNewLevel` (prefix) and `StartOfRound.ShipHasLeft` (postfix): a new day; the day's summary in the log.
+
+## Other mods
+
+- **Crew Expendable** (0.3.0 or later; soft dependency, found by reflection): `CrewExpendable.Api.SetCategoryWeight("Extermination Crew", "weapons", CrewExpendableWeapons)` at load and whenever the setting or `Enabled` changes; 1 clears it.
 
 ## Public API
 `ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `KilledToday`, `MonstersLeft`, `SpawningOver`,
@@ -152,6 +160,7 @@ selling a body by hand haven't been tried. Not yet played by two people.
 | 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
 | 2026-12-10 | 0.2.0 moon self-test with bodies ([log](test-logs/2026-12-10-bodies-solo/)) | Same | 78/78; Blame Finder: only LethalLevelLoader's known error and one game UI error, none from this mod; 0 reparent errors |
 | 2026-12-10 | 0.2.0 two players, LAN ([logs](test-logs/2026-12-10-bodies-lan/)) | Same, two copies | host 3/3, joiner 8/8 (the body in the monster's model, its name, hands and the host's value); 0 differences; 0 reparent errors |
+| 2026-12-12 | Early tier pick + Crew Expendable weapons (not released), inside Crew Expendable's self-test | One player; Core essentials, Suit Tailor, Modpack Harmonizer 0.1.27, Blame Finder, Crew Expendable 0.3.0 (Debug) | Crew Expendable 83/83 with its weapons at x3 in the gear table (shovel 33 -> 99 tickets); `EarlyTier` D booked a Snare Flea at 50 s on Experimentation. Extermination Crew's own self-test wasn't run (its test profile is gone) |
 
 </details>
 

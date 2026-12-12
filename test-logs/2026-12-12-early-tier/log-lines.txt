@@ -1,0 +1,40 @@
+[Info   :Extermination Crew] Crew Expendable's bodies: weapons x3 (from the next landing)
+[Info   :Extermination Crew] Extermination Crew 0.3.0 loaded
+[Info   :Extermination Crew] Centipede (CentipedeAI): can hurt players (CentipedeAI.DamagePlayerOnIntervals calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Bunker Spider (SandSpiderAI): can hurt players (SandSpiderAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Hoarding bug (HoarderBugAI): can hurt players (HoarderBugAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Flowerman (FlowermanAI): can hurt players (<killAnimation>d__56.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Crawler (CrawlerAI): can hurt players (CrawlerAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Blob (BlobAI): can hurt players (BlobAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Girl (DressGirlAI): can hurt players (DressGirlAI.OnCollideWithPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Puffer (PufferAI): can hurt players (PufferAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Nutcracker (NutcrackerEnemyAI): can hurt players (NutcrackerEnemyAI.LegKickPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Stingray (StingrayAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] MouthDog (MouthDogAI): can hurt players (<KillPlayer>d__66.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] ForestGiant (ForestGiantAI): can hurt players (ForestGiantAI.AnimationEventA calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Earth Leviathan (SandWormAI): can hurt players (SandWormAI.EatPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] RadMech (RadMechAI): can hurt players (RadMechAI.SetExplosion calls Landmine.SpawnExplosion)
+[Info   :Extermination Crew] Red Locust Bees (RedLocustBees): can hurt players (RedLocustBees.BeeKillPlayerOnLocalClient calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Manticoil (DoublewingAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] Docile Locust Bees (DocileLocustBeesAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] Clay Surgeon (ClaySurgeonAI): can hurt players (ClaySurgeonAI.OnCollideWithPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Maneater (CaveDwellerAI): can hurt players (CaveDwellerAI.KillPlayerAnimationClientRpc calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Baboon hawk (BaboonBirdAI): can hurt players (BaboonBirdAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Tulip Snake (FlowerSnakeEnemy): can't hurt players, so it never counts
+[Info   :Extermination Crew] GiantKiwi (GiantKiwiAI): can hurt players (GiantKiwiAI.AnimationEventB calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Spring (SpringManAI): can hurt players (SpringManAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Feiopar (PumaAI): can hurt players (PumaAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Jester (JesterAI): can hurt players (<killPlayerAnimation>d__29.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Lasso (LassoManAI): can hurt players (LassoManAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Masked (MaskedPlayerEnemy): can hurt players (<killAnimation>d__119.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Cadaver Growths (CadaverGrowthAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] Butler (ButlerEnemyAI): can hurt players (ButlerEnemyAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Monster tiers: 29 monsters in 5 tiers; the table is in BepInEx/ExterminationCrew-monster-tiers.txt
+[Info   :Crew Expendable] Gear table (19 items, 619 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Jetpack $900 = 1, Kitchen knife $5600 = 3 (x3), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 3 (x3), Shovel $30 = 99 (x3), Spray paint $50 = 20, Stun grenade $30 = 99 (x3), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 6 (x3)
+[Info   :Crew Expendable] Gear table (19 items, 619 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Jetpack $900 = 1, Kitchen knife $5600 = 3 (x3), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 3 (x3), Shovel $30 = 99 (x3), Spray paint $50 = 20, Stun grenade $30 = 99 (x3), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 6 (x3)
+[Info   :Crew Expendable] Gear table (19 items, 619 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Jetpack $900 = 1, Kitchen knife $5600 = 3 (x3), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 3 (x3), Shovel $30 = 99 (x3), Spray paint $50 = 20, Stun grenade $30 = 99 (x3), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 6 (x3)
+[Info   :Crew Expendable] Gear table (19 items, 619 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Jetpack $900 = 1, Kitchen knife $5600 = 3 (x3), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 3 (x3), Shovel $30 = 99 (x3), Spray paint $50 = 20, Stun grenade $30 = 99 (x3), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 6 (x3)
+[Info   :Crew Expendable] Gear table (18 items, 1953 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Kitchen knife $5600 = 15 (x15), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 15 (x15), Shovel $30 = 990 (x30), Spray paint $50 = 20, Stun grenade $30 = 495 (x15), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 30 (x15)
+[Info   :Crew Expendable] Gear table (19 items, 619 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Jetpack $900 = 1, Kitchen knife $5600 = 3 (x3), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 3 (x3), Shovel $30 = 99 (x3), Spray paint $50 = 20, Stun grenade $30 = 99 (x3), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 6 (x3)
+[Info   :Crew Expendable] Gear table (19 items, 619 tickets): Belt bag $45 = 22, Boombox $60 = 16, Extension ladder $60 = 16, Flashlight $15 = 66, Jetpack $900 = 1, Kitchen knife $5600 = 3 (x3), Lockpicker $20 = 50, Medic Bag $300 = 3, Night Vision Goggles $380 = 2, Pro-flashlight $28 = 35, Radar-booster $60 = 16, Shotgun $2600 = 3 (x3), Shovel $30 = 99 (x3), Spray paint $50 = 20, Stun grenade $30 = 99 (x3), TZP-Inhalant $80 = 12, Walkie-talkie $10 = 100, Weed killer $20 = 50, Zap gun $400 = 6 (x3)
+[Info   :Extermination Crew] Early monsters on 41 Experimentation: Centipede: 0 already planned by the game, 1 added. First batch's spawn times: 50 s (an in-game hour is 60 s).
