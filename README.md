@@ -105,6 +105,14 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
   use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+- Monster database (not released yet; `MonsterDatabase.cs`, `monsters.json` beside the DLL): 88 monsters, each decompiled and
+  checked by hand (2026-12-12) for: can hurt, kills outright, damage per hit, seconds between hits, chase speed, and its own health /
+  can-die where its code overrides the prefab; plus the prefab's NavMeshAgent speed, PowerLevel and MaxCount. Keyed by the monster's
+  name and the assembly it comes from, with the plugin's version (`game <gameVersionNum>` for vanilla). Same version: the database's
+  numbers. Other version: read from the code; the database's numbers only where that fails (damage not found, or "can't hurt" for a
+  monster the database says can). Not in it: read from the code. Every launch writes `BepInEx/ExterminationCrew-monsters.json` in the
+  same shape, which is how new entries are made. EverythingCanDie Alternative's health still wins. Run:
+  [test-logs/2026-12-12-monster-database](test-logs/2026-12-12-monster-database) (all 88 from the database).
 - Inside and outside apart (not released yet): inside = the moons' `Enemies` lists, outside = `OutsideEnemies` and
   `DaytimeEnemies`; each side gets its own toughest-killable, per-power median and tier split, and a monster on both is rated on each
   (`Rating.On/Score/Tier[2]`). Early monsters use the inside tier. Table: [test-logs/2026-12-12-tiers-by-side](test-logs/2026-12-12-tiers-by-side).

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Not released yet
+- A monster database ships with the mod (`monsters.json`): every monster in the Extermination Company Modpack, checked by hand from its code, with health, damage, time between hits, speed, chase speed and power level, and the mod version it was checked against. Danger tiers use it. A newer version of a monster's mod is read from its code, falling back to the database where that fails; monsters not in it are read from their code as before.
 - Inside and outside monsters get their danger tiers worked out separately. A monster that can spawn on both sides is rated on each.
 
 ## 0.4.1

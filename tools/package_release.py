@@ -51,8 +51,9 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name in ("icon.png", "README.md", "CHANGELOG.md"): z.write(at("release", name), name)
     z.write(at("LICENSE"), "LICENSE")
     z.write(dll, "BepInEx/plugins/ExterminationCrew/ExterminationCrew.dll")
+    z.write(os.path.join(src, "monsters.json"), "BepInEx/plugins/ExterminationCrew/monsters.json")   # the monster database (MonsterDatabase.cs)
 print("PACKAGE", out, os.path.getsize(out) // 1024, "KB; description", len(manifest["description"]), "characters")
-expected = {"manifest.json", "icon.png", "README.md", "CHANGELOG.md", "LICENSE", "BepInEx/plugins/ExterminationCrew/ExterminationCrew.dll"}
+expected = {"manifest.json", "icon.png", "README.md", "CHANGELOG.md", "LICENSE", "BepInEx/plugins/ExterminationCrew/ExterminationCrew.dll", "BepInEx/plugins/ExterminationCrew/monsters.json"}
 with zipfile.ZipFile(out) as z:
     assert set(z.namelist()) == expected, z.namelist()   # nothing from the game or other mods
     for i in z.infolist():

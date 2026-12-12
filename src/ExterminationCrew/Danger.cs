@@ -34,6 +34,10 @@ namespace ExterminationCrew
             public float Cooldown = 1f;  // seconds between hits
             public bool CooldownFound, FromEcda;
             public string How = "";
+            public string ModVersion = "?", Source = "";   // the monster database (MonsterDatabase.cs)
+            public int OwnHealth = 1; public bool OwnCanDie;   // its own numbers, before EverythingCanDie's settings
+            public float ChaseSpeed;                           // agent speed while chasing, from the database (0 = unknown)
+            public float Speed;                                // NavMeshAgent speed on its prefab, m/s (0 = none)
             // [0] inside, [1] outside (her ask 2026-12-12: "inside-only monsters should have a fully seperate tier-calculation system from
             // the outside-only monsters"; the lists define where a monster can spawn, and one that can spawn on both sides is in both)
             public bool[] On = new bool[2];
@@ -54,15 +58,24 @@ namespace ExterminationCrew
             var t = ai.GetType();
             r.Class = t.Name;
             r.Mod = t.Assembly == typeof(EnemyAI).Assembly ? "the game" : t.Assembly.GetName().Name;
-            r.Health = Math.Max(1, ai.enemyHP);
+            r.ModVersion = MonsterDatabase.VersionOf(t);
+            r.OwnHealth = Math.Max(1, ai.enemyHP); r.OwnCanDie = type.canDie;
+            var agent = type.enemyPrefab.GetComponentInChildren<UnityEngine.AI.NavMeshAgent>(true);
+            if (agent != null) r.Speed = agent.speed;
+            r.CanHurt = Harm.CanHurt(ai);
+            if (!r.CanHurt) r.How = "can't hurt players";
+            else
+            {
+                try { ReadDamage(t, ai, r); }
+                catch (Exception x) { r.How = "couldn't read its code: " + x.Message; }
+            }
+            // the shipped database: its numbers when the mod's version matches, or where reading the code failed
+            MonsterDatabase.Merge(r);
+            r.Health = r.OwnHealth; r.CanDie = r.OwnCanDie;
             if (EcdaHealth(type.enemyName, out bool killable, out float hp))
             {
                 r.CanDie = killable; r.Health = Math.Max(1, Mathf.CeilToInt(hp)); r.FromEcda = true;
             }
-            r.CanHurt = Harm.CanHurt(ai);
-            if (!r.CanHurt) { r.How = "can't hurt players"; return r; }
-            try { ReadDamage(t, ai, r); }
-            catch (Exception x) { r.How = "couldn't read its code: " + x.Message; }
             return r;
         }
 
@@ -375,9 +388,9 @@ namespace ExterminationCrew
             for (int side = 0; side < 2; side++)
             {
                 sb.AppendLine($"{(side == 0 ? "INSIDE" : "OUTSIDE (outside and daytime lists)")} monsters, tiered on their own");
-                sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read");
+                sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Speed | Mod | Version | How it was read | Numbers from");
                 foreach (var r in Ratings.Where(x => x.On[side]).OrderBy(x => x.Tier[side]).ThenBy(x => x.Score[side]))
-                    sb.AppendLine($"{Letter(r.Tier[side])} | {r.Score[side].ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {r.Mod} | {r.How}");
+                    sb.AppendLine($"{Letter(r.Tier[side])} | {r.Score[side].ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {(r.Speed > 0 ? r.Speed.ToString("0.#", inv) : "-")} | {r.Mod} | {r.ModVersion} | {r.How} | {r.Source}");
                 sb.AppendLine();
             }
             sb.AppendLine("Moon | Risk | Tier | Inside monsters above its tier | Outside monsters above its tier (would not spawn there; tier F always can)");
@@ -402,6 +415,7 @@ namespace ExterminationCrew
                 RateAll(__instance);
                 string file = Path.Combine(Paths.BepInExRootPath, "ExterminationCrew-monster-tiers.txt");
                 File.WriteAllText(file, Report(__instance));
+                MonsterDatabase.Export(Ratings);
                 Plugin.Log.LogInfo($"Monster tiers: {Ratings.Count} monsters in {TierCount} tiers; the table is in BepInEx/{Path.GetFileName(file)}");
             }
             catch (Exception x) { Plugin.Log.LogError("Couldn't work out the monster tiers: " + x); }
