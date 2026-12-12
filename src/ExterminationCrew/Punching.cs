@@ -31,8 +31,8 @@ namespace ExterminationCrew
     ///   Knuckle Dusters (damage: each level adds the base again, as the shovel's "hits Nx as hard"), Quick Hands (time between
     ///   punches x0.8 a level, as the shovel's swing), Stunning Blows (a hit stuns for 0.5 s a level) and Heavy Hitter (a hit
     ///   knocks the monster back 1 m a level).
-    /// - Lategame Upgrades alone (no Company R&amp;D): not done yet. LGU has no way for another mod to add an upgrade to its store
-    ///   (its upgrades are its own network prefabs from its own asset bundle), so for now fists stay at their base there.</summary>
+    /// - Lategame Upgrades alone (no Company R&amp;D): no punch upgrade. Dropped by the owner 2026-12-12 ("let's skip the idea to
+    ///   add it to lgu"): LGU has no way for another mod to add an upgrade to its store. Fists stay at their base there.</summary>
     internal static class Punching
     {
         internal const string HandsGuid = "SlapitNow.LethalHands", CrdGuid = "nine78.companyrnd";

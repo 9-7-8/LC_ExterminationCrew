@@ -191,7 +191,7 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - **Crew Expendable** (0.3.0 or later; soft dependency, found by reflection): `CrewExpendable.Api.SetCategoryWeight("Extermination Crew", "weapons", CrewExpendableWeapons)` at load and whenever the setting or `Enabled` changes; 1 clears it.
 - **Lethal Hands** (23.0.2; soft dependency, by reflection): empty-hand left click starts its own `LeftPunch`/`RightPunch`; a prefix on `EnemyAI.HitEnemyOnLocalClient` (first, before Lethal Hands) turns its punch marker (force -22) into whole damage and sends a normal hit; its punch times and damage fields are set every 0.25 s. Stun and knockback go puncher -> host -> everyone as a named message (`ExterminationCrew.Punch`); knockback moves the monster on its owner's game.
 - **Company R&D** (soft dependency, by reflection): `Api.AddLevels` (no cap) and `Api.SetSection(..., "offense")` for `ec_punch_damage`, `ec_punch_speed`, `ec_punch_stun`, `ec_punch_knockback`; `Api.GetLevel` is read crew-wide.
-- **Lategame Upgrades alone**: no punch upgrade yet. It has no way for another mod to add an upgrade to its store.
+- **Lategame Upgrades alone**: no punch upgrade, by the owner's choice (dropped 2026-12-12); fists stay at their base.
 
 ## Public API
 `ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `KilledToday`, `MonstersLeft`, `SpawningOver`,
