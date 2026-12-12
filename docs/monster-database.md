@@ -60,6 +60,30 @@ Every launch with Extermination Crew writes `BepInEx/ExterminationCrew-monsters.
     TheRollingChair 1, TheThing 1, VectorV.TheCabinet 1, VoodooEnemy 1, WesleysInteriorTools 3, Zeldahu.LethalAnomalies 3,
     com.github.biodiversitylc.Biodiversity 8, menstalker_yaboiduckisnickerbar 1.
 
+## Added 2026-12-12 (75, queue item 25; not yet launched in game)
+Read from the decompiled code of the newest Thunderstore version of each mod (the Monsters top 100 updated for v81, plus Modpack
+Builder's monster sections: 139 packages, 60 with monsters). Names, PowerLevel, MaxCount and prefab speed/health come from the mods'
+asset bundles. 37 entries are high confidence, 35 medium, 3 low (Duck, Football, Lurker).
+
+- From mods (assembly, count): AnomalousDucks 1, BlindPups 1, BrutalCompanyMinus 3, DontTouchMe 1, FootballEntity 1, Gnomes 1
+  (blueGnome), HerobrineMod 1, ImmortalSnail 1, MoaiEnemy 9, Nuclear_Fox.LethalPlaytime 4, Nuclear_Fox.SmilingCritters 8,
+  ProjectSCP.SCP173 1, ProjectSCP.SCP3199 1, ProjectSCP.SCP4666 1, ProjectSCP.SCP966 1, ReindogFan1372.ReindogDLL 1, RollingGiant 1,
+  ScarletMansion 3, SCP053 1, SCP106 1, SlendermanMod 1, SoulDev 1 (Soul_Devourer, the daytime one), TheDoctor 2,
+  Welcome_To_Ooblterra 8, WesleysInteriorTools 4, Zeldahu.LethalAnomalies 1 (ScrapBunny).
+- 16 under `the game`: other mods' monsters that use the game's own AI class (Wesley's Enemy Variants' 15, Ooblterra's Ghost
+  Player). EC keys them by their own name, so each is its own entry; numbers are the vanilla monster's with the prefab's changes.
+- Kill-on-touch with no timer has `cooldown` 0, as the vanilla outright killers do (check 2 below allows it for `killsOutright`).
+- New entries also carry `powerLevel` and `maxCount`.
+
+### Left to do
+- Launch with these mods (check 3 below) and look at "Numbers from"; run the damage test on the medium/low ones, first Duck
+  (the game's debug `TestEnemy`, recorded harmless without the game's code), Football, Lurker, the Moai, Boxy Boo, Huggy Wuggy,
+  Miss Delight and scp173 (cooldown in frames).
+- Not covered: SCP-4666's Evil Flesh Doll (a second AI with no EnemyType row in the scan); Lethargique Creatures (builds its
+  creatures at runtime on LethalPlaytime/SmilingCritters prefabs); Snowlance's Rats (not an `EnemyAI`, so EC doesn't see them).
+- Mods not in this pass: monster mods outside the top 100 and Modpack Builder, and the top-100 mods last updated before v81
+  (e.g. x753's Mimics).
+
 ## Measured differences
 The damage test (Debug builds, `--ec-damagetest --ec-dmg=Name,Name`) spawns each monster next to a player who can't be hurt. It
 records every hit. Its first run is in [`test-logs/2026-12-12-damage-test`](../test-logs/2026-12-12-damage-test).
@@ -69,7 +93,8 @@ records every hit. Its first run is in [`test-logs/2026-12-12-damage-test`](../t
 
 ## Checking the result
 1. The file still parses, and `name + mod` is unique.
-2. `killsOutright` implies `damage` 100. `canHurt` false implies `damage` 0. `cooldown` is above 0 for anything that hurts.
+2. `killsOutright` implies `damage` 100. `canHurt` false implies `damage` 0. `cooldown` is above 0 for anything that hurts,
+   except an outright kill on touch with no timer (0, as in the vanilla entries).
 3. Launch with the new monsters installed. In `BepInEx/ExterminationCrew-monster-tiers.txt` each new monster's "Numbers from"
    column should show your `source` text (a blank means it was read from the code instead: check `name`, `mod` and `modVersion`).
 4. Optionally run the damage test on a few new monsters and compare.
