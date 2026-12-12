@@ -1,0 +1,48 @@
+Extermination Crew: monster danger scores and tiers (2026-12-12 09:23)
+Score = ln(1 + 100 / seconds to kill a player from 100 health x hits to kill it with a shovel). The first hit lands after 1 s, then one per cooldown; an instant kill counts as 100 damage. Tier F = can't hurt a player, left out of the math.
+Moon tiers in use: D, C, B, A, S
+
+Tier | Score | Monster | Health | Damage | Every (s) | Mod | How it was read
+F | 0.00 | Cadaver Growths | can't die | - | 1 | the game | can't hurt players
+F | 0.00 | Docile Locust Bees | 3 | - | 1 | the game | can't hurt players
+F | 0.00 | Manticoil | 2 | - | 1 | the game | can't hurt players
+F | 0.00 | Stingray | 4 | - | 1 | the game | can't hurt players
+F | 0.00 | Tulip Snake | 3 | - | 1 | the game | can't hurt players
+D | 2.21 | Centipede | 3 | 10 | 4 | the game | hits for 10, every 4 s
+D | 4.80 | Hoarding bug | 3 | 30 | 0.5 | the game | hits for 30, every 0.5 s
+D | 4.82 | Feiopar | 4 | 7 | 0.16 | the game | hits for 7, every 0.16 s
+D | 4.90 | Baboon hawk | 4 | 20 | 0.5 | the game | hits for 20, every 0.5 s
+D | 5.02 | Lasso | 3 | 40 | 0.5 | the game | hits for 40, every 0.5 s
+C | 5.16 | Crawler | 4 | 40 | 0.65 | the game | hits for 40, every 0.65 s
+C | 5.30 | Blob | 3 | 35 | 0.25 | the game | hits for 35, every 0.25 s
+C | 5.53 | Bunker Spider | 5 | 90 | 1 | the game | hits for 90, every 1 s
+C | 5.99 | Masked | 4 | 100 | 0.5 | the game | kills outright, every 0.5 s
+C | 6.22 | Flowerman | 5 | 100 | 0.5 | the game | kills outright, every 0.5 s
+B | 6.22 | Maneater | 5 | 100 | 0.1 | the game | kills outright, every 0.1 s
+B | 6.22 | Nutcracker | 5 | 100 | 0.5 | the game | kills outright, every 0.5 s
+B | 6.69 | Butler | 8 | 100 | 0.25 | the game | kills outright, every 0.25 s
+B | 7.09 | MouthDog | 12 | 100 | 0.25 | the game | kills outright, every 0.25 s
+B | 7.30 | GiantKiwi | 28 | 10 | 0.1 | the game | hits for 10, every 0.1 s
+A | 7.73 | Puffer | can't die | 20 | 1 | the game | hits for 20, every 1 s
+A | 8.24 | ForestGiant | 38 | 100 | 0.1 | the game | kills outright, every 0.1 s
+A | 9.16 | Spring | can't die | 90 | 0.2 | the game | hits for 90, every 0.2 s
+A | 9.34 | Clay Surgeon | can't die | 100 | 1 | the game | kills outright, every 1 s
+A | 9.34 | Earth Leviathan | can't die | 100 | 1.5 | the game | kills outright, every 1.5 s
+S | 9.34 | Girl | can't die | 100 | 5 | the game | kills outright, every 5 s
+S | 9.34 | Jester | can't die | 100 | 5 | the game | kills outright, every 5 s
+S | 9.34 | RadMech | can't die | 100 | 0.4 | the game | kills outright, every 0.4 s
+S | 9.34 | Red Locust Bees | can't die | 100 | 0.4 | the game | kills outright, every 0.4 s
+
+Moon | Risk | Tier | Monsters above its tier (would not spawn there; tier F always can)
+41 Experimentation | D | D | Blob, Bunker Spider, Crawler, Earth Leviathan, Flowerman, ForestGiant, Girl, MouthDog, Nutcracker, Puffer, RadMech, Red Locust Bees
+220 Assurance | C | C | Clay Surgeon, Earth Leviathan, ForestGiant, GiantKiwi, Girl, Maneater, MouthDog, Nutcracker, Puffer, Red Locust Bees
+56 Vow | C | C | Clay Surgeon, Earth Leviathan, ForestGiant, GiantKiwi, Maneater, MouthDog, Puffer, RadMech, Red Locust Bees, Spring
+61 March | B | B | Earth Leviathan, ForestGiant, Jester, Puffer, Red Locust Bees, Spring
+20 Adamance | B | B | Clay Surgeon, Earth Leviathan, ForestGiant, Girl, Jester, Puffer, RadMech, Red Locust Bees, Spring
+85 Rend | A | A | Girl, Jester
+7 Dine | S | S | 
+21 Offense | B | B | Earth Leviathan, ForestGiant, Puffer, RadMech, Spring
+8 Titan | S+ | S | 
+68 Artifice | S++ | S | 
+44 Liquidation | S++ | S | 
+5 Embrion | S | S | 

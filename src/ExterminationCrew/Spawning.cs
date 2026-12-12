@@ -105,6 +105,7 @@ namespace ExterminationCrew
         enum Kind { Inside, Outside, Daytime, Weed }
         static Kind? FPass;
         static float FShare;
+        static int FSlots, FWent;
         static System.Random FRandom;
         static int FSeed = int.MinValue;
 
@@ -168,10 +169,11 @@ namespace ExterminationCrew
             if (share <= 0f) return;
             if (FSeed != StartOfRound.Instance.randomMapSeed) { FSeed = StartOfRound.Instance.randomMapSeed; FRandom = new System.Random(FSeed + 6131); }
             var times = k == Kind.Inside ? new System.Collections.Generic.List<int>(rm.enemySpawnTimes) : null;
-            FShare = share; FPass = k;
+            FShare = share; FPass = k; FSlots = FWent = 0;
             try { again(); }
             catch (System.Exception e) { Plugin.Log.LogError($"Tier F's own spawn pass went wrong: {e}"); }
             finally { FPass = null; }
+            if (FSlots > 0) Plugin.Log.LogInfo($"Tier F, {k.ToString().ToLowerInvariant()} at hour {rm.currentHour}: {FWent} of {FSlots} picks went ahead (F's share {share:0.00}).");
             if (times != null) { rm.enemySpawnTimes.AddRange(times); rm.enemySpawnTimes.Sort(); }
         }
 
@@ -179,7 +181,8 @@ namespace ExterminationCrew
         static bool Slot(Kind k, ref bool __result)
         {
             if (FPass != k) return true;
-            if (FRandom.NextDouble() < FShare) return true;
+            FSlots++;
+            if (FRandom.NextDouble() < FShare) { FWent++; return true; }
             __result = true;
             return false;
         }
