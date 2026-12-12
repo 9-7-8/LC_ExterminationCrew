@@ -27,17 +27,28 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !Has("--ec-damagetest")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(Armor)) { priority = Priority.Last });
+            if (Has("--ec-damagetest"))
+            {
+                // the recorder runs before every other prefix (the no-hurt guard included), so each hit is seen even though the player takes none
+                h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(RecordDamage)) { priority = Priority.First + 100 });
+                h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(RecordKill)) { priority = Priority.First + 100 });
+            }
             h.Patch(AccessTools.Method(typeof(HUDManager), nameof(HUDManager.FillEndGameStats)), postfix: new HarmonyMethod(typeof(SelfTest), nameof(EndScreen)) { priority = Priority.Last });
             Fact("test = on");
         }
 
         static bool NoHurt() => !guard;
+
+        /// <summary>--ec-damagetest: every hit the local player gets (damage and time), while the player takes none.</summary>
+        internal static readonly List<(float At, int Damage, bool Kill)> hits = new List<(float, int, bool)>();
+        static void RecordDamage(PlayerControllerB __instance, int damageNumber) { if (__instance != null && __instance.IsOwner) hits.Add((Time.time, damageNumber, false)); }
+        static void RecordKill(PlayerControllerB __instance) { if (__instance != null && __instance.IsOwner) hits.Add((Time.time, 100, true)); }
 
         /// <summary>--ec-nokilltest: a stand-in for armor, halving every hit while it's on.</summary>
         static bool armor;
@@ -71,7 +82,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-damagetest") ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -206,6 +217,57 @@ namespace ExterminationCrew
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
                 }
                 Fact("killpaytest done");
+            }
+
+            /// <summary>--ec-damagetest (her ask 2026-12-12: "write some kind of test that creates a fake monster and tests its damage"): each
+            /// listed monster (--ec-dmg=Name,Name; _ for a space; default a mix with the Urchin) is spawned 2 m in front of the player, who
+            /// can't be hurt, and every hit it lands in 25 s is recorded (damage, time between hits), then compared with the monster database.
+            /// Writes BepInEx/ec-damage-test.txt.</summary>
+            IEnumerator DamageTest()
+            {
+                string arg = Args.FirstOrDefault(a => a.StartsWith("--ec-dmg="));
+                var names = arg != null ? arg.Substring(9).Split(',') : new[] { "Urchin", "Hoarding bug", "Centipede", "Bunker Spider", "Crawler", "Baboon hawk", "Blob" };
+                var report = new System.Text.StringBuilder("Monster | Hits in 25 s | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict\n");
+                yield return new WaitForSeconds(3f);
+                foreach (var raw in names)
+                {
+                    string n = raw.Replace('_', ' ').Trim();
+                    if (n.Length == 0) continue;
+                    var et = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && string.Equals(t.enemyName, n, StringComparison.OrdinalIgnoreCase));
+                    if (et == null) { Check(false, "damage " + n, "no such monster loaded"); continue; }
+                    var at = Me.transform.position + Me.transform.forward * 2f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 4f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
+                    EnemyAI e = null;
+                    try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et); if (r.TryGet(out var no)) e = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact($"spawn {n}: {x.Message}"); }
+                    if (e == null) { Check(false, "damage " + n, "couldn't spawn it"); continue; }
+                    Me.health = 100; Me.criticallyInjured = false;
+                    hits.Clear();
+                    float end = Time.time + 25f;
+                    while (Time.time < end && e != null && !e.isEnemyDead)
+                    {
+                        // keep it on the player: a monster that wanders off can't be measured
+                        if (Vector3.Distance(e.transform.position, Me.transform.position) > 6f) { try { e.SetDestinationToPosition(Me.transform.position); } catch { } }
+                        yield return new WaitForSeconds(0.25f);
+                    }
+                    var seen = hits.ToList();
+                    var dmgs = seen.Select(x => x.Damage).Distinct().OrderBy(x => x).ToList();
+                    var gaps = seen.Zip(seen.Skip(1), (a, b) => b.At - a.At).Where(g => g > 0.01f).ToList();
+                    var rating = Danger.Ratings.FirstOrDefault(x => x.Type == et);
+                    int dbDmg = rating?.Damage ?? 0; float dbCd = rating?.Cooldown ?? 0f;
+                    string verdict;
+                    if (seen.Count == 0) verdict = dbDmg > 0 ? "no hit seen (didn't attack in 25 s)" : "harmless, as the database says";
+                    else if (dbDmg == 0) verdict = "HURTS but the database says harmless";
+                    else if (!dmgs.Contains(Math.Min(100, dbDmg)) && dmgs.Max() != Math.Min(100, dbDmg)) verdict = "damage differs";
+                    else verdict = "matches";
+                    string inv(float f) => f.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                    report.AppendLine($"{et.enemyName} | {seen.Count} | {(dmgs.Count > 0 ? string.Join("/", dmgs) : "-")}{(seen.Any(x => x.Kill) ? " (kill)" : "")} | {(gaps.Count > 0 ? inv(gaps.Min()) + (gaps.Count > 1 ? "-" + inv(gaps.Max()) : "") : "-")} | {(dbDmg > 0 ? dbDmg.ToString() : "-")} | {inv(dbCd)} | {verdict}");
+                    Check(seen.Count == 0 || dbDmg > 0, "damage " + et.enemyName, $"{seen.Count} hits, damage {string.Join("/", dmgs)}, database {dbDmg}; {verdict}");
+                    try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
+                    yield return new WaitForSeconds(1.5f);
+                }
+                File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ec-damage-test.txt"), report.ToString());
+                Fact("damage table:\n" + report);
+                Fact("damagetest done");
             }
 
             internal IEnumerator Picture(string name)

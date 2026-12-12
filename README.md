@@ -122,6 +122,11 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   full pack with the Harmonizer's outside hold off): with stand-in armor giant and Masked took 50, let go, no regrab; without armor the
   giant held the player mid-animation and killed them (Crushing). 0.4.4: the let-go player is set down on the ground below
   (`TeleportPlayer` to a raycast hit), after a run where the drop from the giant's hand cost 15 health as fall damage; rerun 5/5.
+- Damage test (Debug only, `--ec-damagetest`, `--ec-dmg=Name,Name`): spawns each monster 2 m from a player who can't be hurt and
+  records every `DamagePlayer`/`KillPlayer` on that player for 25 s (a prefix that runs before all others), then compares with the
+  database; writes `BepInEx/ec-damage-test.txt`. First run 2026-12-12, full pack ([table](test-logs/2026-12-12-damage-test/ec-damage-test.txt)):
+  Hoarding bug, Thumper and Hygrodere match; the Urchin hit for 8-9 (database 10); the Bunker Spider hit for 35 (database 90, the
+  game's own code: something in the pack lowers it); Centipede and Baboon hawk didn't attack in 25 s.
 - Who killed it (0.4.5, Q77): the hitter's machine classifies each hit (`Hunt.HitBy`: the `playerWhoHit`, else an `EnemyAI`
   subclass on the call stack other than the victim = another monster, else a trap or explosion) and sends it with the hit; the host
   keeps the last one per monster. A death pays unless the last hit (within 20 s) was another monster's and `Drops/MonsterKillsDrop` is
