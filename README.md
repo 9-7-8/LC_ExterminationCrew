@@ -160,7 +160,7 @@ selling a body by hand haven't been tried. Not yet played by two people.
 | 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
 | 2026-12-10 | 0.2.0 moon self-test with bodies ([log](test-logs/2026-12-10-bodies-solo/)) | Same | 78/78; Blame Finder: only LethalLevelLoader's known error and one game UI error, none from this mod; 0 reparent errors |
 | 2026-12-10 | 0.2.0 two players, LAN ([logs](test-logs/2026-12-10-bodies-lan/)) | Same, two copies | host 3/3, joiner 8/8 (the body in the monster's model, its name, hands and the host's value); 0 differences; 0 reparent errors |
-| 2026-12-12 | Early tier pick + Crew Expendable weapons (not released), inside Crew Expendable's self-test | One player; Core essentials, Suit Tailor, Modpack Harmonizer 0.1.27, Blame Finder, Crew Expendable 0.3.0 (Debug) | Crew Expendable 83/83 with its weapons at x3 in the gear table (shovel 33 -> 99 tickets); `EarlyTier` D booked a Snare Flea at 50 s on Experimentation. Extermination Crew's own self-test wasn't run (its test profile is gone) |
+| 2026-12-12 | 0.4.0: early tier pick + Crew Expendable weapons, inside Crew Expendable's self-test | One player; Core essentials, Suit Tailor, Modpack Harmonizer 0.1.27, Blame Finder, Crew Expendable 0.3.0 (Debug) | Crew Expendable 83/83 with its weapons at x3 in the gear table (shovel 33 -> 99 tickets); `EarlyTier` D booked a Snare Flea at 50 s on Experimentation. Extermination Crew's own self-test wasn't run (its test profile is gone) |
 
 </details>
 
