@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.3
+- Forest Giant and Masked grabs: the grab deals the damage at once. Only a grab that would kill plays the full animation (the giant eating, the Masked's mask); otherwise the monster lets go and can't grab that player again for a few seconds (setting "Monster damage/GrabCooldown", 5 by default). A player rescued from a grab that would have killed them (the giant stunned) lives on with 5 health.
+
 ## 0.4.2
 - No instant kills: a monster that would kill a player outright (Jester, Bracken, Forest Giant, Eyeless Dog, modded monsters too) does 100 damage instead (setting "Monster damage"), so armor and other damage reduction count. A player with no protection still dies the same way. A monster holding a survivor lets go; a Masked's copy of a survivor is taken away.
 - Every monster can be killed, with no other mod needed. Each monster gets a health setting ("Monster health", its own health by default); hits count on the host and kill the monster on every machine. If Everything Can Die Alternative is installed, Extermination Crew turns it off so only one mod takes health.

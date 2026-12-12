@@ -113,7 +113,7 @@ namespace ExterminationCrew
             }
 
             /// <summary>--ec-nokilltest (queue 24): with a stand-in for armor (half damage), a Jester's and a Bracken's kill must take 50
-            /// health and leave the player alive and free; then, without armor, a Jester's kill must still kill.</summary>
+            /// health and leave the player alive and free; Forest Giant and Masked grabs must take 50 and let go, with a cooldown; then, without armor, a giant's grab must kill with its full animation.</summary>
             IEnumerator NoKillTest()
             {
                 yield return new WaitForSeconds(3f);
@@ -135,15 +135,40 @@ namespace ExterminationCrew
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
                     yield return new WaitForSeconds(1f);
                 }
+                // grabs (24b): with armor the hand's damage only, then it lets go and can't grab again for the cooldown
+                foreach (var cls in new[] { "ForestGiantAI", "MaskedPlayerEnemy" })
+                {
+                    var e = Spawn(cls, 25f);
+                    if (e == null) { Check(false, "grab " + cls, "couldn't spawn it"); continue; }
+                    yield return new WaitForSeconds(2f);
+                    Me.health = 100; Me.criticallyInjured = false; armor = true;
+                    bool wasInside = Me.isInsideFactory;
+                    if (cls == "MaskedPlayerEnemy") Me.isInsideFactory = !e.isOutside;   // its grab only starts on a player on its side
+                    bool touched = NoInstantKills.Touch(e);
+                    try { AccessTools.Method(e.GetType(), cls == "ForestGiantAI" ? "GrabPlayerServerRpc" : "KillPlayerAnimationServerRpc").Invoke(e, new object[] { me }); }
+                    catch (Exception x) { Fact($"{cls} grab call: {x.InnerException ?? x}"); }
+                    yield return new WaitForSeconds(3f);
+                    armor = false;
+                    bool again = NoInstantKills.Touch(e);
+                    Check(touched && !Me.isPlayerDead && Me.health == 50 && Me.inAnimationWithEnemy == null && !Me.inSpecialInteractAnimation && !again, "grab " + cls,
+                        $"dead {Me.isPlayerDead}, health {Me.health}, held {(Me.inAnimationWithEnemy != null)}, in animation {Me.inSpecialInteractAnimation}, can grab again at once {again}");
+                    Me.isInsideFactory = wasInside;
+                    try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
+                    yield return new WaitForSeconds(1f);
+                }
+                // no armor: the giant's grab kills, with its full animation
                 Me.health = 100; Me.criticallyInjured = false;
-                var j = Spawn("JesterAI", 25f);
-                yield return new WaitForSeconds(1.5f);
-                if (j == null) Check(false, "unprotected Jester still kills", "couldn't spawn it");
+                var g = Spawn("ForestGiantAI", 25f);
+                yield return new WaitForSeconds(2f);
+                if (g == null) Check(false, "unprotected giant grab kills", "couldn't spawn it");
                 else
                 {
-                    try { AccessTools.Method(j.GetType(), "KillPlayerClientRpc").Invoke(j, new object[] { me }); } catch (Exception x) { Fact("Jester kill call: " + (x.InnerException?.Message ?? x.Message)); }
-                    yield return new WaitForSeconds(3f);
-                    Check(Me.isPlayerDead, "unprotected Jester still kills", $"dead {Me.isPlayerDead}, health {Me.health}, cause {Me.causeOfDeath}");
+                    NoInstantKills.Touch(g);
+                    try { AccessTools.Method(g.GetType(), "GrabPlayerServerRpc").Invoke(g, new object[] { me }); } catch (Exception x) { Fact("giant grab call: " + (x.InnerException ?? x)); }
+                    yield return new WaitForSeconds(2f);
+                    bool heldMid = Me.inAnimationWithEnemy == g && !Me.isPlayerDead;
+                    yield return new WaitForSeconds(6f);
+                    Check(heldMid && Me.isPlayerDead, "unprotected giant grab kills", $"held mid-animation {heldMid}, dead {Me.isPlayerDead}, cause {Me.causeOfDeath}");
                 }
                 Fact("nokilltest done");
             }

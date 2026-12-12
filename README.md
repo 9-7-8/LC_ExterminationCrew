@@ -113,6 +113,14 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   (`CancelSpecialAnimationWithPlayer`); a Masked's copy of a survivor is despawned by the host (named message `ExterminationCrew.Survived`).
   Tested 2026-12-12 ([test-logs/2026-12-12-no-instant-kills](test-logs/2026-12-12-no-instant-kills), full pack, `--ec-nokilltest`, a
   stand-in armor halving damage): Jester and Bracken took 50 and the player lived and was let go; without armor a Jester still killed.
+- Grabs (0.4.3): `ForestGiantAI.OnCollideWithPlayer` / `MaskedPlayerEnemy.OnCollideWithPlayer` (prefix: no grab during the cooldown,
+  remembers the toucher) and `GrabPlayerServerRpc` / `KillPlayerAnimationServerRpc` (prefix, on the grabbed player's machine only): the
+  damage is dealt at once with the death held. Lethal: the player stays at 0 health and the game's full animation kills them (the
+  monster's own `KillPlayer` goes through); rescued (stunned giant) = 5 health. Not lethal: 0.8 s later the host tells every machine
+  (named messages `ExterminationCrew.LetGo` / `LetGoAll`) to let go (`StopKillAnimation` for the giant, `CancelSpecialAnimationWithPlayer`),
+  and the monster can't grab that player for `GrabCooldown` s. Tested 2026-12-12 ([test-logs/2026-12-12-grabs](test-logs/2026-12-12-grabs),
+  full pack with the Harmonizer's outside hold off): with stand-in armor giant and Masked took 50, let go, no regrab; without armor the
+  giant held the player mid-animation and killed them (Crushing).
 - Every monster killable (0.4.2; `Killable.cs`): at the lobby every monster type on the moons gets `canDie = true`; each monster's
   health is a setting (`Monster health/<name>`, default its own health from the database). `EnemyAI.HitEnemyOnLocalClient` (prefix) on the
   hitter's machine sends the hit to the host (named message `ExterminationCrew.Hit`); the host takes `force` off its count and at 0 calls
