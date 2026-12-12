@@ -1,0 +1,6 @@
+[Info   :Extermination Crew] JesterAI would have killed Zmaj outright; took 50 health instead (50 left).
+[Info   :Extermination Crew] EC PASS no instant kill JesterAI (dead False, health 50, held False, in animation False)
+[Info   :Extermination Crew] FlowermanAI would have killed Zmaj outright; took 50 health instead (50 left).
+[Info   : Unity Log] Flowerman: Player body was not spawned or found within 2 seconds.
+[Info   :Extermination Crew] EC PASS no instant kill FlowermanAI (dead False, health 50, held False, in animation False)
+[Info   :Extermination Crew] EC PASS unprotected Jester still kills (dead True, health 0, cause Mauling)

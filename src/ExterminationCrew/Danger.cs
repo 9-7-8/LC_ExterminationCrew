@@ -190,7 +190,7 @@ namespace ExterminationCrew
                 }
                 foreach (var c in Cooldowns(body, prefab)) (hitsHere ? cooldowns : typeCooldowns).Add(c);
             }
-            if (r.Kills) r.Damage = 100;
+            if (r.Kills) r.Damage = NoInstantKills.Active ? Math.Min(100, NoInstantKills.Damage) : 100;   // an instant kill = its damage (queue 24)
             else if (damages.Count > 0) r.Damage = Math.Min(100, damages.Max());
             var cds = cooldowns.Count > 0 ? cooldowns : typeCooldowns;
             if (cds.Count > 0) { r.Cooldown = cds.Min(); r.CooldownFound = true; }

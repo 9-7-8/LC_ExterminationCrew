@@ -27,16 +27,21 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
+            h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(Armor)) { priority = Priority.Last });
             h.Patch(AccessTools.Method(typeof(HUDManager), nameof(HUDManager.FillEndGameStats)), postfix: new HarmonyMethod(typeof(SelfTest), nameof(EndScreen)) { priority = Priority.Last });
             Fact("test = on");
         }
 
         static bool NoHurt() => !guard;
+
+        /// <summary>--ec-nokilltest: a stand-in for armor, halving every hit while it's on.</summary>
+        static bool armor;
+        static void Armor(ref int damageNumber) { if (armor) damageNumber /= 2; }
 
         static bool endChecked;
         static void EndScreen()
@@ -66,7 +71,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -105,6 +110,42 @@ namespace ExterminationCrew
                     yield return new WaitForSeconds(1f);
                 }
                 Fact("killtest done");
+            }
+
+            /// <summary>--ec-nokilltest (queue 24): with a stand-in for armor (half damage), a Jester's and a Bracken's kill must take 50
+            /// health and leave the player alive and free; then, without armor, a Jester's kill must still kill.</summary>
+            IEnumerator NoKillTest()
+            {
+                yield return new WaitForSeconds(3f);
+                guard = false;   // this test needs damage to land
+                int me = (int)Me.playerClientId;
+                foreach (var cls in new[] { "JesterAI", "FlowermanAI" })   // the Bracken holds the player, so letting go is tested too
+                {
+                    var e = Spawn(cls, 25f);
+                    if (e == null) { Check(false, "no instant kill " + cls, "couldn't spawn it"); continue; }
+                    yield return new WaitForSeconds(1.5f);
+                    Me.health = 100; Me.criticallyInjured = false; armor = true;
+                    bool wasInside = Me.isInsideFactory;
+                    if (cls == "FlowermanAI") Me.isInsideFactory = true;   // its kill only starts on a player inside
+                    try { AccessTools.Method(e.GetType(), cls == "FlowermanAI" ? "KillPlayerAnimationClientRpc" : "KillPlayerClientRpc").Invoke(e, new object[] { me }); } catch (Exception x) { Fact($"{cls} ({e.GetType().FullName}) kill call: {x.InnerException ?? x}"); }
+                    yield return new WaitForSeconds(4f);
+                    armor = false; Me.isInsideFactory = wasInside;
+                    Check(!Me.isPlayerDead && Me.health == 50 && Me.inAnimationWithEnemy == null && !Me.inSpecialInteractAnimation, "no instant kill " + cls,
+                        $"dead {Me.isPlayerDead}, health {Me.health}, held {(Me.inAnimationWithEnemy != null)}, in animation {Me.inSpecialInteractAnimation}");
+                    try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
+                    yield return new WaitForSeconds(1f);
+                }
+                Me.health = 100; Me.criticallyInjured = false;
+                var j = Spawn("JesterAI", 25f);
+                yield return new WaitForSeconds(1.5f);
+                if (j == null) Check(false, "unprotected Jester still kills", "couldn't spawn it");
+                else
+                {
+                    try { AccessTools.Method(j.GetType(), "KillPlayerClientRpc").Invoke(j, new object[] { me }); } catch (Exception x) { Fact("Jester kill call: " + (x.InnerException?.Message ?? x.Message)); }
+                    yield return new WaitForSeconds(3f);
+                    Check(Me.isPlayerDead, "unprotected Jester still kills", $"dead {Me.isPlayerDead}, health {Me.health}, cause {Me.causeOfDeath}");
+                }
+                Fact("nokilltest done");
             }
 
             internal IEnumerator Picture(string name)
