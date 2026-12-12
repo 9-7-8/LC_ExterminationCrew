@@ -64,7 +64,7 @@ Every launch with Extermination Crew writes `BepInEx/ExterminationCrew-monsters.
 The damage test (Debug builds, `--ec-damagetest --ec-dmg=Name,Name`) spawns each monster next to a player who can't be hurt. It
 records every hit. Its first run is in [`test-logs/2026-12-12-damage-test`](../test-logs/2026-12-12-damage-test).
 
-- The Bunker Spider hit for 35, not the code's 90: another mod in the pack changes it.
+- The Bunker Spider hit for 35, not the code's 90: Arachnophilia's "Spider Damage" setting (default 35) changes it.
 - The database records each monster's **own** code, not other mods' changes.
 
 ## Checking the result
