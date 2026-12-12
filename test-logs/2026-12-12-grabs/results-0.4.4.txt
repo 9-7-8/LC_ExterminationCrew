@@ -1,0 +1,8 @@
+[Info   :Extermination Crew] EC PASS no instant kill JesterAI (dead False, health 50, held False, in animation False)
+[Info   :Extermination Crew] EC PASS no instant kill FlowermanAI (dead False, health 50, held False, in animation False)
+[Info   :Extermination Crew] ForestGiant grabbed Zmaj: took 50 health (50 left), so it lets go.
+[Info   :Extermination Crew] EC PASS grab ForestGiantAI (dead False, health 50, held False, in animation False, can grab again at once False)
+[Info   :Extermination Crew] Masked grabbed Zmaj: took 50 health (50 left), so it lets go.
+[Info   :Extermination Crew] EC PASS grab MaskedPlayerEnemy (dead False, health 50, held False, in animation False, can grab again at once False)
+[Info   :Extermination Crew] ForestGiant grabbed Zmaj: 100 health, the grab kills (full animation).
+[Info   :Extermination Crew] EC PASS unprotected giant grab kills (held mid-animation True, dead True, cause Crushing)

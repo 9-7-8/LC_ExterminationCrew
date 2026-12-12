@@ -230,7 +230,14 @@ namespace ExterminationCrew
                 var held = e.inSpecialAnimationWithPlayer;
                 if (e is ForestGiantAI) AccessTools.Method(typeof(ForestGiantAI), "StopKillAnimation").Invoke(e, null);
                 e.CancelSpecialAnimationWithPlayer();
-                if (held != null && held.IsOwner) { held.inSpecialInteractAnimation = false; held.inAnimationWithEnemy = null; held.disableLookInput = false; held.ResetFallGravity(); }
+                if (held != null && held.IsOwner)
+                {
+                    held.inSpecialInteractAnimation = false; held.inAnimationWithEnemy = null; held.disableLookInput = false;
+                    // set down on the ground below, so the drop from the hand isn't a fall (a 15-damage fall in the 2026-12-12 test)
+                    if (Physics.Raycast(held.transform.position + Vector3.up * 0.5f, Vector3.down, out var ground, 30f, StartOfRound.Instance.collidersAndRoomMaskAndDefault, QueryTriggerInteraction.Ignore))
+                        held.TeleportPlayer(ground.point);
+                    held.ResetFallGravity();
+                }
             }
             catch (Exception x) { Plugin.Log.LogWarning("A monster couldn't let go: " + x.Message); }
         }

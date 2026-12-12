@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.4
+- Fixed: a player a Forest Giant let go of fell from its hand and took fall damage (15 in a test). They're now set down on the ground.
+
 ## 0.4.3
 - Forest Giant and Masked grabs: the grab deals the damage at once. Only a grab that would kill plays the full animation (the giant eating, the Masked's mask); otherwise the monster lets go and can't grab that player again for a few seconds (setting "Monster damage/GrabCooldown", 5 by default). A player rescued from a grab that would have killed them (the giant stunned) lives on with 5 health.
 
