@@ -446,6 +446,16 @@ namespace ExterminationCrew
                     l.riskLevel = Letters[LowestInUse];
                 }
                 else if (!LetterSource.ContainsKey(l)) LetterSource[l] = "as it loaded";
+            // the floor (the owner, 2026-12-13): "the lowest danger tier a moon can have is D. Below D, I think moons wouldn't spawn enough
+            // monsters to have enough scrap to be worth playing, we risk empty moons. Any moon below a d just gets set to D-"
+            Floored.Clear();
+            foreach (var l in fighting)
+                if (BelowD(l.riskLevel))
+                {
+                    LetterSource[l] = $"{LetterSource[l]}; was {l.riskLevel.Trim()} → D-";
+                    l.riskLevel = "D-";
+                    Floored.Add(l);
+                }
             LetterTablesLogged++;
             Plugin.Log.LogInfo($"Moon letters (MoonLetterRule {rule}): " + string.Join("; ", fighting.OrderBy(OwnTier).ThenBy(l => l.PlanetName)
                 .Select(l => $"{l.PlanetName} {l.riskLevel.Trim()} ({LetterSource[l]})")));
@@ -460,15 +470,22 @@ namespace ExterminationCrew
         {
             string k = BaseLetter(risk);
             if (k == null) return -1;
-            return k.StartsWith("S") ? 4 : k == "E" || k == "F" ? 0 : Array.IndexOf(Letters, k);
+            return k.StartsWith("S") ? 4 : Math.Max(0, Array.IndexOf(Letters, k));   // below D counts as D
         }
 
-        /// <summary>A real risk letter without its pluses and minuses ("S+" → "S", "A-" → "A", "SS+" → "SS"), or null.</summary>
+        /// <summary>A real risk letter without its pluses and minuses ("S+" → "S", "A-" → "A", "SS+" → "SS", "F" → "F"), or null.
+        /// Any single letter counts; E and the letters after it (but S) are below D.</summary>
         internal static string BaseLetter(string risk)
         {
-            var m = System.Text.RegularExpressions.Regex.Match((risk ?? "").Trim().ToUpperInvariant(), @"^(S{1,3}|[DCBAEF])[+\-]*$");
+            var m = System.Text.RegularExpressions.Regex.Match((risk ?? "").Trim().ToUpperInvariant(), @"^(S{1,3}|[A-Z])[+\-]*$");
             return m.Success ? m.Groups[1].Value : null;
         }
+
+        /// <summary>A letter below D: E, F or any later single letter (not S).</summary>
+        internal static bool BelowD(string risk) { var b = BaseLetter(risk); return b != null && b.Length == 1 && b[0] > 'D' && b != "S"; }
+
+        /// <summary>Fighting moons whose letter was below D and is now D- (the floor, 0.4.16).</summary>
+        internal static readonly HashSet<SelectableLevel> Floored = new HashSet<SelectableLevel>();
 
         /// <summary>LethalLevelLoader (soft) gives every modded moon a letter from its own difficulty sum each time a lobby loads, which uses
         /// the moon's monster lists. With MoonLetterRule = Authored or Spread that step is skipped, so the letters are ours alone.</summary>

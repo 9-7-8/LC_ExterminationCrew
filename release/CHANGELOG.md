@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.16
+- No moon is below D any more: a moon whose letter is below D (E, F or lower, its maker's or any other) is set to D- (shown on the terminal, spawns as D, listed under D TIER). Below D a moon wouldn't spawn enough monsters, and so not enough scrap, to be worth playing. The log's moon table says "was F → D-". The Company and moons with no monsters keep their own letters.
+- The moons page's headings are D, C, B, A, S, SS, SSS (no E or F headings, which 0.4.15 had).
+
 ## 0.4.15
 - The moons page's headings follow the letter each moon shows: a moon whose maker wrote E or F is listed under E TIER or F TIER (it still spawns like a D moon). Headings run F, E, D, C, B, A, S, SS, SSS, easiest first, and only those with moons show. A moon with no monsters goes under its own letter, or under F if it has none.
 

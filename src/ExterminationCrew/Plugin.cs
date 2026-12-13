@@ -21,7 +21,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.15";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.16";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -173,7 +173,7 @@ namespace ExterminationCrew
             CrewWeapons = Config.Bind("Other mods", "CrewExpendableWeapons", 3f, new ConfigDescription(
                 "With Crew Expendable (0.3.0 or later): how much more often its dead crews carry a weapon (shovel, stun grenade, zap gun, shotgun, knife), so a facility usually has at least one to find even when the crew can't buy any. 1 = as Crew Expendable has it. 3 (the default) gives at least one weapon in about 9 of 10 facilities whose bodies carry 6 pieces of gear. Only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
             MoonListByTier = Config.Bind("Terminal", "MoonListByTier", true,
-                "The terminal's moons page lists the moons by the danger letter they show, easiest first (F, E, D, C, B, A, S, SS, SSS; pluses and minuses go under the plain letter), under a heading for each (\"D TIER =====\"), with the Company first. With LethalLevelLoader this is only its default view: its own sort and filter commands still show their own lists. Off = the page as the game or LethalLevelLoader makes it. Your own setting.");
+                "The terminal's moons page lists the moons by the danger letter they show, easiest first (D, C, B, A, S, SS, SSS; no moon is below D; pluses and minuses go under the plain letter), under a heading for each (\"D TIER =====\"), with the Company first. With LethalLevelLoader this is only its default view: its own sort and filter commands still show their own lists. Off = the page as the game or LethalLevelLoader makes it. Your own setting.");
             Killable.Bind(Config);
             NoInstantKills.Bind(Config);
             Hunt.Bind(Config);

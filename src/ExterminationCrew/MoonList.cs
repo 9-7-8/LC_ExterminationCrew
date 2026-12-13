@@ -11,8 +11,8 @@ namespace ExterminationCrew
     /// <summary>The terminal's moons page by danger letter (the owner's words 2026-12-13: "Moons should be explicitly sorted by score by
     /// default, with explicit headings", "Plus or minus don't get their own tier", and "EC needs to work alongside lll and play nice. Our new
     /// moon list is just the new default view, but the sorting and filtering options from lll should stay functional").
-    /// Groups, easiest first: F, E, D, C, B, A, S, SS, SSS by the letter the moon shows (no + or -; a moon with no monsters and no letter
-    /// is F), each under a heading line, only the non-empty ones, moons in a group by scrap for the day; the Company
+    /// Groups, easiest first: D, C, B, A, S, SS, SSS by the letter the moon shows (no + or -; below D there is nothing since 0.4.16; a moon
+    /// with no monsters and no letter, or one below D, is listed under D), each under a heading line, only the non-empty ones, moons in a group by scrap for the day; the Company
     /// stays first, in the page's own header. Only the listing text changes: routing words, prices, weather, hidden moons are untouched.
     /// With LethalLevelLoader: a postfix on its TerminalManager.GetMoonCatalogDisplayListings replaces its listing only while its SORT and
     /// FILTER are both NONE (its default); "sort price", "filter weather" and the rest show LethalLevelLoader's own list, and "sort none"
@@ -40,13 +40,13 @@ namespace ExterminationCrew
             harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.TextPostProcess)), prefix: new HarmonyMethod(typeof(MoonList), nameof(VanillaPrefix)));
         }
 
-        /// <summary>The headings, easiest first. A moon goes under the letter it shows (0.4.15, the owner's example starts with "F TIER"):
-        /// its letter without + or -, so an E or F moon has its own heading even though it spawns like D.</summary>
-        internal static readonly string[] Order = { "F", "E", "D", "C", "B", "A", "S", "SS", "SSS" };
+        /// <summary>The headings, easiest first. A moon goes under the letter it shows, without + or -. Since 0.4.16 no moon is below D
+        /// (fighting moons below D are D-), so there are no E or F headings.</summary>
+        internal static readonly string[] Order = { "D", "C", "B", "A", "S", "SS", "SSS" };
 
-        /// <summary>The heading a moon goes under: its shown letter; a moon with no real letter (only moons with no monsters can be left
-        /// without one, since every fighting moon is given one) goes under F.</summary>
-        internal static string HeadingLetter(SelectableLevel l) => Danger.BaseLetter(l?.riskLevel) ?? "F";
+        /// <summary>The heading a moon goes under: its shown letter. A moon with no monsters keeps whatever letter it has, but on this page
+        /// one with no letter or a letter below D goes under D.</summary>
+        internal static string HeadingLetter(SelectableLevel l) { var b = Danger.BaseLetter(l?.riskLevel); return b != null && Array.IndexOf(Order, b) >= 0 ? b : "D"; }
 
         /// <summary>The heading line, in her format ("D TIER =====").</summary>
         internal static string Heading(string letter) => $"{letter} TIER =====";

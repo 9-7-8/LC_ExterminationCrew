@@ -114,6 +114,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   says so (`38 Crest A (its own letter; scrap 2950 says S)`). LethalLevelLoader's reassignment stays skipped (Authored and Spread).
   Every moon's letter and its source is logged: `Moon letters (MoonLetterRule Authored): 41 Experimentation B (the game's own); ...`.
   Spread and Keep are kept as they were. `MoonLetterOverrides` still pins moons after any rule.
+  The floor (0.4.16): no fighting moon is below D. Any letter below D (E, F or any later single letter but S), whichever rule or
+  override gave it, becomes `D-`: shown on the terminal, spawning as D, listed under D TIER; the log says `was F → D-`. The owner's
+  reason: below D a moon wouldn't spawn enough monsters to have enough scrap to be worth playing, and the moon risks being empty.
+  The Company and other moons with no fighting are left with their own letters (they have no tiers).
   A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage), or is named in `Spawning/OneHitMonsters` (0.4.8,
   default `BigMouth`: small bites, but fast enough to kill from full health), is raised to tier B if it scored lower.
 - Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
@@ -197,9 +201,9 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 
 ### Everyone's screen
 - The moons page by tier (0.4.14, `Terminal/MoonListByTier`, on; `MoonList.cs`): the moons are listed under a heading per danger letter
-  (`D TIER =====`; S+ and A- go under S and A, no headings of their own). Since 0.4.15 the heading is the letter the moon shows, so a
-  moon whose maker wrote E or F is under `E TIER` / `F TIER` (it still spawns like D); headings F, E, D, C, B, A, S, SS, SSS, easiest
-  first, only the non-empty ones. A moon with no monsters goes under its own letter if it has a real one, else under F. Easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
+  (`D TIER =====`; S+ and A- go under S and A, no headings of their own). Since 0.4.15 the heading is the letter the moon shows; since
+  0.4.16 nothing is below D, so the headings are D, C, B, A, S, SS, SSS, easiest first, only the non-empty ones. A moon with no monsters
+  goes under its own letter, or under D if it has none or one below D (the Company isn't in the list: it's in the header). Easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
   header. Each moon keeps its line's price/weather/difficulty preview. With LethalLevelLoader: a postfix on
   `TerminalManager.GetMoonCatalogDisplayListings` replaces its listing only while its `Settings.levelPreviewSortType` and
   `levelPreviewFilterType` are both `None` (its default), reading `currentMoonsCataloguePage.ExtendedLevels` (hidden routes left out, as
@@ -208,8 +212,8 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   Without it: a prefix on `Terminal.TextPostProcess` rewrites the `[planetTime]` lines of the vanilla page in tier order with the weather
   the game would write. No keyword or route node is touched. Each player's own setting.
 - Moons test (Debug only, `--ec-moons-test`, `SelfTest/MoonsTest.cs`, lines `ECM ...`): as host in orbit, checks the moon-letter and
-  monster-source lines were logged, types `moons` (headings in order, none empty, each moon once under its shown letter, the Company in
-  the header), `sort price` / `sort none` (LethalLevelLoader's list, then the headings back), `route <moon>` for 3 moons then `deny`
+  monster-source lines were logged, types `moons` (headings in order, none empty, none below D, each moon once under its shown letter, moons that
+  were below D showing D- (with LethalLevelLoader's `preview difficulty`, put back after), the Company in the header), `sort price` / `sort none` (LethalLevelLoader's list, then the headings back), `route <moon>` for 3 moons then `deny`
   (each confirm page is that moon's), and, if `BepInEx/plugins/ec-test/ecstats.json` exists, exactly one "ecstats.json skipped" warning for it.
 - `StartOfRound.Start` / `OnDestroy`: named messages (counts to everyone, a client asks once after joining).
 - `Terminal.ParsePlayerSentence` (postfix): `monsters`. `Terminal.TextPostProcess` (postfix): the OTHER page line.

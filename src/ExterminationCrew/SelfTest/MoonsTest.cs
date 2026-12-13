@@ -12,7 +12,8 @@ namespace ExterminationCrew
 {
     /// <summary>Debug builds only (never in a release). With --ec-moons-test, as host in orbit (after 15 s there), it checks 0.4.14-0.4.15:
     /// 1. the moon-letter table and the "Monster numbers by source" line were logged (counters set where they're logged);
-    /// 2. "moons" on the terminal: tier headings in F, E, D, C, B, A, S, SS, SSS order, only non-empty ones, each moon under its shown letter
+    /// 2. "moons" on the terminal: tier headings in D, C, B, A, S, SS, SSS order (none below D), only non-empty ones, moons once below D
+    ///    show D- (0.4.16; LethalLevelLoader's "preview difficulty" is used to see it, then put back), each moon under its shown letter
     ///    (S+ under S, A- under A), the Company in the header, every moon of LethalLevelLoader's list (or the game's) shown exactly once;
     /// 3. "sort price": no TIER headings; "sort none": headings back (LethalLevelLoader only);
     /// 4. "route &lt;moon&gt;" for 3 moons: each confirm page is that moon's; then "deny" (never confirm);
@@ -25,7 +26,7 @@ namespace ExterminationCrew
         static int passes, fails;
         static string firstFail;
         static bool done;
-        static readonly Regex HeadingLine = new Regex(@"^(F|E|D|C|B|A|S|SS|SSS) TIER =====$");
+        static readonly Regex HeadingLine = new Regex(@"^([A-Z]{1,3}) TIER =====$");
 
         internal static void Start(GameObject host)
         {
@@ -158,6 +159,8 @@ namespace ExterminationCrew
                 Fact("headings = " + string.Join(", ", letters));
                 var order = letters.Select(x => Array.IndexOf(MoonList.Order, x)).ToList();
                 bool ordered = order.Count > 0 && order.Zip(order.Skip(1), (a, b) => a < b).All(x => x);
+                var below = letters.Where(x => Array.IndexOf(MoonList.Order, x) < 0).ToList();
+                Check(below.Count == 0, "no_headings_below_d", below.Count == 0 ? "headings only D..SSS" : "headings: " + string.Join(", ", below));
                 Check(ordered, "headings_in_order", letters.Count == 0 ? "no TIER headings" : string.Join(" < ", letters));
 
                 // moons under each heading (lines starting "* " until the next heading or the footer rule)
@@ -195,6 +198,27 @@ namespace ExterminationCrew
                 Check(counts.Count == 0, "every_moon_once", counts.Count == 0 ? $"{expected.Count} moons, each shown once" : "not exactly once: " + string.Join(", ", counts));
                 Check(wrong.Count == 0, "moons_under_shown_letter", wrong.Count == 0 ? $"every moon under its own letter ({plusMinus} with + or -)" : string.Join("; ", wrong));
                 if (plusMinus == 0) Fact("plus_minus = no moon here has a + or - letter, so S+/A- were not seen");
+
+                // the D floor (0.4.16): every fighting moon that was below D shows D- and is under D
+                var floored = expected.Where(e => e.level != null && Danger.Floored.Contains(e.level)).ToList();
+                var lowNow = expected.Where(e => e.level != null && e.level.spawnEnemiesAndScrap && Danger.BelowD(e.level.riskLevel)).Select(e => e.name).ToList();
+                Check(lowNow.Count == 0, "no_moon_below_d", lowNow.Count == 0 ? "no fighting moon has a letter below D" : "still below D: " + string.Join(", ", lowNow));
+                if (floored.Count == 0) Fact("floored = no moon here was below D, so D- was not seen");
+                else
+                {
+                    var bad = floored.Where(e => (e.level.riskLevel ?? "").Trim() != "D-" || !shown.Any(x => x.letter == "D" && (x.line == e.name || x.line.StartsWith(e.name + " ")))).Select(e => $"{e.name} {e.level.riskLevel}").ToList();
+                    Check(bad.Count == 0, "floored_moons_d_minus", bad.Count == 0 ? "D- under D TIER: " + string.Join(", ", floored.Select(e => e.name)) : "wrong: " + string.Join(", ", bad));
+                    if (lll)
+                    {
+                        // what a player sees: LethalLevelLoader's difficulty preview prints each moon's letter; put back after
+                        string was = AccessTools.Field(AccessTools.TypeByName("LethalLevelLoader.Settings"), "levelPreviewInfoType")?.GetValue(null)?.ToString() ?? "Weather";
+                        string diff = Type(t, "preview difficulty");
+                        var missing = floored.Where(e => !diff.Split('\n').Any(l => l.Trim().StartsWith("* " + e.name + " ") && l.Contains("(D-)"))).Select(e => e.name).ToList();
+                        Check(missing.Count == 0, "floored_moons_show_d_minus", missing.Count == 0 ? "\"(D-)\" on the page for each" : "no (D-) for: " + string.Join(", ", missing));
+                        Type(t, "preview " + was.ToLowerInvariant());
+                        Fact("preview_put_back = " + was);
+                    }
+                }
 
                 // 3. LethalLevelLoader's sort keeps working
                 if (lll)
