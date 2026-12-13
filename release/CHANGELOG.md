@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.11
+- Harmless monsters pay little: the body of a tier F monster (can't hurt a player), or of one named in the new Bodies/HarmlessMonsters (default Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees: everywhere or multiplying), is worth 4-10 (new Bodies/HarmlessBodyValues, no multipliers; was about 100 for an Urchin), and its drop 2-6 (new Drops/HarmlessDropValues).
+- A cap per kind per day: only the first 3 kills of each harmless kind each day give those values (new Bodies/HarmlessFullPerDay); after that their bodies and drops are worth 1, so monsters that multiply can't pay out. The log says when a kind reaches its cap.
+
 ## 0.4.10
 - Kill drops are worth more: tier 0 now 15-30 credits (was 3-8), tier 1 30-50, tier 2 50-85, tier 3 85-140, tier 4 140-240. Settings files made by an earlier version keep their old numbers; change "Drops - Tier N" MinValue and MaxValue to get these.
 - Bodies can be stored and saved: Ship Inventory finds a stored body again, including one stored by another player or in an earlier session (before, it reported "no item could have been found" and the body was lost). DawnLib's save keeps bodies too (key exterminationcrew:monster_body; before, it skipped them with "doesn't have a DawnItemInfo"). A body keeps its value and its kind through both. Both are soft: nothing changes without those mods.

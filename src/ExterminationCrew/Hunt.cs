@@ -91,6 +91,7 @@ namespace ExterminationCrew
         {
             if (!IsServer) return;
             tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0;
+            Bodies.NewDay();
             active = Plugin.On && newLevel != null && newLevel.spawnEnemiesAndScrap;
             Now = new Tally { Day = ++day, OnMoon = active, Pending = Reward.Pending, LastHour = Spawning.LastHour(newLevel) };
             dirty = true;

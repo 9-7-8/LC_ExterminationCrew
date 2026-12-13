@@ -21,7 +21,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.10";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.11";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -33,6 +33,8 @@ namespace ExterminationCrew
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
         internal static ConfigEntry<int> UnknownTier;
+        internal static ConfigEntry<string> HarmlessBodyValues, HarmlessDropValues, HarmlessExtra;
+        internal static ConfigEntry<int> HarmlessFullPerDay;
         internal static ConfigEntry<bool> BodiesOn, ModdedBodies, MaskedMask, MoonDangerMultiplier, GameScrapMultiplier;
         internal static ConfigEntry<string> NoBody, BodyValues, ModdedBodyValues, BodyWeights, ModdedBodyWeights, TwoHandedBodies, TwoHandedModdedBodies;
         internal static ConfigEntry<float> BodyMultiplier, BodyDelay, BodyMaxSize, CrewWeapons;
@@ -116,6 +118,8 @@ namespace ExterminationCrew
 
             NoDrop = Config.Bind("Drops", "NoDrop", "Dingu, TourBus, SparkTower, Duck",
                 "Monsters that drop nothing (pets and hazards).");
+            HarmlessDropValues = Config.Bind("Drops", "HarmlessDropValues", "2-6",
+                "What the scrap a harmless monster drops is worth (tier F and Bodies/HarmlessMonsters), instead of its tier's range: least-most.");
             UnknownTier = Config.Bind("Drops", "UnknownMonsterTier", -1, new ConfigDescription(
                 "Tier for a monster in none of the lists. -1 = from the game's own danger rating (its power level).",
                 new AcceptableValueRange<int>(-1, 4)));
@@ -149,6 +153,12 @@ namespace ExterminationCrew
                 "Monsters whose body takes both hands to carry. Others are carried in one hand.");
             TwoHandedModdedBodies = Config.Bind(B, "TwoHandedUnlistedBodies", "",
                 "Danger ratings (1, 2, 3) whose unlisted monsters' bodies take both hands, e.g. \"3\" or \"2, 3\".");
+            HarmlessBodyValues = Config.Bind(B, "HarmlessBodyValues", "4-10",
+                "What the body of a harmless monster is worth (tier F: can't hurt a player, plus HarmlessMonsters), instead of BodyValues and without the multipliers: least-most.");
+            HarmlessExtra = Config.Bind(B, "HarmlessMonsters", "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees",
+                "Monsters priced as harmless (bodies and drops) even if they can hurt a little, because they're everywhere or multiply. Names, comma-separated.");
+            HarmlessFullPerDay = Config.Bind(B, "HarmlessFullPerDay", 3, new ConfigDescription(
+                "Each day, only this many kills of each harmless kind give their full (harmless) body and drop value; every kill after that gives bodies and drops worth 1. Stops monsters that multiply from paying out. 0 = no cap.", new AcceptableValueRange<int>(0, 100)));
             BodyMultiplier = Config.Bind(B, "ValueMultiplier", 1f, new ConfigDescription(
                 "Every body's worth is multiplied by this. 1 = as in BodyValues.", new AcceptableValueRange<float>(0f, 10f)));
             MoonDangerMultiplier = Config.Bind(B, "MoonDangerMultiplier", true,
@@ -179,7 +189,7 @@ namespace ExterminationCrew
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
                 "Bodies/KillsLeaveBodies", "Bodies/NoBody", "Bodies/UnlistedMonstersLeaveBodies", "Bodies/MaskedLeaveMask", "Bodies/BodyValues",
                 "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
-                "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
+                "Bodies/HarmlessBodyValues", "Bodies/HarmlessMonsters", "Bodies/HarmlessFullPerDay", "Drops/HarmlessDropValues", "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
                 "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
                 "Punching/EmptyHandPunch", "Punching/PunchDamage", "Punching/PunchTime", "Punching/StunSecondsPerLevel", "Punching/KnockbackMetresPerLevel");
