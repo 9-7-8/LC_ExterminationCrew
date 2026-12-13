@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.24
+- The monster database knows 75 more monsters (163 in all), from the most downloaded monster mods updated for v81 and Modpack Builder's monster sections: their damage, health and speed show on the terminal's monster pages and count toward danger. The numbers come from each mod's code and have not been measured in game yet.
+
 ## 0.4.23
 - The full-clear reward now comes as silver bars from the new Silver Bars mod (required): $10,000, $1,000, $100, $10 and $1 bars, the largest that fit (3000 is three $1,000 bars). A bar always keeps its value, and Extermination Crew no longer touches any other item's value (0.4.22's re-check is gone). Big rewards still come in several drops with the thank-you first and a "Delivered" message at the end; the bars per drop are now Silver Bars' Delivery/PiecesPerDrop (EC's Reward/PiecesPerDrop is gone, Reward/RewardItems is unused). A reward an older version still owed is moved over once when the save loads.
 - The moons page with DawnLib: Outpost 31, Asteroid-13 and Secret Labs (which DawnLib shows as "Outpost", "Asteroid", "SecretLabs") are now under their tier headings instead of in a block after S TIER.
