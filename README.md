@@ -106,6 +106,14 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
   use (D, C, B, A, S; S+ and S++ are S; since 0.4.8 a moon with no letter gets the lowest letter the other moons use, D in the pack, written on the moon so the terminal and the ship show it; since 0.4.9, with `Spawning/MoonLetters` = Spread, the game's moons keep their letters and modded moons are ranked by average scrap value for the day x (1 + half the interior size), their author's letter breaking ties, and given D, C, B, A, S in equal shares, with LethalLevelLoader's `LevelManager.AssignCalculatedRiskLevels` skipped (it scores moons by their monster lists, which would be circular); `Spawning/MoonLetterOverrides` pins moons by name), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+  Since 0.4.14 the default rule is `Spawning/MoonLetterRule` = Authored (a new key; the old `MoonLetters` line does nothing): the
+  game's moons and every modded moon with a real letter of its own keep it (a real letter: D, C, B or A with any + or -, S, SS or SSS
+  with any +, or E/F, which count as D; not empty, "Unknown" or a word), mapped to tiers the same way as the game's (S+ is S; the pluses
+  still make the top tier open earlier). A moon without one gets the letter whose lettered moons' median log(1 + scrap for the day) is
+  nearest its own (ties go to the lower letter). When a moon's own letter and its scrap disagree, its own letter wins; the log line
+  says so (`38 Crest A (its own letter; scrap 2950 says S)`). LethalLevelLoader's reassignment stays skipped (Authored and Spread).
+  Every moon's letter and its source is logged: `Moon letters (MoonLetterRule Authored): 41 Experimentation B (the game's own); ...`.
+  Spread and Keep are kept as they were. `MoonLetterOverrides` still pins moons after any rule.
   A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage), or is named in `Spawning/OneHitMonsters` (0.4.8,
   default `BigMouth`: small bites, but fast enough to kill from full health), is raised to tier B if it scored lower.
 - Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
@@ -188,6 +196,16 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   `StartOfRound.ResetShip` (postfix): fired, it's gone.
 
 ### Everyone's screen
+- The moons page by tier (0.4.14, `Terminal/MoonListByTier`, on; `MoonList.cs`): the moons are listed under a heading per danger letter
+  (`F TIER =====` for moons with no monsters, then `D TIER =====` ... `S TIER =====`; S+ and A- go under S and A, no headings of their
+  own), easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
+  header. Each moon keeps its line's price/weather/difficulty preview. With LethalLevelLoader: a postfix on
+  `TerminalManager.GetMoonCatalogDisplayListings` replaces its listing only while its `Settings.levelPreviewSortType` and
+  `levelPreviewFilterType` are both `None` (its default), reading `currentMoonsCataloguePage.ExtendedLevels` (hidden routes left out, as
+  LethalLevelLoader does) and its own `GetExtendedLevelPreviewInfo` for each line; its footer stays (`SORT: NONE (BY TIER)`). Its
+  `sort`, `filter` and `preview` commands work as before: a sort or filter shows its own list, `sort none` comes back to the tiers.
+  Without it: a prefix on `Terminal.TextPostProcess` rewrites the `[planetTime]` lines of the vanilla page in tier order with the weather
+  the game would write. No keyword or route node is touched. Each player's own setting.
 - `StartOfRound.Start` / `OnDestroy`: named messages (counts to everyone, a client asks once after joining).
 - `Terminal.ParsePlayerSentence` (postfix): `monsters`. `Terminal.TextPostProcess` (postfix): the OTHER page line.
 - `HUDManager.FillEndGameStats` (postfix): a copy of the screen's own scrap-total text, one line lower.
@@ -205,6 +223,112 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 `MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`; host: `SetTier(name, tier)`,
 `AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `BodyLeft`, `MoonClearedEvent`,
 `RewardDelivered`. Best effort stability: documented, may change before 1.0.
+
+### The monster table: your monster's own numbers (0.4.14)
+A monster mod can give Extermination Crew its monsters' numbers by hand, instead of EC reading them from the code: health, damage,
+time between hits, whether it can hurt or die, a danger score or tier, the kill-drop tier, and the body's value, weight and hands.
+Two ways, both keyed by the game's `enemyName` (spaces and capitals don't matter; the scan name works too):
+
+**1. Ship an `ecstats.json`** anywhere in your package (`BepInEx/plugins/<YourMod>/ecstats.json`). EC finds every
+`BepInEx/plugins/**/ecstats.json` at launch and again at each lobby start (so late-loading mods are seen). No code, no dependency.
+A full example ([docs/ecstats.example.json](docs/ecstats.example.json)):
+
+```json
+{
+  "schema": 1,
+  "mod": "YourName-YourMonsterMod",
+  "notes": "Put this file anywhere in your package as ecstats.json. Extermination Crew finds every BepInEx/plugins/**/ecstats.json at launch.",
+  "monsters": [
+    {
+      "enemyName": "Gloomstalker",
+      "health": 8,
+      "canHurt": true,
+      "canDie": true,
+      "killsOutright": false,
+      "damage": 40,
+      "cooldown": 1.5,
+      "speed": 4.5,
+      "chaseSpeed": 8,
+      "score": 5.2,
+      "tier": "B",
+      "dropTier": 2,
+      "bodyValue": "120-160",
+      "bodyWeight": 70,
+      "twoHanded": true,
+      "notes": "Hides in vents; lunges from 6 m."
+    },
+    {
+      "enemyName": "Mossling",
+      "canHurt": false,
+      "bodyValue": "5-12",
+      "bodyWeight": 8
+    }
+  ]
+}
+```
+
+- `"schema": 1` is required (at the top). A file holds one monster (the entry's fields at the top level, beside `schema`) or a list
+  under `monsters`. Top-level `mod` and `notes` are for people.
+- Every field but `enemyName` is optional; one left out falls through to the next source. `name` works for `enemyName`, and the
+  information-only fields of `BepInEx/ExterminationCrew-monsters.json` (`mod`, `modVersion`, `aiClass`, `source`, `powerLevel`,
+  `maxCount`) are allowed, so an entry copied from that file (which EC writes at each launch) works as it is.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `enemyName` | text | the monster's `EnemyType.enemyName` (required) |
+| `health` | whole number ≥ 1 | hits with a shovel to kill it (it becomes the default of `Monster health/<name>`) |
+| `canHurt` | true/false | false = tier F: harmless, never counts towards clearing a moon, cheap body and drop |
+| `canDie` | true/false | its own "can die" (EC makes every monster killable anyway while `Monster health/EveryMonsterKillable` is on) |
+| `killsOutright` | true/false | a hit kills (counts as 100 damage; with `NoInstantKills`, its damage setting) |
+| `damage` | 1-100 | damage per hit to a player |
+| `cooldown` | seconds, 0.05-60 | time between its hits |
+| `speed`, `chaseSpeed` | m/s | information (in the tier table) |
+| `score` | 0-100 | danger score in place of the worked-out one; it ranks the monster among the others (vanilla runs about 1 for a Hoarding bug to 8 for a Jester; see `BepInEx/ExterminationCrew-monster-tiers.txt`) |
+| `tier` | "D", "C", "B", "A", "S" | pins the danger tier (S+ and S++ are S); taken down to the highest tier the pack's moons use. EC's rule that one-hit killers are tier B or higher still applies |
+| `dropTier` | 0-4 | the kill drop's tier (0 junk ... 4 treasure); also lifts a harmless monster's drop to that tier |
+| `bodyValue` | "least-most" or a number | the body's worth before the multipliers, as `Bodies/BodyValues` |
+| `bodyWeight` | pounds | the body's weight |
+| `twoHanded` | true/false | the body takes both hands |
+| `notes` | text | shown in the tier table |
+
+**2. Call the API** (soft dependency), before the first lobby:
+
+```csharp
+if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("nine78.exterminationcrew")) RegisterWithEc();
+
+[MethodImpl(MethodImplOptions.NoInlining)]   // so EC's types are only touched when it's installed
+static void RegisterWithEc() => ExterminationCrew.MonsterTable.Register("Gloomstalker", new ExterminationCrew.MonsterStats
+{
+    Health = 8, Damage = 40, Cooldown = 1.5f, Tier = "B", DropTier = 2, BodyMin = 120, BodyMax = 160, TwoHanded = true,
+});
+```
+
+`MonsterTable`: `Register(enemyName, stats)` (returns false, with a log line, on a bad value), `Unregister(enemyName)`,
+`TryGet(enemyName, out stats)` (API over ecstats.json, field by field), `SourceOf(enemyName)`, `Files` (the ecstats.json files read),
+`Version` (goes up at every change) and the event `Changed(enemyName)` ("" when the files were read again). `MonsterStats` has the
+fields above as nullable members (`Health`, `CanHurt`, `CanDie`, `KillsOutright`, `Damage`, `Cooldown`, `Speed`, `ChaseSpeed`,
+`Score`, `Tier`, `DropTier`, `BodyMin`/`BodyMax`, `BodyWeight`, `TwoHanded`, `Notes`); null = not given.
+
+**Which numbers win**, field by field, first found:
+1. the pack's own settings: a name the pack added to a `Drops - Tier N/Monsters` list, a `Bodies/BodyValues` or `BodyWeights` line
+   it added or changed, a name added to or taken out of `Bodies/TwoHandedBodies` or added to `Bodies/HarmlessMonsters`, a
+   `Monster health/<name>` value it changed, `Spawning/OneHitMonsters`. (Names left from EC's own defaults are EC's, not the pack's.)
+   A `Monster health/<name>` line still at the monster's old default (its own health, written before the hand-written one existed) is
+   moved to the hand-written health, with a log line.
+2. the API (`MonsterTable.Register`; `Api.SetTier` for the drop tier)
+3. ecstats.json (when two files name the same monster, the first by path wins, with a warning)
+4. EC's bundled `monsters.json` (its rule as before: all its numbers when the monster mod's version matches, else where the code reading failed)
+5. what EC reads from the monster's code; for drops and bodies, EC's own default lists
+6. the game's power level (the danger guess, the drop tier and the unlisted body values)
+
+The log says where each monster's numbers came from: `Monster table: <name> from ecstats.json (<folder>/ecstats.json): health, damage, ...`
+at launch, `Monster numbers by source: monsters.json 61; read from code 20; hand-written (API or ecstats.json) 2: ...` and one
+`Monster table: <name>: ...` line per hand-written monster at each lobby, and the tier table's last column.
+
+**A bad file** gets one warning naming the file and the field (`ecstats.json skipped: YourMod/ecstats.json: field "monsters[0].damage"
+must be a whole number from 1 to 100`) and is skipped whole; EC carries on. Unknown fields are errors too, so a typo doesn't pass
+quietly; a later schema will add fields under `"schema": 2`. Checked offline against the example and nine bad or odd files
+(missing or wrong schema, wrong type, unknown field, broken JSON, a list at the top, `S+`, a monsters.json copy).
 
 ## Testing
 See the table below. Every run: Modpack Builder's smoke test with the Core essentials and Blame Finder.

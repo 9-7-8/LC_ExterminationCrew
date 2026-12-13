@@ -17,7 +17,7 @@ namespace ExterminationCrew
             var item = Pick(Plugin.TierItems[tier].Value);
             if (item == null) { Plugin.Log.LogWarning($"No item from tier {tier}'s list ({Plugin.TierItems[tier].Value}) exists in this game: {t.Name} dropped nothing"); return; }
             int lo = Plugin.TierMin[tier].Value, hi = Mathf.Max(lo, Plugin.TierMax[tier].Value);
-            int value = Bodies.Harmless(t.Ai) ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
+            int value = Bodies.Harmless(t.Ai) && !TierGiven(t.Ai) ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
             var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, Inside(t.At), value, true);
             if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}) dropped {item.itemName} worth {value}");
             Api.RaiseDropped(t.Ai, g);
@@ -32,15 +32,26 @@ namespace ExterminationCrew
             return rm != null && Near(rm.insideAINodes) < Near(rm.outsideAINodes);
         }
 
-        /// <summary>The tier from her lists; otherwise from the game's own danger rating (power level).</summary>
+        /// <summary>The tier, first found of: a name the pack added to a tier list; the API (Api.SetTier, then MonsterTable.Register);
+        /// an ecstats.json file; Extermination Crew's own default lists; UnknownMonsterTier; the game's danger rating (power level).</summary>
         internal static int Tier(EnemyAI e)
         {
+            for (int t = 4; t >= 0; t--) if (Names.InAdded(e, Plugin.TierMonsters[t])) return t;
             int forced = Api.TierOf(e);
             if (forced >= 0) return Mathf.Clamp(forced, 0, 4);
+            var hand = MonsterTable.For(e)?.DropTier;
+            if (hand.HasValue) return hand.Value;
             for (int t = 4; t >= 0; t--) if (Names.In(e, Plugin.TierMonsters[t])) return t;
             if (Plugin.UnknownTier.Value >= 0) return Plugin.UnknownTier.Value;
             float p = e.enemyType != null ? e.enemyType.PowerLevel : 1f;
             return p <= 0.5f ? 0 : p <= 1f ? 1 : p <= 2f ? 2 : 3;
+        }
+
+        /// <summary>A drop tier set on purpose (by the pack's lists, the API or ecstats.json), which beats the harmless drop value.</summary>
+        static bool TierGiven(EnemyAI e)
+        {
+            for (int t = 4; t >= 0; t--) if (Names.InAdded(e, Plugin.TierMonsters[t])) return true;
+            return Api.TierOf(e) >= 0 || MonsterTable.For(e)?.DropTier != null;
         }
 
         internal static Item Pick(string list)

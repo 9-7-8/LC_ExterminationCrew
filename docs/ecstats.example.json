@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "mod": "YourName-YourMonsterMod",
+  "notes": "Put this file anywhere in your package as ecstats.json. Extermination Crew finds every BepInEx/plugins/**/ecstats.json at launch.",
+  "monsters": [
+    {
+      "enemyName": "Gloomstalker",
+      "health": 8,
+      "canHurt": true,
+      "canDie": true,
+      "killsOutright": false,
+      "damage": 40,
+      "cooldown": 1.5,
+      "speed": 4.5,
+      "chaseSpeed": 8,
+      "score": 5.2,
+      "tier": "B",
+      "dropTier": 2,
+      "bodyValue": "120-160",
+      "bodyWeight": 70,
+      "twoHanded": true,
+      "notes": "Hides in vents; lunges from 6 m."
+    },
+    {
+      "enemyName": "Mossling",
+      "canHurt": false,
+      "bodyValue": "5-12",
+      "bodyWeight": 8
+    }
+  ]
+}

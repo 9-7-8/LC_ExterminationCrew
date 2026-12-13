@@ -66,8 +66,18 @@ namespace ExterminationCrew
             return true;
         }
 
-        /// <summary>A known monster (one with its own line in BodyValues)? Otherwise its body is valued by power level.</summary>
-        internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null;
+        /// <summary>A known monster (its own line in BodyValues, or a body value in the monster table)? Otherwise its body is valued by power level.</summary>
+        internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null || Hand(e, enemyName)?.BodyMin != null;
+
+        /// <summary>The lines of a "Name = value" setting the pack added or changed (its own choices, which beat the monster table).</summary>
+        static Dictionary<string, string> PackLines(BepInEx.Configuration.ConfigEntry<string> e)
+        {
+            var def = Table(e.DefaultValue as string);
+            return Table(e.Value).Where(kv => !def.TryGetValue(kv.Key, out var d) || d.Replace(" ", "") != kv.Value.Replace(" ", "")).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+
+        /// <summary>The monster table's entry (API or ecstats.json) for a monster, by the live monster or its name.</summary>
+        static MonsterStats Hand(EnemyAI e, string enemyName) => (e != null ? MonsterTable.For(e) : null) ?? MonsterTable.Get(Names.Norm(enemyName), out _);
 
         // ---------------- harmless monsters (0.4.11) ----------------
         // her words (2026-12-12): "all the F tier mob bodies need to be worth WAY less, the urchins multiply on their own"
@@ -93,8 +103,14 @@ namespace ExterminationCrew
         /// <summary>The price the way Sell Bodies works it out: a roll in the range, times the multipliers.</summary>
         internal static int Price(EnemyAI e, string enemyName, float power)
         {
-            if (Harmless(e)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
-            var s = Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
+            // first found: a line the pack added to BodyValues; a name the pack added to HarmlessMonsters; the monster table (API, then
+            // ecstats.json); harmless (tier F or the default HarmlessMonsters); EC's own BodyValues; UnlistedBodyValues by power level
+            var s = Find(PackLines(Plugin.BodyValues), e, enemyName);
+            if (s == null && e != null && Names.InAdded(e, Plugin.HarmlessExtra)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
+            var hand = s == null ? Hand(e, enemyName) : null;
+            if (hand?.BodyMin != null) s = $"{hand.BodyMin}-{hand.BodyMax}";
+            if (s == null && Harmless(e)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
+            s = s ?? Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
             if (!Range(s, out int lo, out int hi)) { lo = 75; hi = 100; }
             int roll = Random.Range(lo, hi);   // as Sell Bodies: the top of the range is never rolled
             float m = Plugin.BodyMultiplier.Value;
@@ -109,10 +125,18 @@ namespace ExterminationCrew
         {
             string name = type != null ? type.enemyName : "";
             float power = type != null ? type.PowerLevel : 1f;
-            var w = Find(Table(Plugin.BodyWeights.Value), null, name) ?? Modded(Table(Plugin.ModdedBodyWeights.Value), power);
+            var hand = MonsterTable.For(type);
+            // the pack's own lines, then the monster table, then EC's defaults, then by power level
+            var w = Find(PackLines(Plugin.BodyWeights), null, name)
+                ?? (hand?.BodyWeight != null ? hand.BodyWeight.Value.ToString(CultureInfo.InvariantCulture) : null)
+                ?? Find(Table(Plugin.BodyWeights.Value), null, name) ?? Modded(Table(Plugin.ModdedBodyWeights.Value), power);
             if (w == null || !float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out pounds)) pounds = 40f;
+            string n = Names.Norm(name);
             var two = Names.Set(Plugin.TwoHandedBodies);
-            twoHanded = two.Contains(Names.Norm(name)) || (Find(Table(Plugin.BodyValues.Value), null, name) == null && Names.Set(Plugin.TwoHandedModdedBodies).Contains(power <= 1f ? "1" : power <= 2f ? "2" : "3"));
+            if (Names.Added(Plugin.TwoHandedBodies).Contains(n)) twoHanded = true;
+            else if (Names.Removed(Plugin.TwoHandedBodies).Contains(n)) twoHanded = false;
+            else if (hand?.TwoHanded != null) twoHanded = hand.TwoHanded.Value;
+            else twoHanded = two.Contains(n) || (Find(Table(Plugin.BodyValues.Value), null, name) == null && hand?.BodyMin == null && Names.Set(Plugin.TwoHandedModdedBodies).Contains(power <= 1f ? "1" : power <= 2f ? "2" : "3"));
         }
 
         // ---------------- host: a kill ----------------

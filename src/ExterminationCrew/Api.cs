@@ -31,7 +31,8 @@ namespace ExterminationCrew
         public static int Tier(EnemyAI monster) => Drops.Tier(monster);
 
         // ---------------- changing (host) ----------------
-        /// <summary>Give monsters of this name (enemyName) a drop tier, 0 to 4, ahead of the settings' lists.</summary>
+        /// <summary>Give monsters of this name (enemyName) a drop tier, 0 to 4, ahead of Extermination Crew's own lists (names a pack
+        /// added to the "Drops - Tier N" lists still win). For a monster's full numbers (danger, health, drops, body) see <see cref="MonsterTable"/>.</summary>
         public static void SetTier(string enemyName, int tier) => tiers[Names.Norm(enemyName)] = Mathf.Clamp(tier, 0, 4);
         /// <summary>Make monsters of this name count even if this mod thinks they can't hurt anyone.</summary>
         public static void AlwaysCount(string enemyName) => alwaysCount.Add(Names.Norm(enemyName));

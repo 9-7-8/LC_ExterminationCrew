@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.14
+- Monster mods can give their monsters their own numbers: ship an `ecstats.json` (found anywhere under BepInEx/plugins) or call `ExterminationCrew.MonsterTable.Register`. Health, damage, time between hits, harmless or not, a danger score or tier, the drop tier, and the body's value, weight and hands. The pack's own settings still win; the log says where each monster's numbers came from. A bad file is skipped with one warning naming the file and field. Format and example on the GitHub page (docs/ecstats.example.json).
+- Modded moons keep the difficulty letter their makers gave them (new setting Spawning/MoonLetterRule, default Authored). Only a moon with no letter of its own gets one from its scrap value (the letter of the moons nearest it). Spread (0.4.9-0.4.13) and Keep are still there. The old Spawning/MoonLetters line does nothing now; the log lists every moon's letter and where it came from.
+- The terminal's moons page lists the moons by danger letter, easiest first, under a heading for each (F TIER, D TIER, ... S TIER; S+ and A- go under S and A). With LethalLevelLoader this is its default view: its sort and filter commands still show their own lists, and "sort none" comes back. New setting Terminal/MoonListByTier (on).
+
 ## 0.4.13
 - Moon letters: a moon that leaves its scrap totals at 0 (38 Crest showed "scrap 0" and ranked D) is now judged by an estimate from its scrap count and scrap list (rarity-weighted average value, times the game's 0.4), so it lands where its scrap puts it.
 

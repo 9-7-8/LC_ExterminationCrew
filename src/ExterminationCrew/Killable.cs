@@ -62,7 +62,9 @@ namespace ExterminationCrew
         static string Key(string name) => new string((name ?? "").Where(c => char.IsLetterOrDigit(c) || c == ' ' || c == '-').ToArray()).Trim();
 
         /// <summary>The health setting for a monster, made the first time it's asked for (default: its own health from the database or prefab).</summary>
-        internal static int HealthOf(EnemyType t, int own)
+        /// <param name="oldDefault">The default an older run would have written before a hand-written health (MonsterTable) existed: a
+        /// setting still at that number was never changed by the pack, so it moves to the hand-written one.</param>
+        internal static int HealthOf(EnemyType t, int own, int oldDefault = -1)
         {
             if (t == null) return Math.Max(1, own);
             string key = Key(t.enemyName);
@@ -72,6 +74,11 @@ namespace ExterminationCrew
                 e = Plugin.Instance.Config.Bind("Monster health", key, Math.Max(1, own), new ConfigDescription(
                     $"Hits with a shovel (1 each) to kill {t.enemyName}. Default: its own health.", new AcceptableValueRange<int>(1, 500)));
                 healthSettings[key] = e;
+                if (oldDefault > 0 && oldDefault != own && e.Value == oldDefault)
+                {
+                    e.Value = Math.Max(1, own);
+                    Plugin.Log.LogInfo($"Monster health/{key}: {oldDefault} was the old default (its own health); now {e.Value}, its hand-written health.");
+                }
             }
             return Math.Max(1, e.Value);
         }
@@ -188,11 +195,11 @@ namespace ExterminationCrew
         }
 
         /// <summary>For the danger table: a monster's health in this game (Extermination Crew's setting, when it's in charge).</summary>
-        internal static bool TryHealth(EnemyType t, int own, out int hp)
+        internal static bool TryHealth(EnemyType t, int own, out int hp, int oldDefault = -1)
         {
             hp = 0;
             if (!Active) return false;
-            hp = HealthOf(t, own);
+            hp = HealthOf(t, own, oldDefault);
             return true;
         }
     }
