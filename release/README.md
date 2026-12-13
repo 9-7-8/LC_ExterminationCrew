@@ -19,7 +19,8 @@ to the Company.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that
-  can't be killed. Add any monster, modded ones too, to the never-count or always-count lists.
+  can't be killed. Add any monster, modded ones too, to the never-count or always-count lists. Mobs that can't move at all,
+  like the Vile Vending Machine, are traps, not monsters: you never have to kill them to clear a moon.
 - **Vanilla scrap only.** No scrap mod needed.
 - **Every monster can die.** Each one gets health you can set (modded monsters too), so a shovel, a knife or a shotgun can
   bring down even a Jester or a Forest Giant. No other mod needed (it turns EverythingCanDie Alternative off if you have it).

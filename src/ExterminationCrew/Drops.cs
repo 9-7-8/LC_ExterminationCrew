@@ -12,7 +12,7 @@ namespace ExterminationCrew
     {
         internal static void For(Hunt.Tracked t)
         {
-            if (!Plugin.Drops.Value || Names.In(t.Ai, Plugin.NoDrop)) return;
+            if (!Plugin.Drops.Value || Names.In(t.Ai, Plugin.NoDrop) || Traps.Is(t.Ai)) return;   // traps drop nothing
             int tier = Tier(t.Ai);
             var item = Pick(Plugin.TierItems[tier].Value);
             if (item == null) { Plugin.Log.LogWarning($"No item from tier {tier}'s list ({Plugin.TierItems[tier].Value}) exists in this game: {t.Name} dropped nothing"); return; }

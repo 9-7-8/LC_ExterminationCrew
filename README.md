@@ -23,6 +23,7 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 | **Punching (with Lethal Hands).** An empty hand and a left click always punches, no need to square up first (J still does). A punch does a quarter of a shovel's damage (5 to a player) every 0.39 s, half a shovel's swing; fractions carry over, and punches count for monster health, hit markers and kill credit like any weapon. With Company R&D, four research projects (Offense, no cap): Knuckle Dusters (+ the base damage a level), Quick Hands (time between punches x0.8 a level), Stunning Blows (0.5 s stun a level) and Heavy Hitter (1 m knockback a level). Without Company R&D, fists stay at their base. | on; 0.25 of a shovel; 0.5 of its swing | `Punching/EmptyHandPunch`, `Punching/PunchDamage`, `Punching/PunchTime`, `Punching/StunSecondsPerLevel`, `Punching/KnockbackMetresPerLevel` |
 | **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward for the monsters cleared (since 0.4.17: danger points D 1, C 2, B 3, A 4, S 5 for each monster that counted, times the per-point value), delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 20 a point | `Reward/ClearRewardPerDangerPoint`, `Reward/RewardItems` |
 | **What counts.** Not on the never-count list, able to hurt a player (read from the monster's code), and killable (`canDie`, read live). | circuit bees and mask hornets never count | `Counting/NeverCount`, `Counting/AlwaysCount` |
+| **Traps are not monsters (0.4.20).** A mob that can't move at all (it only turns, shoots or reaches from where it was placed) is a trap: it never counts, has no danger tier, spawns outside the tiered pass (like tier F) and leaves no drop or body. Found from `"trap": true` in monsters.json or the monster table, or its AI class (`Traps.cs`). | Vile Vending Machine, Spark Tower, Tour Bus, Don't Touch Me, the Doctor's brain | `Counting/Traps`, `Counting/NotTraps` |
 | **`monsters` on the terminal.** Killed today, left, whether more can come, the clear, and any reward waiting. Listed on the OTHER page. | | |
 | **End-of-day screen.** "Monsters killed: 4 of 6", and MOON CLEARED. | on | `General/ShowOnEndOfDayScreen` |
 
@@ -258,7 +259,8 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 
 ## Public API
 `ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `KilledToday`, `MonstersLeft`, `SpawningOver`,
-`MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`; host: `SetTier(name, tier)`,
+`MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`, `IsTrap(enemyType)` / `IsTrap(mob)`
+(0.4.20: can't move at all, so a trap, not a monster; other mods use it to treat it as one); host: `SetTier(name, tier)`,
 `AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `BodyLeft`, `MoonClearedEvent`,
 `RewardDelivered`. Best effort stability: documented, may change before 1.0.
 
@@ -327,6 +329,7 @@ A full example ([docs/ecstats.example.json](docs/ecstats.example.json)):
 | `bodyValue` | "least-most" or a number | the body's worth before the multipliers, as `Bodies/BodyValues` |
 | `bodyWeight` | pounds | the body's weight |
 | `twoHanded` | true/false | the body takes both hands |
+| `trap` | true/false | true = it can't move at all: a trap, not a monster (never counts, no tier, no drop or body); false = never a trap (0.4.20) |
 | `notes` | text | shown in the tier table |
 
 **2. Call the API** (soft dependency), before the first lobby:

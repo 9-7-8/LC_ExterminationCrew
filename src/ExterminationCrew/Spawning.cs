@@ -38,7 +38,7 @@ namespace ExterminationCrew
             if (rm?.currentLevel == null || TimeOfDay.Instance == null) return false;
             if (LastHour(rm.currentLevel) >= 24) return false;
             if (CurrentHour < LastIndex) return false;
-            return rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.IsF(v.enemyType));   // tier F keeps spawning
+            return rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.Untiered(v.enemyType));   // tier F and traps keep spawning
         }
 
         static float Shift
@@ -122,7 +122,7 @@ namespace ExterminationCrew
             var list = ListOf(k);
             if (list == null) return back;
             foreach (var s in list)
-                if (s?.enemyType != null && s.rarity != 0 && Danger.IsF(s.enemyType) != keepF) { back.Add((s, s.rarity)); s.rarity = 0; }
+                if (s?.enemyType != null && s.rarity != 0 && Danger.Untiered(s.enemyType) != keepF) { back.Add((s, s.rarity)); s.rarity = 0; }
             return back;
         }
         // ---------------- danger tiers by moon and time of day (QUEUE 13 step 2, 2026-12-12) ----------------
@@ -160,7 +160,7 @@ namespace ExterminationCrew
             var held = new System.Collections.Generic.List<string>();
             foreach (var s in list)
             {
-                if (s?.enemyType == null || s.rarity == 0 || Danger.IsF(s.enemyType)) continue;
+                if (s?.enemyType == null || s.rarity == 0 || Danger.Untiered(s.enemyType)) continue;
                 if (!Danger.ByType.TryGetValue(s.enemyType, out var r) || r.Tier[side] < 0 || r.Tier[side] <= allowed) continue;
                 back.Add((s, s.rarity)); s.rarity = 0; held.Add(s.enemyType.enemyName);
             }
@@ -189,7 +189,7 @@ namespace ExterminationCrew
             {
                 if (s?.enemyType == null || s.rarity <= 0) continue;
                 float w = s.rarity * (s.enemyType.probabilityCurve != null ? Mathf.Max(0f, s.enemyType.probabilityCurve.Evaluate(t)) : 1f);
-                all += w; if (Danger.IsF(s.enemyType)) f += w;
+                all += w; if (Danger.Untiered(s.enemyType)) f += w;
             }
             return all > 0f ? f / all : 0f;
         }
@@ -246,7 +246,7 @@ namespace ExterminationCrew
             Restore(st.Curves);
             PutCapBack(st);
             Unhide(st.Back);
-            if (!Changing || FPass != null || Danger.Harmless.Count == 0) return;
+            if (!Changing || FPass != null || (Danger.Harmless.Count == 0 && !Danger.Ratings.Any(x => x.Trap))) return;
             var rm = RoundManager.Instance;
             float share = ShareOfF(k);
             if (share <= 0f) return;

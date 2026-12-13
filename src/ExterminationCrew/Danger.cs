@@ -44,7 +44,8 @@ namespace ExterminationCrew
             // the outside-only monsters"; the lists define where a monster can spawn, and one that can spawn on both sides is in both)
             public bool[] On = new bool[2];
             public float[] Score = new float[2];
-            public int[] Tier = { -1, -1 };   // 0 = lowest (D); F (-2) = can't hurt players; -1 = doesn't spawn on that side
+            public int[] Tier = { -1, -1 };   // 0 = lowest (D); F (-2) = can't hurt players; Trap (-3) = can't move; -1 = doesn't spawn on that side
+            public bool Trap;                 // can't move at all (Traps.cs): no tier, never counts
             public bool Inside => On[0];
             public int TierInside => Tier[0];
         }
@@ -78,6 +79,7 @@ namespace ExterminationCrew
             MonsterTable.Apply(r);
             if (r.OwnHealth != before) r.TableHealth = before;
             r.Health = r.OwnHealth; r.CanDie = r.OwnCanDie;
+            if (Traps.Why(type, out var trapWhy)) { r.Trap = true; r.How = "a trap, " + trapWhy + "; " + r.How; }
             if (Killable.TryHealth(type, r.OwnHealth, out int ecHp, r.TableHealth)) { r.CanDie = true; r.Health = ecHp; }
             else if (Killable.EcdaInstalled && EcdaHealth(type.enemyName, out bool killable, out float hp))   // only when EC's own killing is off
             {
@@ -316,7 +318,11 @@ namespace ExterminationCrew
         internal const int F = -2;
         internal static readonly HashSet<EnemyType> Harmless = new HashSet<EnemyType>();
         internal static bool IsF(EnemyType t) => t != null && Harmless.Contains(t);
-        internal static string Letter(int tier) => tier == F ? "F" : tier >= 0 && tier < Letters.Length ? Letters[tier] : "?";
+        /// <summary>A trap (Traps.cs): can't move, so it has no tier and isn't a monster.</summary>
+        internal const int Trap = -3;
+        /// <summary>Spawned outside the tiered pass: tier F and traps.</summary>
+        internal static bool Untiered(EnemyType t) => IsF(t) || Traps.Is(t);
+        internal static string Letter(int tier) => tier == F ? "F" : tier == Trap ? "Trap" : tier >= 0 && tier < Letters.Length ? Letters[tier] : "?";
 
         /// <summary>A moon's tier (0 = D), or -1 for the Company and moons with no fighting. A moon with no letter gets the lowest
         /// letter the other moons use (her words 2026-12-12: "If a moon doesn't come with a danger level, try to give it one of whatever
@@ -534,17 +540,19 @@ namespace ExterminationCrew
                         foreach (var e in SideList(l, side)) { var r = Ratings.First(x => x.Type == e.enemyType); r.On[side] = true; }
 
             Harmless.Clear();
-            foreach (var r in Ratings.Where(x => !x.CanHurt)) { Harmless.Add(r.Type); for (int side = 0; side < 2; side++) if (r.On[side]) r.Tier[side] = F; }
+            foreach (var r in Ratings.Where(x => x.Trap)) for (int side = 0; side < 2; side++) if (r.On[side]) r.Tier[side] = Trap;
+            foreach (var r in Ratings.Where(x => !x.CanHurt && !x.Trap)) { Harmless.Add(r.Type); for (int side = 0; side < 2; side++) if (r.On[side]) r.Tier[side] = F; }
+            if (Ratings.Any(x => x.Trap)) Plugin.Log.LogInfo("Traps (can't move; no tier, never count): " + string.Join(", ", Ratings.Where(x => x.Trap).Select(x => x.Name)));
             var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
             TierCount = used.Count == 0 ? 1 : used.Count;
             for (int side = 0; side < 2; side++) RateSide(side, used);
         }
 
         /// <summary>One side's monsters only: the toughest killable one, the per-power median and the tier split all come from that side.
-        /// Tier F (can't hurt) stays out of all of it.</summary>
+        /// Tier F (can't hurt) and traps (can't move) stay out of all of it.</summary>
         static void RateSide(int side, List<int> used)
         {
-            var pool = Ratings.Where(x => x.On[side] && x.CanHurt).ToList();
+            var pool = Ratings.Where(x => x.On[side] && x.CanHurt && !x.Trap).ToList();
             var killable = pool.Where(x => x.CanDie).Select(x => x.Health).DefaultIfEmpty(10).Max();
             foreach (var r in pool.Where(x => x.Damage > 0))
             {
@@ -589,7 +597,7 @@ namespace ExterminationCrew
             var sb = new StringBuilder();
             var inv = CultureInfo.InvariantCulture;
             sb.AppendLine($"Extermination Crew: monster danger scores and tiers ({DateTime.Now:yyyy-MM-dd HH:mm})");
-            sb.AppendLine("Score = ln(1 + 100 / seconds to kill a player from 100 health x hits to kill it with a shovel). The first hit lands after 1 s, then one per cooldown; an instant kill counts as 100 damage. Tier F = can't hurt a player, left out of the math.");
+            sb.AppendLine("Score = ln(1 + 100 / seconds to kill a player from 100 health x hits to kill it with a shovel). The first hit lands after 1 s, then one per cooldown; an instant kill counts as 100 damage. Tier F = can't hurt a player, left out of the math. Trap = can't move at all: not a monster, no tier, never counts.");
             sb.AppendLine($"Moon tiers in use: {string.Join(", ", sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).Select(x => Letters[x]))}");
             sb.AppendLine();
             for (int side = 0; side < 2; side++)

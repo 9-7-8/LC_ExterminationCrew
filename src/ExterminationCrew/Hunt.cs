@@ -117,7 +117,7 @@ namespace ExterminationCrew
             if (tracked.TryGetValue(e, out var t)) return t;
             t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Dead = e.isEnemyDead };
             tracked[e] = t;
-            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : " (doesn't count)")}");
+            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : Traps.Is(e) ? " (a trap: doesn't count)" : " (doesn't count)")}");
             dirty = true;
             return t;
         }
@@ -128,6 +128,7 @@ namespace ExterminationCrew
         internal static bool Counts(EnemyAI e)
         {
             if (e?.enemyType == null || Names.In(e, Plugin.Blacklist)) return false;
+            if (Traps.Is(e)) return false;   // a trap (can't move) is not a monster to clear (the owner's rule 2026-12-13)
             if (!e.enemyType.canDie && !Api.KillableAnyway(e)) return false;
             return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || (Danger.Ratings.Any(r => r.Type == e.enemyType) ? !Danger.IsF(e.enemyType) : MonsterTable.For(e)?.CanHurt ?? Harm.CanHurt(e));
             // tier F never counts for the clear (her rule 2026-12-12: "they should not be required to kill F-tier monsters, only D-tier and above"); the

@@ -21,14 +21,14 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.19";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.20";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay, TiersByTime;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPerPoint;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
-        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters, MoonLetterRule, MoonLetterOverrides;
+        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters, MoonLetterRule, MoonLetterOverrides, TrapList, NotTrapList;
         internal static ConfigEntry<int> EarlyMonstersEach, EarlyMonstersChance;
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
@@ -111,6 +111,12 @@ namespace ExterminationCrew
             AlwaysCount = Config.Bind("Counting", "AlwaysCount", "",
                 "Monsters that count even though this mod thinks they can't hurt anyone (it reads each monster's code for attacks on players). They still have to be killable.");
 
+            // 0.4.20 (the owner's rule 2026-12-13): a mob that can't move at all is a trap, not a monster
+            TrapList = Config.Bind("Counting", "Traps", "",
+                "Extra mobs to treat as traps, not monsters: they never count towards clearing a moon, have no danger tier, spawn outside the tiered spawn pass and leave no drop or body. Mobs that can't move at all (the Vile Vending Machine, Spark Tower, Tour Bus) are traps already. Names separated by commas.");
+            NotTrapList = Config.Bind("Counting", "NotTraps", "",
+                "Mobs that are never traps, even if Extermination Crew or the monster table says they can't move. Names separated by commas.");
+
             // 0.4.17: a new key (was ClearRewardPercent, a share of the day's floor scrap); an old ClearRewardPercent line does nothing
             ClearRewardPerPoint = Config.Bind("Reward", "ClearRewardPerDangerPoint", 20, new ConfigDescription(
                 "Kill every monster on a moon and the crew earns a reward for the monsters it had to clear: each one that counted is worth danger points by its tier (D = 1, C = 2, B = 3, A = 4, S = 5), and the reward is the sum times this many credits. It arrives as vanilla scrap by dropship the next time you land at the Company. Kills don't pay by themselves; this is the only reward. 0 = no reward. The host's setting counts.",
@@ -185,7 +191,7 @@ namespace ExterminationCrew
             Storage.RegisterWithDawn();
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
-                "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
+                "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Counting/Traps", "Counting/NotTraps", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
                 "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",

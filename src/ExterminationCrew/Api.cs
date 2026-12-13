@@ -27,6 +27,12 @@ namespace ExterminationCrew
         public static int LastSpawnHour(SelectableLevel moon) => Spawning.LastHour(moon);
         /// <summary>Would this monster count towards clearing the moon, as things stand now? (host)</summary>
         public static bool Counts(EnemyAI monster) => Hunt.Counts(monster);
+        /// <summary>Is this mob a trap rather than a monster? A trap can't move at all (it only turns, shoots or reaches from where it
+        /// was placed, like the Vile Vending Machine). Traps never count towards clearing a moon, have no danger tier and leave no drop
+        /// or body. Other mods can use this to treat them as traps too (everyone's computer).</summary>
+        public static bool IsTrap(EnemyType type) => Traps.Is(type);
+        /// <summary>Is this mob a trap rather than a monster? See <see cref="IsTrap(EnemyType)"/>.</summary>
+        public static bool IsTrap(EnemyAI mob) => Traps.Is(mob);
         /// <summary>The drop tier (0 to 4) this monster has. (host)</summary>
         public static int Tier(EnemyAI monster) => Drops.Tier(monster);
 

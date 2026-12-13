@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.20
+- Mobs that can't move at all are traps, not monsters: the Vile Vending Machine, Lethal Anomalies' Spark Tower and Tour Bus (and Don't Touch Me and the Doctor's brain, if a pack has them). A trap never counts towards clearing a moon, so it adds nothing to the reward, has no danger tier, spawns outside the tiered spawn pass (it takes no monster's place, like harmless monsters) and leaves no drop or body if killed. New settings Counting/Traps (more mobs to treat as traps) and Counting/NotTraps (mobs that are never traps). Monster mods can mark theirs with `"trap": true` in ecstats.json, and other mods can ask `ExterminationCrew.Api.IsTrap`.
+
 ## 0.4.19
 - When the full-clear delivery comes out at the Company, everyone sees the game's tip "Thank you for clearing Experimentation!" (all the moons cleared since the last delivery: "Experimentation and Rend", "Experimentation, Rend ×2 and Dine"), so the crew knows why the scrap came.
 

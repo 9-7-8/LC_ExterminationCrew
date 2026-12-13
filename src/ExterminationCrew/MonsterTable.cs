@@ -41,6 +41,9 @@ namespace ExterminationCrew
         public float? BodyWeight;
         /// <summary>The body takes both hands to carry.</summary>
         public bool? TwoHanded;
+        /// <summary>It can't move at all (it only turns, shoots or reaches from where it was placed, like the Vile Vending Machine): a trap,
+        /// not a monster. A trap never counts towards clearing a moon, has no danger tier and leaves no drop or body. false = never a trap.</summary>
+        public bool? Trap;
         /// <summary>Free text, shown in the tier table.</summary>
         public string Notes;
 
@@ -280,6 +283,7 @@ namespace ExterminationCrew
                     case "canHurt": if (v.Type != JTokenType.Boolean) return where + " must be true or false"; s.CanHurt = (bool)v; break;
                     case "killsOutright": if (v.Type != JTokenType.Boolean) return where + " must be true or false"; s.KillsOutright = (bool)v; break;
                     case "twoHanded": if (v.Type != JTokenType.Boolean) return where + " must be true or false"; s.TwoHanded = (bool)v; break;
+                    case "trap": if (v.Type != JTokenType.Boolean) return where + " must be true or false"; s.Trap = (bool)v; break;
                     case "cooldown": if (!Num(v, 0.05f, 60f, out var cd)) return where + " must be a number of seconds from 0.05 to 60"; s.Cooldown = cd; break;
                     case "speed": if (!Num(v, 0f, 100f, out var sp)) return where + " must be a number from 0 to 100"; s.Speed = sp; break;
                     case "chaseSpeed": if (!Num(v, 0f, 100f, out var cs)) return where + " must be a number from 0 to 100"; s.ChaseSpeed = cs; break;

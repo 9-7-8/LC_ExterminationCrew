@@ -143,7 +143,7 @@ namespace ExterminationCrew
         internal static void For(Hunt.Tracked t)
         {
             var e = t.Ai;
-            if (e == null || !Wanted(e)) return;
+            if (e == null || !Wanted(e) || Traps.Is(e)) return;   // traps leave no body
             if (IsMasked(e)) { Ticker.Run(Mask((MaskedPlayerEnemy)e, t.At)); return; }
             ulong source = e.NetworkObject != null ? e.NetworkObject.NetworkObjectId : 0;
             int kind = Kinds.Of(e.enemyType);
