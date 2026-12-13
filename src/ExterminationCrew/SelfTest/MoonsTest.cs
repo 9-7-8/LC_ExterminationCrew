@@ -1,0 +1,233 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using BepInEx;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ExterminationCrew
+{
+    /// <summary>Debug builds only (never in a release). With --ec-moons-test, as host in orbit (after 15 s there), it checks 0.4.14-0.4.15:
+    /// 1. the moon-letter table and the "Monster numbers by source" line were logged (counters set where they're logged);
+    /// 2. "moons" on the terminal: tier headings in F, E, D, C, B, A, S, SS, SSS order, only non-empty ones, each moon under its shown letter
+    ///    (S+ under S, A- under A), the Company in the header, every moon of LethalLevelLoader's list (or the game's) shown exactly once;
+    /// 3. "sort price": no TIER headings; "sort none": headings back (LethalLevelLoader only);
+    /// 4. "route &lt;moon&gt;" for 3 moons: each confirm page is that moon's; then "deny" (never confirm);
+    /// 5. a typo'd BepInEx/plugins/ec-test/ecstats.json (placed before launch) gave exactly one "ecstats.json skipped" warning.
+    /// Typing goes through the game's own path (the input field's text, then Terminal.OnSubmit), as in Store Sections' self-test.
+    /// Lines start "ECM FACT" / "ECM PASS" / "ECM FAIL"; the last line is "ECM RESULT PASSED" or "ECM RESULT FAILED: ...".</summary>
+    internal static class MoonsTest
+    {
+        const string Flag = "--ec-moons-test";
+        static int passes, fails;
+        static string firstFail;
+        static bool done;
+        static readonly Regex HeadingLine = new Regex(@"^(F|E|D|C|B|A|S|SS|SSS) TIER =====$");
+
+        internal static void Start(GameObject host)
+        {
+            if (!Environment.GetCommandLineArgs().Contains(Flag)) return;
+            host.AddComponent<Runner>();
+            Fact("moons test = on; it starts as host in orbit");
+        }
+
+        static void Fact(string s) => Plugin.Log.LogInfo("ECM FACT " + s);
+        static void Check(bool ok, string name, string detail = "")
+        {
+            if (ok) passes++; else { fails++; firstFail ??= name; }
+            Plugin.Log.LogInfo($"ECM {(ok ? "PASS" : "FAIL")} {name}{(detail != "" ? ": " + detail : "")}");
+        }
+        static void Result(string abort = null)
+        {
+            if (done) return;
+            done = true;
+            if (abort != null) { fails++; firstFail ??= abort; }
+            string line = fails == 0 && passes > 0 ? $"ECM RESULT PASSED ({passes} checks)"
+                : $"ECM RESULT FAILED: {(abort ?? (fails == 0 ? "no checks ran" : $"{fails} of {passes + fails} failed, first: {firstFail}"))}";
+            Plugin.Log.LogInfo(line);
+            try { File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ecm-selftest.txt"), $"passed {passes}\nfailed {fails}\n{line}\n"); } catch { }
+        }
+
+        static bool Host => GameNetworkManager.Instance != null && GameNetworkManager.Instance.isHostingGame;
+
+        /// <summary>Types the words into the terminal's field as a keyboard would and presses Enter (Store Sections' self-test's way).</summary>
+        static string Type(Terminal t, string words)
+        {
+            string before = t.screenText.text;
+            t.screenText.text = before + words;
+            if (t.textAdded != words.Length || t.currentText != before + words)
+            {
+                t.modifyingText = false;
+                t.currentText = t.screenText.text;
+                t.textAdded = words.Length;
+            }
+            t.OnSubmit();
+            return t.screenText.text;
+        }
+
+        /// <summary>The moons the page should show: LethalLevelLoader's catalogue (not hidden), else the game's list. Name → level.</summary>
+        static List<(string name, SelectableLevel level, bool locked)> Expected(Terminal t, out bool lll)
+        {
+            var list = new List<(string, SelectableLevel, bool)>();
+            var tm = AccessTools.TypeByName("LethalLevelLoader.TerminalManager");
+            lll = tm != null;
+            var page = tm != null ? AccessTools.Property(tm, "currentMoonsCataloguePage")?.GetValue(null) : null;
+            if (page != null && AccessTools.Property(page.GetType(), "ExtendedLevels")?.GetValue(page) is IEnumerable levels)
+            {
+                foreach (var ext in levels)
+                {
+                    if (ext == null) continue;
+                    var ty = ext.GetType();
+                    if (AccessTools.Property(ty, "IsRouteHidden")?.GetValue(ext) is bool h && h) continue;
+                    bool locked = AccessTools.Property(ty, "IsRouteLocked")?.GetValue(ext) is bool k && k;
+                    list.Add((AccessTools.Property(ty, "NumberlessPlanetName")?.GetValue(ext) as string,
+                              AccessTools.Property(ty, "SelectableLevel")?.GetValue(ext) as SelectableLevel, locked));
+                }
+                return list;
+            }
+            foreach (var l in t.moonsCatalogueList ?? new SelectableLevel[0]) if (l != null) list.Add((Danger.Bare(l.PlanetName), l, false));
+            return list;
+        }
+
+        class Runner : MonoBehaviour
+        {
+            bool started;
+            float orbitSince = -1f, waited;
+
+            void Update()
+            {
+                if (started || done) return;
+                waited += Time.unscaledDeltaTime;
+                if (waited > 1200f) { started = true; Result("not in orbit as host with the terminal within 20 minutes"); return; }
+                var sor = StartOfRound.Instance;
+                var me = sor?.localPlayerController;
+                bool calm = sor != null && me != null && !me.isPlayerDead && sor.inShipPhase && !sor.shipIsLeaving && !sor.travellingToNewLevel && !sor.firingPlayersCutsceneRunning;
+                if (!calm) { orbitSince = -1f; return; }
+                if (orbitSince < 0f) orbitSince = Time.time;
+                if (Time.time - orbitSince < 15f) return;
+                var t = FindObjectOfType<Terminal>();
+                if (t == null || t.terminalNodes == null) return;
+                started = true;
+                if (!Host) { Result("not the host"); return; }
+                StartCoroutine(Run(t));
+            }
+
+            IEnumerator Run(Terminal t)
+            {
+                // 1. the logs, by the counters set where they're written
+                Check(Danger.LetterTablesLogged > 0, "moon_letters_logged", $"moon-letter table logged {Danger.LetterTablesLogged} time(s), {Danger.LetterSource.Count} moons with a source");
+                Check(Danger.SourceLinesLogged > 0, "monster_sources_logged", $"\"Monster numbers by source\" logged {Danger.SourceLinesLogged} time(s), {Danger.Ratings.Count} monsters rated");
+
+                // 5. ecstats.json with a typo (does not need the terminal)
+                string testFile = Path.Combine(Paths.PluginPath, "ec-test", "ecstats.json");
+                if (!File.Exists(testFile)) Fact("ecstats_typo = skipped: no BepInEx/plugins/ec-test/ecstats.json");
+                else
+                {
+                    var mine = MonsterTable.Skipped.Where(s => string.Equals(s.file, "ec-test/ecstats.json", StringComparison.OrdinalIgnoreCase)).ToList();
+                    Check(mine.Count == 1, "ecstats_typo_one_warning", $"{mine.Count} warning(s){(mine.Count > 0 ? ": ecstats.json skipped: ec-test/ecstats.json: " + mine[0].error : "")}; {MonsterTable.Skipped.Count} skipped file(s) in all");
+                }
+
+                Fact($"setting MoonListByTier = {Plugin.MoonListByTier.Value}, MoonLetterRule = {Danger.Rule}");
+                bool opened = false;
+                try { t.BeginUsingTerminal(); opened = true; }
+                catch (Exception e) { Result("couldn't open the terminal: " + e.Message); yield break; }
+                yield return new WaitForSecondsRealtime(0.5f);
+                try { Steps(t); }
+                catch (Exception e) { Check(false, "exception", e.GetType().Name + " " + e.Message); Plugin.Log.LogError(e); }
+                if (opened) { try { t.QuitTerminal(); } catch (Exception e) { Fact("quit_terminal_error = " + e.Message); } }
+                yield return new WaitForSecondsRealtime(0.5f);
+                Result();
+            }
+
+            static void Steps(Terminal t)
+            {
+                for (int i = 0; i < 3 && t.currentNode != null && t.currentNode.acceptAnything; i++) Type(t, "help");
+                var sor = StartOfRound.Instance;
+
+                // 2. the moons page
+                string page = Type(t, "moons");
+                var lines = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+                var expected = Expected(t, out bool lll);
+                Fact($"moons_page = {lines.Count} lines, LethalLevelLoader {(lll ? "yes" : "no")}, {expected.Count} moons expected");
+                int firstHeading = lines.FindIndex(l => HeadingLine.IsMatch(l.Trim()));
+                var heads = lines.Select((l, i) => (l: l.Trim(), i)).Where(x => HeadingLine.IsMatch(x.l)).ToList();
+                var letters = heads.Select(h => HeadingLine.Match(h.l).Groups[1].Value).ToList();
+                Fact("headings = " + string.Join(", ", letters));
+                var order = letters.Select(x => Array.IndexOf(MoonList.Order, x)).ToList();
+                bool ordered = order.Count > 0 && order.Zip(order.Skip(1), (a, b) => a < b).All(x => x);
+                Check(ordered, "headings_in_order", letters.Count == 0 ? "no TIER headings" : string.Join(" < ", letters));
+
+                // moons under each heading (lines starting "* " until the next heading or the footer rule)
+                var under = new Dictionary<string, List<string>>();
+                string cur = null;
+                int end = lines.FindIndex(Math.Max(0, firstHeading), l => l.StartsWith("____"));
+                for (int i = Math.Max(0, firstHeading); i >= 0 && i < (end < 0 ? lines.Count : end); i++)
+                {
+                    string l = lines[i].Trim();
+                    var m = HeadingLine.Match(l);
+                    if (m.Success) { cur = m.Groups[1].Value; under[cur] = new List<string>(); continue; }
+                    if (cur != null && l.StartsWith("* ")) under[cur].Add(l.Substring(2));
+                }
+                var empty = under.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList();
+                Check(firstHeading >= 0 && empty.Count == 0, "only_non_empty_headings", empty.Count == 0 ? $"{under.Count} headings, each with moons" : "empty: " + string.Join(", ", empty));
+
+                string header = firstHeading > 0 ? string.Join("\n", lines.Take(firstHeading)) : "";
+                Check(header.IndexOf("Company", StringComparison.OrdinalIgnoreCase) >= 0, "company_in_header", header.IndexOf("Company", StringComparison.OrdinalIgnoreCase) >= 0 ? "the Company line is above the first heading" : "no Company line above the first heading");
+
+                // every expected moon exactly once, under its shown letter
+                var shown = under.SelectMany(kv => kv.Value.Select(v => (letter: kv.Key, line: v))).ToList();
+                var counts = new List<string>(); var wrong = new List<string>(); int plusMinus = 0;
+                foreach (var (name, level, _) in expected)
+                {
+                    if (string.IsNullOrEmpty(name)) continue;
+                    var hits = shown.Where(s => s.line == name || s.line.StartsWith(name + " ")).ToList();
+                    // a longer name that starts with this one ("Vow" / "Vow Prime") is not this moon
+                    hits = hits.Where(s => !expected.Any(e => e.name != name && e.name != null && e.name.StartsWith(name) && (s.line == e.name || s.line.StartsWith(e.name + " ")))).ToList();
+                    if (hits.Count != 1) { counts.Add($"{name} x{hits.Count}"); continue; }
+                    string want = MoonList.HeadingLetter(level);
+                    string risk = (level?.riskLevel ?? "").Trim();
+                    if (risk.Contains("+") || risk.Contains("-")) { plusMinus++; Fact($"plus_minus_moon = {name} {risk} under {hits[0].letter}"); }
+                    if (hits[0].letter != want) wrong.Add($"{name} ({risk}) under {hits[0].letter}, not {want}");
+                }
+                Check(counts.Count == 0, "every_moon_once", counts.Count == 0 ? $"{expected.Count} moons, each shown once" : "not exactly once: " + string.Join(", ", counts));
+                Check(wrong.Count == 0, "moons_under_shown_letter", wrong.Count == 0 ? $"every moon under its own letter ({plusMinus} with + or -)" : string.Join("; ", wrong));
+                if (plusMinus == 0) Fact("plus_minus = no moon here has a + or - letter, so S+/A- were not seen");
+
+                // 3. LethalLevelLoader's sort keeps working
+                if (lll)
+                {
+                    string sorted = Type(t, "sort price");
+                    bool noHeads = !sorted.Split('\n').Any(l => HeadingLine.IsMatch(l.Trim()));
+                    Check(noHeads && sorted.Contains("SORT: PRICE"), "sort_price_lll_list", noHeads ? (sorted.Contains("SORT: PRICE") ? "no TIER headings, SORT: PRICE" : "no headings but no SORT: PRICE footer") : "TIER headings still shown");
+                    string back = Type(t, "sort none");
+                    bool headsBack = back.Split('\n').Any(l => HeadingLine.IsMatch(l.Trim()));
+                    Check(headsBack, "sort_none_headings_back", headsBack ? "headings back" : "no TIER headings after sort none");
+                }
+                else Fact("sort = skipped: LethalLevelLoader isn't loaded");
+
+                // 4. routing words: 3 moons, confirm page, then deny
+                var route = t.terminalNodes.allKeywords.FirstOrDefault(k => k != null && k.word == "route");
+                if (route?.compatibleNouns == null) { Check(false, "route_keyword", "no \"route\" keyword"); return; }
+                int startLevel = sor.currentLevel != null ? sor.currentLevel.levelID : -1;
+                var picks = expected.Where(e => e.level != null && !e.locked && e.level.levelID != startLevel)
+                    .Select(e => (e.name, e.level, noun: route.compatibleNouns.FirstOrDefault(c => c?.result != null && c.noun != null && c.result.displayPlanetInfo == e.level.levelID)))
+                    .Where(x => x.noun != null).Take(3).ToList();
+                Check(picks.Count == 3, "three_routable_moons", string.Join(", ", picks.Select(p => $"{p.name} (\"{p.noun.noun.word}\")")));
+                foreach (var p in picks)
+                {
+                    Type(t, "moons");
+                    string conf = Type(t, "route " + p.noun.noun.word);
+                    var node = t.currentNode;
+                    bool right = node != null && node.isConfirmationNode && node.displayPlanetInfo == p.level.levelID && conf.IndexOf(p.name, StringComparison.OrdinalIgnoreCase) >= 0;
+                    Check(right, "route_confirm_" + p.noun.noun.word, node == null ? "no page" : $"page {node.name}, confirm {node.isConfirmationNode}, planet {node.displayPlanetInfo} (want {p.level.levelID}), names {p.name}: {conf.IndexOf(p.name, StringComparison.OrdinalIgnoreCase) >= 0}");
+                    Type(t, "deny");
+                    bool stayed = !sor.travellingToNewLevel && (sor.currentLevel != null ? sor.currentLevel.levelID : -1) == startLevel;
+                    Check(stayed, "route_deny_" + p.noun.noun.word, stayed ? "denied, still at the same moon" : "the ship is travelling or changed moon");
+                }
+            }
+        }
+    }
+}

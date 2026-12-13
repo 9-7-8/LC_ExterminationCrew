@@ -105,6 +105,8 @@ namespace ExterminationCrew
         static readonly Dictionary<string, (MonsterStats s, string src)> api = new Dictionary<string, (MonsterStats, string)>();
         static Dictionary<string, (MonsterStats s, string src)> fromFiles = new Dictionary<string, (MonsterStats, string)>();
         static List<string> files = new List<string>();
+        /// <summary>Every "ecstats.json skipped" warning since launch: the file (under plugins) and the problem.</summary>
+        internal static readonly List<(string file, string error)> Skipped = new List<(string, string)>();
         static string lastScan;
 
         static void Bump(string name)
@@ -201,7 +203,7 @@ namespace ExterminationCrew
                     string err;
                     try { err = ReadFile(File.ReadAllText(path), entries); }
                     catch (Exception x) { err = "not valid JSON (" + x.Message.Split('\n')[0].Trim() + ")"; }
-                    if (err != null) { Plugin.Log.LogWarning($"ecstats.json skipped: {rel}: {err}"); continue; }
+                    if (err != null) { Skipped.Add((rel, err)); Plugin.Log.LogWarning($"ecstats.json skipped: {rel}: {err}"); continue; }
                     used.Add(rel);
                     foreach (var (name, s) in entries)
                     {

@@ -446,6 +446,7 @@ namespace ExterminationCrew
                     l.riskLevel = Letters[LowestInUse];
                 }
                 else if (!LetterSource.ContainsKey(l)) LetterSource[l] = "as it loaded";
+            LetterTablesLogged++;
             Plugin.Log.LogInfo($"Moon letters (MoonLetterRule {rule}): " + string.Join("; ", fighting.OrderBy(OwnTier).ThenBy(l => l.PlanetName)
                 .Select(l => $"{l.PlanetName} {l.riskLevel.Trim()} ({LetterSource[l]})")));
         }
@@ -482,6 +483,9 @@ namespace ExterminationCrew
 
         static bool LllPrefix() => Rule == "Keep";
 
+        /// <summary>How many times the moon-letter table and the "Monster numbers by source" line were logged (read by the Debug self-test).</summary>
+        internal static int LetterTablesLogged, SourceLinesLogged;
+
         internal static List<Rating> Ratings = new List<Rating>();
         internal static Dictionary<EnemyType, Rating> ByType = new Dictionary<EnemyType, Rating>();
         internal static int TierCount;
@@ -502,6 +506,7 @@ namespace ExterminationCrew
                 if (l != null) for (int side = 0; side < 2; side++) foreach (var e in SideList(l, side)) types.Add(e.enemyType);
             Ratings = types.Select(Rate).OrderBy(x => x.Name).ToList();
             ByType = Ratings.ToDictionary(x => x.Type);
+            SourceLinesLogged++;
             Plugin.Log.LogInfo("Monster numbers by source: " + string.Join("; ", Ratings.GroupBy(x => x.Source.Contains("hand-written") ? "hand-written (API or ecstats.json)"
                 : x.Source.StartsWith("database") ? "monsters.json" : x.CanHurt && x.Damage == 0 ? "power-level guess" : "read from code")
                 .Select(g => $"{g.Key} {g.Count()}" + (g.Key.StartsWith("hand") ? ": " + string.Join(", ", g.Select(x => x.Name)) : ""))));

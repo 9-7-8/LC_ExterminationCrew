@@ -207,6 +207,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   `sort`, `filter` and `preview` commands work as before: a sort or filter shows its own list, `sort none` comes back to the tiers.
   Without it: a prefix on `Terminal.TextPostProcess` rewrites the `[planetTime]` lines of the vanilla page in tier order with the weather
   the game would write. No keyword or route node is touched. Each player's own setting.
+- Moons test (Debug only, `--ec-moons-test`, `SelfTest/MoonsTest.cs`, lines `ECM ...`): as host in orbit, checks the moon-letter and
+  monster-source lines were logged, types `moons` (headings in order, none empty, each moon once under its shown letter, the Company in
+  the header), `sort price` / `sort none` (LethalLevelLoader's list, then the headings back), `route <moon>` for 3 moons then `deny`
+  (each confirm page is that moon's), and, if `BepInEx/plugins/ec-test/ecstats.json` exists, exactly one "ecstats.json skipped" warning for it.
 - `StartOfRound.Start` / `OnDestroy`: named messages (counts to everyone, a client asks once after joining).
 - `Terminal.ParsePlayerSentence` (postfix): `monsters`. `Terminal.TextPostProcess` (postfix): the OTHER page line.
 - `HUDManager.FillEndGameStats` (postfix): a copy of the screen's own scrap-total text, one line lower.
