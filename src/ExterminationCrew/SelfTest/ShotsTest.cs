@@ -256,18 +256,28 @@ namespace ExterminationCrew
                 if (!found)
                     foreach (var g in Roots().Where(g => g != null && !take.RootsBefore.Contains(g) && Vector3.Distance(g.transform.position, take.Spot) < 15f))
                         if (Bounds(g, eyes, true, out var gb, used)) { if (!found) { b = gb; found = true; } else b.Encapsulate(gb); }
-                if (!found) { take.Skip = "no visible renderers (meshes, particles, or anything it made nearby), also after 3 s"; yield break; }
+                if (!found) { take.Skip = "no visible renderers (meshes, particles, or anything it made nearby), also after 3 s. It has: " + WhatItHas(e.gameObject); yield break; }
+
+                // 3b. bounds that can't be right (hundreds of metres: a skinned mesh whose bones were never posed) aren't used for
+                // lifting or framing: a box round its root instead; the pixel check then finds it
+                bool broken = b.size.x > 60f || b.size.y > 60f || b.size.z > 60f;
+                if (broken)
+                {
+                    Fact($"{t.enemyName}: bounds {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m can't be right; framing a 6 m box at its root instead");
+                    b = new Bounds(e.transform.position + Vector3.up * 2f, Vector3.one * 6f);
+                }
+                FullyVisible(used, t.enemyName);
 
                 // 4. one under the ground (a burrowing leviathan) is lifted to stand on it
                 float ground = take.Spot.y;
-                if (b.max.y < ground + 0.4f || b.center.y < ground - 0.3f)
+                if (!broken && (b.max.y < ground + 0.4f || b.center.y < ground - 0.3f) && ground - b.min.y < 20f)
                 {
                     float lift = ground - b.min.y;
                     e.transform.position += Vector3.up * lift;
                     yield return null;
                     HideDots(e.gameObject);
                     var again = new List<Renderer>();
-                    if (Bounds(e.gameObject, eyes, true, out var lb, again)) { b = lb; used = again; }
+                    if (Bounds(e.gameObject, eyes, true, out var lb, again)) { b = lb; used = again; FullyVisible(used, null); }
                     Fact($"{t.enemyName}: lifted {lift:0.0} m out of the ground");
                 }
 
@@ -300,7 +310,7 @@ namespace ExterminationCrew
                 take.Tex = new Texture2D(Size, Size, TextureFormat.RGB24, false);
 
                 var views = Views(e, b.center, dist);
-                float bright = 0f, frac = 0f, camDist = dist; string why = null;
+                float bright = 0f, frac = 0f, camDist = dist; string why = null; bool edge = false;
                 for (int v = 0; v < Mathf.Min(4, views.Count); v++)
                 {
                     var from = views[v];
@@ -309,31 +319,35 @@ namespace ExterminationCrew
                     if (!OnScreen(c, b)) { why = "its bounds weren't on screen"; continue; }
                     if (take.Lamp == null) take.Lamp = Lamp(from);
 
-                    // how much of the frame is the monster (a render of its own renderers alone); too little: closer, on it
-                    frac = 0f;
-                    for (int tryN = 0; tryN <= 3; tryN++)
+                    // 0.4.x (run 3): the monster's share of the frame, from a render of its own renderers alone, brought into 20-45%:
+                    // the distance steps by d x sqrt(fill / 30%) (the fill goes as 1/d^2), in or out, aimed at the middle of its
+                    // pixels; touching the frame's edge (a head or legs cut off) always steps back. Up to 5 renders.
+                    frac = 0f; edge = false;
+                    for (int tryN = 0; tryN < 5; tryN++)
                     {
                         if (take.Lamp != null) take.Lamp.transform.position = from + Vector3.up * 1.5f;
-                        var m = new float[3];
+                        var m = new float[7];
                         yield return Mask(take, c, mine, used, m);
                         frac = m[0];
-                        Fact($"{t.enemyName}: view {v + 1} try {tryN + 1}: {used.Count} renderer(s), bounds {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {Vector3.Distance(from, b.center):0.0} m away, monster fills {frac * 100f:0.0}% of the frame");
-                        if (frac >= MinFill || tryN == 3) break;
+                        edge = frac > 0f && (m[3] <= 0.01f || m[4] >= 0.99f || m[5] <= 0.01f || m[6] >= 0.99f);
                         float d0 = Vector3.Distance(from, b.center);
-                        Vector3 aim, target;
+                        Fact($"{t.enemyName}: view {v + 1} try {tryN + 1}: {used.Count} renderer(s), bounds {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {d0:0.0} m away, monster fills {frac * 100f:0.0}% of the frame{(edge ? ", touching the edge" : "")}");
+                        bool good = frac >= MinFill && frac <= MaxFill && !edge;
+                        if (good || tryN == 4) break;
+                        Vector3 aim;
+                        float nd;
                         if (frac > 0f)
                         {
-                            aim = c.ViewportPointToRay(new Vector3(m[1], m[2], 0f)).direction.normalized;
-                            target = from + aim * d0;
-                            float nd = Mathf.Max(0.6f, d0 * Mathf.Sqrt(frac / 0.25f));
-                            from = target - aim * nd;
+                            aim = c.ViewportPointToRay(new Vector3((m[3] + m[4]) / 2f, (m[5] + m[6]) / 2f, 0f)).direction.normalized;
+                            nd = d0 * Mathf.Sqrt(frac / AimFill);
+                            if (edge) nd = Mathf.Max(nd, d0 * 1.4f);
                         }
-                        else
-                        {
-                            aim = (b.center - from).normalized;
-                            from = Vector3.Lerp(from, b.center, 0.5f);
-                        }
+                        else { aim = (b.center - from).normalized; nd = d0 * 0.5f; }
+                        nd = Mathf.Clamp(nd, 0.6f, 400f);
+                        var target = from + aim * d0;
+                        from = target - aim * nd;
                         c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim));
+                        c.farClipPlane = Mathf.Max(300f, nd * 6f);
                     }
                     camDist = Vector3.Distance(from, b.center);
                     if (frac <= 0f) { why = "the monster's own renderers drew no pixels from here (off screen, or drawn black)"; continue; }
@@ -351,10 +365,37 @@ namespace ExterminationCrew
                 string name = FileName(t.enemyName);
                 File.WriteAllBytes(Path.Combine(dir, name), take.Tex.EncodeToPNG());
                 take.File = "ec-shots/" + name;
-                Fact($"{t.enemyName}: at {take.Where}, {used.Count} renderer(s), {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {camDist:0.0} m away, fills {frac * 100f:0.0}%{(frac < MinFill ? " (still small)" : "")}, {take.Hidden.Count} thing(s) in the way hidden");
+                Fact($"{t.enemyName}: at {take.Where}, {used.Count} renderer(s), {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {camDist:0.0} m away, fills {frac * 100f:0.0}%{(frac < MinFill ? " (small)" : frac > MaxFill ? " (large)" : "")}{(edge ? " (touches the edge)" : "")}, {take.Hidden.Count} thing(s) in the way hidden");
             }
 
-            const float MinFill = 0.10f;
+            const float MinFill = 0.20f, MaxFill = 0.45f, AimFill = 0.30f;
+
+            /// <summary>Monsters that fade with distance from the player (the Clay Surgeon sets its material's _AlphaCutoff from
+            /// it; its AI is stopped for the picture, so it would stay faded): every material that cuts away more than half is
+            /// set to show fully.</summary>
+            static void FullyVisible(List<Renderer> used, string name)
+            {
+                int n = 0;
+                foreach (var r in used)
+                {
+                    if (r == null) continue;
+                    try
+                    {
+                        foreach (var mat in r.materials)
+                            if (mat != null && mat.HasProperty("_AlphaCutoff") && mat.GetFloat("_AlphaCutoff") > 0.5f) { mat.SetFloat("_AlphaCutoff", 0f); n++; }
+                    }
+                    catch { }
+                }
+                if (n > 0 && name != null) Fact($"{name}: {n} faded material(s) set to show fully");
+            }
+
+            /// <summary>For a skip: every renderer under it, on or off, with its type, layer and size.</summary>
+            static string WhatItHas(GameObject root)
+            {
+                var all = root.GetComponentsInChildren<Renderer>(true);
+                if (all.Length == 0) return "no renderers at all; parts: " + string.Join(", ", root.GetComponentsInChildren<Component>(true).Where(c => c != null).Select(c => c.GetType().Name).Distinct().Take(25));
+                return string.Join("; ", all.Take(12).Select(r => $"{r.GetType().Name} \"{r.gameObject.name}\" {(r.enabled && r.gameObject.activeInHierarchy ? "on" : "off")} layer {LayerMask.LayerToName(r.gameObject.layer)} {r.bounds.size.magnitude:0.0} m{(r.sharedMaterials.All(x => x == null) ? " no material" : "")}")) + (all.Length > 12 ? $" (+{all.Length - 12} more)" : "");
+            }
 
             /// <summary>Renders the picture into take.Tex.</summary>
             static IEnumerator Grab(Take take, Camera c)
@@ -388,13 +429,23 @@ namespace ExterminationCrew
                 c.cullingMask = mask; hd.clearColorMode = clear; hd.backgroundColorHDR = bg;
                 var px = take.Tex.GetPixels32();
                 long n = 0; double sx = 0, sy = 0;
+                int x0 = Size, x1 = -1, y0 = Size, y1 = -1;
                 for (int i = 0; i < px.Length; i++)
                 {
                     var p = px[i];
-                    if (p.r > 5 || p.g > 5 || p.b > 5) { n++; sx += i % Size; sy += i / Size; }
+                    if (p.r > 5 || p.g > 5 || p.b > 5)
+                    {
+                        int x = i % Size, y = i / Size;
+                        n++; sx += x; sy += y;
+                        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    }
                 }
                 result[0] = px.Length > 0 ? (float)n / px.Length : 0f;
-                if (n > 0) { result[1] = (float)(sx / n + 0.5) / Size; result[2] = (float)(sy / n + 0.5) / Size; }
+                if (n > 0)
+                {
+                    result[1] = (float)(sx / n + 0.5) / Size; result[2] = (float)(sy / n + 0.5) / Size;
+                    if (result.Length >= 7) { result[3] = (float)x0 / (Size - 1); result[4] = (float)x1 / (Size - 1); result[5] = (float)y0 / (Size - 1); result[6] = (float)y1 / (Size - 1); }
+                }
             }
 
             static string NeedsHint(EnemyType t)
@@ -472,6 +523,21 @@ namespace ExterminationCrew
             /// when asked, for a monster that is only particles), never colliders, triggers, scan nodes, shadow-only parts, the
             /// radar dot or switched-off parts. Renderers on the Enemies layer win if there are any; a renderer more than 3 times
             /// the median distance from the root (a far child) is left out. The ones used are added to used.</summary>
+            /// <summary>A renderer's world bounds; for a skinned mesh its mesh's own bounds through its transform (renderer.bounds of
+            /// a skinned mesh can be far too big: run 3's 17 m baboon hawk).</summary>
+            static Bounds Tight(Renderer r)
+            {
+                if (r is SkinnedMeshRenderer sk && sk.sharedMesh != null)
+                {
+                    var mb = sk.sharedMesh.bounds; var m = sk.transform.localToWorldMatrix;
+                    var b = new Bounds(m.MultiplyPoint3x4(mb.center), Vector3.zero);
+                    for (int k = 0; k < 8; k++)
+                        b.Encapsulate(m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1))));
+                    return b;
+                }
+                return r.bounds;
+            }
+
             static bool Bounds(GameObject root, Camera eyes, bool particles, out Bounds b, List<Renderer> used)
             {
                 b = default;
@@ -484,18 +550,19 @@ namespace ExterminationCrew
                     if (!mesh && !(particles && (r.GetType().Name == "ParticleSystemRenderer" || r is SpriteRenderer || r is BillboardRenderer))) continue;
                     if (r.gameObject.layer == radar || (eyes.cullingMask & (1 << r.gameObject.layer)) == 0) continue;
                     if (r.GetComponent<ScanNodeProperties>() != null || r.sharedMaterials == null || r.sharedMaterials.All(m => m == null)) continue;
-                    if (r.bounds.size.sqrMagnitude < 1e-6f || r.bounds.size.magnitude > 200f) continue;
+                    var rb = Tight(r);
+                    if (rb.size.sqrMagnitude < 1e-6f || rb.size.magnitude > 200f) continue;
                     list.Add(r);
                 }
                 if (enemies >= 0 && list.Any(r => r.gameObject.layer == enemies)) list = list.Where(r => r.gameObject.layer == enemies).ToList();
                 if (list.Count > 2)
                 {
                     var at = root.transform.position;
-                    var ds = list.Select(r => Vector3.Distance(r.bounds.center, at)).OrderBy(x => x).ToList();
+                    var ds = list.Select(r => Vector3.Distance(Tight(r).center, at)).OrderBy(x => x).ToList();
                     float limit = 3f * Mathf.Max(0.5f, ds[ds.Count / 2]);
-                    list = list.Where(r => Vector3.Distance(r.bounds.center, at) <= limit).ToList();
+                    list = list.Where(r => Vector3.Distance(Tight(r).center, at) <= limit).ToList();
                 }
-                for (int i = 0; i < list.Count; i++) { if (i == 0) b = list[i].bounds; else b.Encapsulate(list[i].bounds); }
+                for (int i = 0; i < list.Count; i++) { if (i == 0) b = Tight(list[i]); else b.Encapsulate(Tight(list[i])); }
                 used?.AddRange(list);
                 return list.Count > 0;
             }
