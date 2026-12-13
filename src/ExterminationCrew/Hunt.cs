@@ -235,7 +235,7 @@ namespace ExterminationCrew
         {
             Now.Cleared = true;
             Now.Reward = Reward.Payout(DangerSum, Plugin.ClearRewardPerPoint.Value);
-            Reward.Pending += Now.Reward;
+            Reward.Add(Now.Reward, StartOfRound.Instance?.currentLevel);
             Plugin.Log.LogInfo($"Full clear: {killedCounted} monsters, danger sum {DangerSum} → payout {Now.Reward} ({Plugin.ClearRewardPerPoint.Value} a point; floor scrap today {FloorValue}); waiting at the Company: {Reward.Pending}");
             Api.RaiseCleared(Now.Reward);
             dirty = true;

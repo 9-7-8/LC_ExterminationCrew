@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.18
+- The full-clear reward comes as a dropship full of random scrap at the Company, picked by the cleared moon's own scrap chances, each piece worth what it normally is, added until it reaches the payout exactly (the last piece is trimmed). It may be a lot of pieces. Several clears before a Company visit come together. The log says "Full-clear delivery: P credits in N pieces (moon X's table)". Rewards added by other mods still come as Reward/RewardItems.
+
 ## 0.4.17
 - The full-clear reward pays for the monsters you had to clear: each one that counted is worth points by its tier (D 1, C 2, B 3, A 4, S 5), and the reward is the sum times 20 credits (new setting Reward/ClearRewardPerDangerPoint; the old ClearRewardPercent, a share of the floor scrap, does nothing now). A B moon cleared of about 14 monsters pays about 500, near what a day's floor scrap paid before; S moons pay more. Still delivered as scrap at the Company; kills still never pay by themselves.
 - Minus moons (a letter ending in "-", including the D- floor moons) spawn half as many monsters of tier D and up: easier to clear, smaller reward. Harmless (tier F) monsters are unchanged. The log says "Minus moon: D+ monsters halved".

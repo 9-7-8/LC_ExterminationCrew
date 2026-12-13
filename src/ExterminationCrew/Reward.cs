@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
@@ -13,7 +14,64 @@ namespace ExterminationCrew
     {
         internal static int Pending;
         static int aboard;
-        const string SaveKey = "ExterminationCrew_Reward";
+        const string SaveKey = "ExterminationCrew_Reward", MoonsKey = "ExterminationCrew_RewardMoons";
+
+        // ---------------- what the delivery is made of (0.4.18) ----------------
+        // Her words (2026-12-13): "The full clear reward should come in the form of a delivery the next time you get to the [Company]. A delivery
+        // ship comes filled with random scrap that adds up to whatever your full clear payout ends up being. This may end up being a lot of
+        // pieces of scrap, and that's okay. It should follow the chance table for scrap, just adding new scrap until it hits the full clear
+        // payout". Each full clear is owed on its own, with its moon's scrap table (recorded at the clear; by moon name in the save), and
+        // all that's owed comes on the next dropship at the Company. Credits added some other way (Api.AddReward, an older save) use
+        // Reward/RewardItems as the table.
+        internal class Owed { public int Credits; public string Moon; public List<(Item item, int rarity)> Table; }
+        internal static readonly List<Owed> Owing = new List<Owed>();
+        static readonly List<Owed> onBoard = new List<Owed>();
+
+        /// <summary>A full clear's payout, owed with the cleared moon's scrap table.</summary>
+        internal static void Add(int credits, SelectableLevel moon)
+        {
+            if (credits <= 0) return;
+            Pending += credits;
+            Owing.Add(new Owed { Credits = credits, Moon = moon != null ? moon.PlanetName : "", Table = TableOf(moon) });
+        }
+
+        /// <summary>A moon's scrap chance table: its spawnable scrap with rarity above 0 and a prefab.</summary>
+        internal static List<(Item, int)> TableOf(SelectableLevel moon)
+        {
+            var t = new List<(Item, int)>();
+            if (moon?.spawnableScrap == null) return t;
+            foreach (var s in moon.spawnableScrap)
+                if (s?.spawnableItem != null && s.spawnableItem.spawnPrefab != null && s.rarity > 0 && s.spawnableItem.maxValue > 0) t.Add((s.spawnableItem, s.rarity));
+            return t;
+        }
+
+        /// <summary>Reward/RewardItems as an even table, for credits with no moon.</summary>
+        static List<(Item, int)> Fallback()
+        {
+            var t = Names.Split(Plugin.RewardItems.Value).Select(Names.Item).Where(i => i != null).Select(i => (i, 1)).ToList();
+            if (t.Count == 0) t = new[] { "Gold bar", "Golden cup" }.Select(Names.Item).Where(i => i != null).Select(i => (i, 1)).ToList();
+            return t;
+        }
+
+        /// <summary>Pieces adding up to exactly <paramref name="total"/>: each picked by the table's weights, valued in its normal range times
+        /// the game's scrap multiplier (at least 1), added until the total is reached; the last one is trimmed to fit. No cap on the count
+        /// (a safety stop at 5000 puts the rest on the last piece).</summary>
+        internal static List<(Item item, int value)> Fill(int total, List<(Item item, int rarity)> table, float multiplier, System.Random rng)
+        {
+            var parts = new List<(Item, int)>();
+            if (total <= 0 || table == null || table.Count == 0) return parts;
+            int weight = table.Sum(x => x.rarity), sum = 0;
+            while (sum < total)
+            {
+                int r = rng.Next(weight), k = 0;
+                while (r >= table[k].rarity) { r -= table[k].rarity; k++; }
+                var it = table[k].item;
+                int v = Mathf.Max(1, (int)(rng.Next(it.minValue, Mathf.Max(it.minValue, it.maxValue) + 1) * multiplier));
+                if (sum + v > total || parts.Count == 4999) v = total - sum;
+                parts.Add((it, v)); sum += v;
+            }
+            return parts;
+        }
 
         internal static bool AtCompany => StartOfRound.Instance?.currentLevel != null && StartOfRound.Instance.currentLevel.sceneName == "CompanyBuilding";
 
@@ -25,6 +83,16 @@ namespace ExterminationCrew
             {
                 string file = GameNetworkManager.Instance?.currentSaveFileName;
                 if (!string.IsNullOrEmpty(file) && ES3.KeyExists(SaveKey, file)) Pending = ES3.Load(SaveKey, file, 0);
+                Owing.Clear(); onBoard.Clear();
+                if (!string.IsNullOrEmpty(file) && ES3.KeyExists(MoonsKey, file))
+                    foreach (var part in (ES3.Load(MoonsKey, file, "") ?? "").Split('\n'))
+                    {
+                        int at = part.IndexOf('@');
+                        if (at <= 0 || !int.TryParse(part.Substring(0, at), out int c) || c <= 0) continue;
+                        string moon = part.Substring(at + 1);
+                        var level = StartOfRound.Instance?.levels?.FirstOrDefault(l => l != null && l.PlanetName == moon);
+                        Owing.Add(new Owed { Credits = c, Moon = moon, Table = TableOf(level) });
+                    }
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't read the waiting reward from the save: " + e.Message); }
             if (Pending > 0) Plugin.Log.LogInfo($"A ${Pending} reward waits at the Company");
@@ -34,13 +102,17 @@ namespace ExterminationCrew
         static void Save(GameNetworkManager __instance)
         {
             if (!Hunt.IsServer || StartOfRound.Instance == null || !StartOfRound.Instance.inShipPhase) return;
-            try { ES3.Save(SaveKey, Pending + aboard, __instance.currentSaveFileName); }
+            try
+            {
+                ES3.Save(SaveKey, Pending + aboard, __instance.currentSaveFileName);
+                ES3.Save(MoonsKey, string.Join("\n", Owing.Concat(onBoard).Select(o => $"{o.Credits}@{o.Moon}")), __instance.currentSaveFileName);
+            }
             catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't save the waiting reward: " + e.Message); }
         }
 
         /// <summary>Fired: the reward goes with everything else.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.ResetShip))]
-        static void Fired() { if (Hunt.IsServer) { Pending = 0; aboard = 0; } }
+        static void Fired() { if (Hunt.IsServer) { Pending = 0; aboard = 0; Owing.Clear(); onBoard.Clear(); } }
 
         /// <summary>The game only sends the dropship for its own orders. With only the reward waiting at the Company, run the
         /// same timer (20 s for the first order, otherwise 40 s).</summary>
@@ -61,6 +133,7 @@ namespace ExterminationCrew
         {
             if (!Hunt.IsServer || !AtCompany || Pending <= 0) return;
             aboard += Pending; Pending = 0;
+            onBoard.AddRange(Owing); Owing.Clear();
             Plugin.Log.LogInfo($"The reward (${aboard}) is on the dropship");
         }
 
@@ -71,22 +144,39 @@ namespace ExterminationCrew
         static void Opened(ItemDropship __instance, bool __state)
         {
             if (!__state || !Hunt.IsServer || aboard <= 0) return;
-            var parts = Split(aboard);
             var spots = __instance.itemSpawnPositions;
             var parent = __instance.playersManager.propsContainer;
+            float mult = RoundManager.Instance != null ? RoundManager.Instance.scrapValueMultiplier : 0.4f;
+            var rng = new System.Random(System.Environment.TickCount);
+            // each full clear with its own moon's table; anything else owed (no moon) with Reward/RewardItems
+            var owed = onBoard.ToList();
+            if (owed.Sum(o => o.Credits) > aboard) owed.Clear();   // the waiting credits were changed some other way: all of it by RewardItems
+            int rest = aboard - owed.Sum(o => o.Credits);
+            if (rest > 0) owed.Add(new Owed { Credits = rest, Moon = "", Table = null });
             int put = 0, worth = 0;
-            foreach (int v in parts)
+            foreach (var o in owed)
             {
-                var item = Drops.Pick(Plugin.RewardItems.Value) ?? Drops.Pick("Gold bar, Golden cup");
-                if (item == null) break;
-                var g = Drops.Spawn(item, spots[put++ % spots.Length].position, parent, false, v, false);
-                if (g == null) continue;
-                g.GetComponent<Unity.Netcode.NetworkObject>().TrySetParent(parent);
-                worth += v;
+                var table = o.Table != null && o.Table.Count > 0 ? o.Table : Fallback();
+                var parts = Fill(o.Credits, table, mult, rng);
+                int n = 0, got = 0;
+                foreach (var (item, v) in parts)
+                {
+                    // every piece goes in: around the dropship's own item spots, a little apart so they can be picked up
+                    var at = Names.Jitter(spots[put % spots.Length].position, Mathf.Min(0.6f, 0.15f * (put / spots.Length)));
+                    put++;
+                    var g = Drops.Spawn(item, at, parent, false, v, false);
+                    if (g == null) continue;
+                    g.GetComponent<Unity.Netcode.NetworkObject>().TrySetParent(parent);
+                    n++; got += v;
+                }
+                worth += got;
+                string from = o.Table != null && o.Table.Count > 0 ? $"moon {o.Moon}'s table" : "Reward/RewardItems";
+                Plugin.Log.LogInfo($"Full-clear delivery: {got} credits in {n} pieces ({from})" + (got != o.Credits ? $"; {o.Credits - got} couldn't be made" : ""));
             }
             Plugin.Log.LogInfo($"The dropship brought the reward: {put} pieces of scrap worth {worth}");
+            onBoard.Clear();
             aboard -= worth;
-            if (aboard > 0) { Pending += aboard; aboard = 0; }   // whatever couldn't be made waits for the next dropship
+            if (aboard > 0) { Pending += aboard; aboard = 0; }   // whatever couldn't be made waits for the next dropship (with RewardItems)
             Api.RaiseDelivered(worth);
         }
 
@@ -95,6 +185,7 @@ namespace ExterminationCrew
         {
             if (!Hunt.IsServer || aboard <= 0) return;
             Pending += aboard; aboard = 0;
+            Owing.InsertRange(0, onBoard); onBoard.Clear();
             Plugin.Log.LogInfo($"The dropship left with the reward still on it; it comes back next time (${Pending})");
         }
 
@@ -118,17 +209,5 @@ namespace ExterminationCrew
 
         /// <summary>The full-clear payout for a danger sum.</summary>
         internal static int Payout(int dangerSum, int perPoint) => Mathf.Max(0, dangerSum) * Mathf.Max(0, perPoint);
-
-        /// <summary>A few pieces, about 150 each, at most 12.</summary>
-        internal static List<int> Split(int total)
-        {
-            var parts = new List<int>();
-            if (total <= 0) return parts;
-            int n = Mathf.Clamp(Mathf.CeilToInt(total / 150f), 1, 12);
-            int each = total / n;
-            for (int i = 0; i < n; i++) parts.Add(each);
-            parts[0] += total - each * n;
-            return parts;
-        }
     }
 }

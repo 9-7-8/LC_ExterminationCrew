@@ -965,7 +965,7 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(3f);
                 var came = Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g)).ToList();
                 Fact("delivered: " + string.Join(", ", came.Select(g => $"{g.itemProperties.itemName} {g.scrapValue}")));
-                Check(came.Count == Reward.Split(400).Count && came.Sum(g => g.scrapValue) == 400, "it brings scrap worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)}");
+                Check(came.Count > 0 && came.Sum(g => g.scrapValue) == 400, "it brings scrap worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)}");
                 Check(came.All(g => Names.Split(Plugin.RewardItems.Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName))), "all from the reward list");
                 Check(Reward.Pending == 0, "nothing waits any more", Reward.Pending.ToString());
                 if (came.Count > 0)

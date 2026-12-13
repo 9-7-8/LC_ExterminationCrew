@@ -13,8 +13,8 @@ to the Company.
 - **Less free loot.** Only half the usual scrap lies on the floor (you choose), so kills make up the rest.
 - **A moon you can actually clear.** Monsters stop spawning at 10 PM (you choose, per moon if you like), and the day's
   spawns start a little earlier to match. Kill everything that's left and the moon is **cleared**.
-- **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as
-  treasure, brought down by the dropship the next time you land at the Company. Minus moons (A-, D-) spawn half the dangerous
+- **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as a
+  dropship full of the cleared moon's own kind of scrap the next time you land at the Company. Minus moons (A-, D-) spawn half the dangerous
   monsters: easier to clear, smaller reward. It's saved with your game.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".

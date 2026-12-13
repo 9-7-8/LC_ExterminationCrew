@@ -207,7 +207,13 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   `Full clear: N monsters, danger sum S → payout P`. Kills still never pay by themselves; only the full clear adds this.
 - `ItemDropship.Update` (postfix): at the Company, with a reward waiting and no store order, the same timer the game uses
   for its own orders. `LandShipOnServer`, `OpenShipDoorsOnServer`, `ShipLeave` (postfixes): the reward goes aboard,
-  comes out as a few pieces of the reward items (about 150 each, at most 12), or waits for the next dropship.
+  comes out as scrap, or waits for the next dropship. Since 0.4.18 (the owner: "A delivery ship comes filled with random scrap that adds
+  up to whatever your full clear payout ends up being ... It should follow the chance table for scrap, just adding new scrap until it hits
+  the full clear payout"): each full clear is owed with the cleared moon's scrap table (`spawnableScrap` rarities, recorded at the clear,
+  saved by moon name under `ExterminationCrew_RewardMoons`); several clears before a Company visit come on one dropship. For each, pieces
+  are picked by the table's weights, each valued in its own range × the game's scrap multiplier, until the total is reached; the last
+  piece is trimmed so the sum is exact. No cap on the count: pieces are spread around the dropship's item spots. Credits with no moon
+  (`Api.AddReward`, an older save) use `Reward/RewardItems`. Logged per clear: `Full-clear delivery: P credits in N pieces (moon X's table)`.
 - `GameNetworkManager.SaveGame` (postfix, in orbit): the waiting reward is saved in the save file (`ExterminationCrew_Reward`).
   `StartOfRound.ResetShip` (postfix): fired, it's gone.
 
