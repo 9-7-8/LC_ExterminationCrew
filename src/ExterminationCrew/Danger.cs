@@ -337,7 +337,20 @@ namespace ExterminationCrew
         /// <summary>How big a moon's day is, from things that don't depend on its monsters (her note 2026-12-12: using the monster lists
         /// would be a circular dependency, since the tiers come from the letters): its average scrap value for the day, times
         /// (1 + half its interior size), and its own author's letter to break ties.</summary>
-        static float Ease(SelectableLevel l) => (l.minTotalScrapValue + l.maxTotalScrapValue) * 0.5f * (1f + 0.5f * Mathf.Max(0f, l.factorySizeMultiplier));
+        static float Ease(SelectableLevel l) => ScrapForDay(l) * (1f + 0.5f * Mathf.Max(0f, l.factorySizeMultiplier));
+
+        /// <summary>The moon's scrap for a day: its own total-value range; a moon that leaves those at 0 (38 Crest, D24 run 2026-12-12) is
+        /// estimated from its scrap count and its scrap list (rarity-weighted average item value, times the game's 0.4).</summary>
+        static float ScrapForDay(SelectableLevel l)
+        {
+            float own = (l.minTotalScrapValue + l.maxTotalScrapValue) * 0.5f;
+            if (own > 0f || l.spawnableScrap == null) return own;
+            float w = 0f, v = 0f;
+            foreach (var s in l.spawnableScrap)
+                if (s?.spawnableItem != null && s.rarity > 0) { w += s.rarity; v += s.rarity * (s.spawnableItem.minValue + s.spawnableItem.maxValue) * 0.5f; }
+            if (w <= 0f) return 0f;
+            return (l.minScrap + l.maxScrap) * 0.5f * (v / w) * 0.4f;
+        }
 
         /// <summary>Moon letters (her answer 2026-12-12, D23 night): "Have extermination crew distribute the moons evenly, keeping vanilla moons
         /// pinned to their vanilla values, and then trying to distribute modded moons, starting with easier levels first. It should probably

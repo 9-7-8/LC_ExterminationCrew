@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.13
+- Moon letters: a moon that leaves its scrap totals at 0 (38 Crest showed "scrap 0" and ranked D) is now judged by an estimate from its scrap count and scrap list (rarity-weighted average value, times the game's 0.4), so it lands where its scrap puts it.
+
 ## 0.4.12
 - No daily limit on monsters: the cap per kind per day from 0.4.11 (Bodies/HarmlessFullPerDay, bodies and drops worth 1 after 3 kills) is gone. Every harmless monster's body is worth 4-10 and its drop 2-6, however many are killed. An old HarmlessFullPerDay line left in a settings file does nothing.
 
