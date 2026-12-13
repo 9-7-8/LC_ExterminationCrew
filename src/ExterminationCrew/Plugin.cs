@@ -11,6 +11,8 @@ namespace ExterminationCrew
     /// monster on a moon gets a reward about the moon's scrap value again, delivered by dropship at the Company.
     /// The host runs the hunt; everyone sees the counts on the terminal (<c>monsters</c>) and at the end of the day.</summary>
     [BepInPlugin(Guid, Name, Version)]
+    // 0.4.23: the full-clear reward comes as Silver Bars' bars (hard dependency)
+    [BepInDependency(SilverBars.Plugin.Guid)]
     [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(CrewExpendableWeapons.Guid, BepInDependency.DependencyFlags.SoftDependency)]
@@ -21,12 +23,12 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.22";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.23";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay, TiersByTime;
-        internal static ConfigEntry<int> PiecesPerDrop, LastSpawnHour, ClearRewardPerPoint;
+        internal static ConfigEntry<int> LastSpawnHour, ClearRewardPerPoint;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
         internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters, MoonLetterRule, MoonLetterOverrides, TrapList, NotTrapList;
         internal static ConfigEntry<int> EarlyMonstersEach, EarlyMonstersChance;
@@ -122,11 +124,8 @@ namespace ExterminationCrew
                 "Kill every monster on a moon and the crew earns a reward for the monsters it had to clear: each one that counted is worth danger points by its tier (D = 1, C = 2, B = 3, A = 4, S = 5), and the reward is the sum times this many credits. It arrives as vanilla scrap by dropship the next time you land at the Company. Kills don't pay by themselves; this is the only reward. 0 = no reward. The host's setting counts.",
                 new AcceptableValueRange<int>(0, 500)));
             // 0.4.22 (the owner, 2026-12-13: "We can also do multiple scrap deliveries, if necessary")
-            PiecesPerDrop = Config.Bind("Reward", "PiecesPerDrop", 20, new ConfigDescription(
-                "The most pieces of the full-clear reward one dropship brings. A bigger reward comes in several drops, one after the other while you're at the Company; what hasn't come when the ship leaves comes on the next visit. Everyone sees a message when the last drop is out. The host's setting counts.",
-                new AcceptableValueRange<int>(5, 200)));
             RewardItems = Config.Bind("Reward", "RewardItems", "Gold bar, Golden cup, Fancy lamp, Painting, Ring, Perfume bottle",
-                "Which vanilla scrap the reward comes as (the reward is split between a few of them).");
+                "Unused since 0.4.23: the reward comes as Silver Bars' silver bars (bars per drop: Silver Bars' Delivery/PiecesPerDrop). Kept so older settings files still read.");
 
             NoDrop = Config.Bind("Drops", "NoDrop", "Dingu, TourBus, SparkTower, Duck",
                 "Monsters that drop nothing (pets and hazards).");
@@ -196,7 +195,7 @@ namespace ExterminationCrew
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Counting/Traps", "Counting/NotTraps", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
-                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint", "Reward/PiecesPerDrop",
+                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
@@ -207,6 +206,7 @@ namespace ExterminationCrew
                 "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
                 "Punching/EmptyHandPunch", "Punching/PunchDamage", "Punching/PunchTime", "Punching/StunSecondsPerLevel", "Punching/KnockbackMetresPerLevel");
             LobbyCompat.TryRegister(Logger);
+            SilverBars.Api.Delivered += Api.RaiseDelivered;   // 0.4.23: the delivery is Silver Bars'
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
             harmony.PatchAll(typeof(HitMarkers));
@@ -233,7 +233,6 @@ namespace ExterminationCrew
             ReloadTest.Start(go);
             ShotsTest.Start(go);
             MoonsTest.Start(go);
-            DeliveryTest.Start(go);
 #endif
             Log.LogInfo($"{Name} {Version} loaded{(On ? "" : "; it's turned off in the settings")}");
         }

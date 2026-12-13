@@ -265,7 +265,6 @@ namespace ExterminationCrew
                 Now = new Tally();
                 msg.RegisterNamedMessageHandler(StateMsg, (_, r) => Got(Read(r)));
                 msg.RegisterNamedMessageHandler(ValueMsg, (_, r) => Values.Got(r));
-                msg.RegisterNamedMessageHandler(Reward.ThanksMsg, (_, r) => Reward.GotThanks(r));
                 Bodies.Hook(false);
             }
         }
@@ -274,7 +273,7 @@ namespace ExterminationCrew
         static void Unhook()
         {
             var msg = NetworkManager.Singleton?.CustomMessagingManager;
-            if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg, Reward.ThanksMsg }) msg.UnregisterNamedMessageHandler(m);
+            if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg }) msg.UnregisterNamedMessageHandler(m);
             Bodies.Unhook();
             hooked = false; tracked.Clear(); active = false; Now = new Tally();
         }

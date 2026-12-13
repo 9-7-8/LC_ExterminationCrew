@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.23
+- The full-clear reward now comes as silver bars from the new Silver Bars mod (required): $10,000, $1,000, $100, $10 and $1 bars, the largest that fit (3000 is three $1,000 bars). A bar always keeps its value, and Extermination Crew no longer touches any other item's value (0.4.22's re-check is gone). Big rewards still come in several drops with the thank-you first and a "Delivered" message at the end; the bars per drop are now Silver Bars' Delivery/PiecesPerDrop (EC's Reward/PiecesPerDrop is gone, Reward/RewardItems is unused). A reward an older version still owed is moved over once when the save loads.
+- The moons page with DawnLib: Outpost 31, Asteroid-13 and Secret Labs (which DawnLib shows as "Outpost", "Asteroid", "SecretLabs") are now under their tier headings instead of in a block after S TIER.
+
 ## 0.4.22
 - A big full-clear reward comes in several dropship runs, at most 20 pieces each (new setting Reward/PiecesPerDrop), and the pieces come out a few at a time, so the game no longer freezes for seconds when a large reward lands. The dropship comes back for the rest while you're at the Company; whatever hasn't come when the ship leaves comes on the next visit, nothing is lost. The thank-you comes with the first drop, and when the last one is out everyone sees "Delivered: N pieces worth $P".
 - The reward's pieces keep exactly the values they were given (a pack's reward of 3000 lay on the ground worth 2905): any piece whose value changes after it lands gets its value back, and the log names it.

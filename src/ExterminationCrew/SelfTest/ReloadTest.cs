@@ -146,7 +146,8 @@ namespace ExterminationCrew
 
                 // Ship Inventory: one body stored, as its chute stores it (the item's data into the list, the item removed)
                 Rec stored = default;
-                if (toStore != null)
+                bool storing = toStore != null;   // 0.4.23: the stored body is destroyed below, so "toStore != null" is false after it (Unity's null)
+                if (storing)
                 {
                     stored = Of(toStore);
                     bool ok = siu.Store(toStore);
@@ -205,10 +206,18 @@ namespace ExterminationCrew
                 }
                 Check(after.All(a => a.Kind != 0 && Kinds.Get(a.Kind) != null && a.Name == MonsterBody.BodyName(Kinds.Get(a.Kind))), "each reloaded body wears its kind's name", Show(after));
                 var bodies = Loose();
-                Check(bodies.All(b => b.isInShipRoom && b.isInElevator && !b.isInFactory), "reloaded bodies are marked as in the ship", $"{bodies.Count} bodies");
+                // 0.4.23: the game's own load (and DawnLib's, which replaces it) sets isInElevator and isInShipRoom and parents to the
+                // elevator, but leaves isInFactory at its default (true) for every item, vanilla ones too; so isInFactory is only a FACT
+                string Flags(MonsterBody b) => $"{b.itemProperties?.itemName}: isInShipRoom {b.isInShipRoom}, isInElevator {b.isInElevator}, isInFactory {b.isInFactory}, parent {(b.transform.parent != null ? b.transform.parent.name : "none")}, at {b.transform.position}";
+                foreach (var b in bodies) Fact("reloaded body = " + Flags(b));
+                var unflagged = bodies.Where(b => !b.isInShipRoom || !b.isInElevator || b.transform.parent != sor.elevatorTransform).ToList();
+                Check(bodies.Count > 0 && unflagged.Count == 0, "reloaded bodies are marked as in the ship",
+                    unflagged.Count == 0 ? $"{bodies.Count} bodies: in the ship room and the elevator, parented to it" : string.Join("; ", unflagged.Select(Flags)));
+                var anyItem = Object.FindObjectsOfType<GrabbableObject>().FirstOrDefault(g => g != null && !(g is MonsterBody) && g.isInShipRoom && !g.isHeld);
+                if (anyItem != null) Fact($"a non-body ship item for comparison = {anyItem.itemProperties?.itemName}: isInFactory {anyItem.isInFactory}");
 
                 // Ship Inventory (soft): the stored body is in the list it read back from the save, and comes out as itself
-                if (siu != null && toStore != null)
+                if (siu != null && storing)
                 {
                     bool has = siu.Has(stored, out object entry);
                     Item item = has ? siu.ItemOf(entry) : null;
@@ -230,6 +239,7 @@ namespace ExterminationCrew
                     else Fact("Ship Inventory: no chute in the ship; taking the body out was not tried");
                 }
                 else if (siu == null) Fact("Ship Inventory isn't loaded: its check is skipped");
+                else Fact("Ship Inventory: no body was stored before the save, so taking one out was not tried");
 
                 Result();
             }

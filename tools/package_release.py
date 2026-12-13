@@ -16,8 +16,8 @@ manifest = {
     "name": "Extermination_Crew",
     "version_number": version,
     "website_url": "https://github.com/9-7-8/LC_ExterminationCrew",
-    "description": "Hunt monsters for scrap: every kill drops vanilla scrap, half the floor scrap, monsters stop spawning at 10 PM, and a crew that clears a moon gets a reward by dropship at the Company. Terminal count, API.",
-    "dependencies": ["BepInEx-BepInExPack-5.4.2305"],
+    "description": "Hunt monsters for scrap: every kill drops vanilla scrap, half the floor scrap, monsters stop spawning at 10 PM, and a crew that clears a moon gets a reward in silver bars by dropship at the Company. Terminal count, API.",
+    "dependencies": ["BepInEx-BepInExPack-5.4.2305", "9_7_8-Silver_Bars-0.1.0"],
 }
 assert len(manifest["description"]) <= 250, len(manifest["description"])
 

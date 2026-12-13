@@ -44,8 +44,9 @@ namespace ExterminationCrew
         public static void AlwaysCount(string enemyName) => alwaysCount.Add(Names.Norm(enemyName));
         /// <summary>Count this monster as killable even though its enemyType.canDie is false (it has its own way to die).</summary>
         public static void Killable(string enemyName) => killable.Add(Names.Norm(enemyName));
-        /// <summary>Add to the reward waiting at the Company.</summary>
-        public static void AddReward(int credits) { if (credits > 0) Reward.Pending += credits; }
+        /// <summary>Host: add to the full-clear reward waiting at the Company (since 0.4.23 it comes as Silver Bars' bars, under the reason
+        /// "full clear"; for your own payouts call SilverBars.Api.DeliverAtCompany directly).</summary>
+        public static void AddReward(int credits) => Reward.Add(credits, null);
 
         // ---------------- events ----------------
         /// <summary>A monster died (host). Bool: it counted towards clearing the moon.</summary>
@@ -56,7 +57,8 @@ namespace ExterminationCrew
         public static event Action<EnemyAI, GrabbableObject> BodyLeft;
         /// <summary>The crew cleared the moon (host). Int: the reward added.</summary>
         public static event Action<int> MoonClearedEvent;
-        /// <summary>The dropship brought the reward at the Company (host). Int: what it was worth.</summary>
+        /// <summary>A drop of a Silver Bars delivery at the Company came out (host; since 0.4.23 this is SilverBars.Api.Delivered, for any
+        /// mod's delivery). Int: what it was worth.</summary>
         public static event Action<int> RewardDelivered;
 
         static readonly Dictionary<string, int> tiers = new Dictionary<string, int>();

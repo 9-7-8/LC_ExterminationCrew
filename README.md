@@ -9,6 +9,8 @@ every monster killable and gives them health bars), but it works in an otherwise
 
 Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hunt; the host's settings count.
 
+Hard dependency since 0.4.23: [Silver Bars](https://github.com/9-7-8/LC_SilverBars) 0.1.0 (`nine78.silverbars`), which delivers the full-clear reward.
+
 ## What it does
 
 | Part | Default | Settings |
@@ -21,7 +23,7 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 | **Early monsters.** On each day, with a chance, inside monsters of the lowest danger tier (D) come out of the vents in the first in-game hour, each picked separately by the moon's own weights, so there is something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 3, 100%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
 | **More weapons on Crew Expendable's bodies.** With Crew Expendable 0.3.0 or later, its dead crews carry weapons this many times as often, through its public API, so a facility usually has one to find. | x3 | `Other mods/CrewExpendableWeapons` |
 | **Punching (with Lethal Hands).** An empty hand and a left click always punches, no need to square up first (J still does). A punch does a quarter of a shovel's damage (5 to a player) every 0.39 s, half a shovel's swing; fractions carry over, and punches count for monster health, hit markers and kill credit like any weapon. With Company R&D, four research projects (Offense, no cap): Knuckle Dusters (+ the base damage a level), Quick Hands (time between punches x0.8 a level), Stunning Blows (0.5 s stun a level) and Heavy Hitter (1 m knockback a level). Without Company R&D, fists stay at their base. | on; 0.25 of a shovel; 0.5 of its swing | `Punching/EmptyHandPunch`, `Punching/PunchDamage`, `Punching/PunchTime`, `Punching/StunSecondsPerLevel`, `Punching/KnockbackMetresPerLevel` |
-| **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward for the monsters cleared (since 0.4.17: danger points D 1, C 2, B 3, A 4, S 5 for each monster that counted, times the per-point value), delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 20 a point | `Reward/ClearRewardPerDangerPoint`, `Reward/RewardItems` |
+| **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward for the monsters cleared (since 0.4.17: danger points D 1, C 2, B 3, A 4, S 5 for each monster that counted, times the per-point value), delivered as silver bars ([Silver Bars](https://github.com/9-7-8/LC_SilverBars), a required mod since 0.4.23) by the store dropship at the next Company landing. Saved with the game. | 20 a point | `Reward/ClearRewardPerDangerPoint`; bars per drop: Silver Bars' `Delivery/PiecesPerDrop` |
 | **What counts.** Not on the never-count list, able to hurt a player (read from the monster's code), and killable (`canDie`, read live). | circuit bees and mask hornets never count | `Counting/NeverCount`, `Counting/AlwaysCount` |
 | **Traps are not monsters (0.4.20).** A mob that can't move at all (it only turns, shoots or reaches from where it was placed) is a trap: it never counts, has no danger tier, spawns outside the tiered pass (like tier F) and leaves no drop or body. Found from `"trap": true` in monsters.json or the monster table, or its AI class (`Traps.cs`). Since 0.4.22 also Cadaver Growths and assimilated growths (they spread, cleared with weed killer: the owner's call). | Vile Vending Machine, Spark Tower, Tour Bus, Cadaver Growths, Don't Touch Me, the Doctor's brain | `Counting/Traps`, `Counting/NotTraps` |
 | **`monsters` on the terminal.** Killed today, left, whether more can come, the clear, and any reward waiting. Listed on the OTHER page. | | |
@@ -226,13 +228,18 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   first drop; after the last, everyone gets the tip "Delivered: N pieces worth $P[, in D drops]." (5 s after a one-drop thank-you).
   Values are final: 2 frames, 0.5 s and 2 s after each drop, any piece not worth what it was given is set again (`Values.Set`, synced)
   and logged `Full-clear delivery: <item> was set to v but is worth X now; set to v again`.
-- Delivery test (Debug only, `--ec-delivery-test`, `SelfTest/DeliveryTest.cs`, lines `ECD ...`): as host in orbit it owes 3000 on
-  Experimentation's table through `Reward.Add` (a real clear's path); after the harness lands at the Company it checks the dropship comes,
-  the pieces match the log lines and add up exactly, each is grabbable, resting on the ground within 3 m of a drop spot, frame times while it
-  comes out (FAIL over 250 ms), the thank-you text, a grab through `PlayerControllerB.BeginGrabObject`, and, back in orbit, nothing owed in
-  memory or in the save.
-- `GameNetworkManager.SaveGame` (postfix, in orbit): the waiting reward is saved in the save file (`ExterminationCrew_Reward`).
-  `StartOfRound.ResetShip` (postfix): fired, it's gone.
+- **Since 0.4.23 all of the above is Silver Bars'** (the owner: "EC preventing other mods from changing scrap values is a problem. Let's
+  instead have EC create a new scrap item, silver bars", then "let's [put] silver bars into their own small mod and make them a dependency
+  of EC", and "a public method to get bars delivered to the company, so other mods don't have to handle that either"). The reward is
+  silver bars only, split largest first (3000 = 3 × $1,000), and EC never changes another mod's item values (0.4.22's re-check of the
+  pieces' values is gone). `Reward.Add` calls `SilverBars.Api.DeliverAtCompany(payout, "full clear", "Full-clear reward", "Thank you for
+  clearing X!")`; the moons in the thank-you are those cleared since the reward last all came (saved as `ExterminationCrew_ClearedMoons`).
+  Silver Bars keeps the queue in the save, sends the dropship, splits big rewards into drops of `Delivery/PiecesPerDrop` (20), shows the
+  thank-you on the first drop and "Delivered: N bars worth $P, in D drops." after the last. An older save's `ExterminationCrew_Reward` (and
+  `_RewardMoons`) is moved into Silver Bars' queue once, at load, and the old keys deleted. `Reward/RewardItems` is unused. The moon
+  scrap tables recorded at a clear (0.4.18) are no longer needed. `Api.RewardDelivered` is `SilverBars.Api.Delivered`. The delivery test is
+  Silver Bars' `--sb-delivery-test` now; EC's own tests check that a clear owes the right amount under "full clear" and that it is in Silver
+  Bars' save, and the Company test owes $400 and gets 4 × $100 bars.
 
 ### Everyone's screen
 - The moons page by tier (0.4.14, `Terminal/MoonListByTier`, on; `MoonList.cs`): the moons are listed under a heading per danger letter
@@ -254,6 +261,11 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   lines between the moons that aren't moons, such as another mod's group names, go; unmatched `* ` lines follow the tiers). DawnLib
   0.9.27 needs this: its MonoMod hook on `Terminal.TextPostProcess` (`MoonRegistrationHandler.DynamicMoonCatalogue`) replaces the whole
   moons page with its own, so neither LethalLevelLoader's catalogue (with our tiers) nor its sort footer reaches the screen.
+  Since 0.4.23 (`MoonList.Match`): DawnLib prints short names ("* Outpost", "* Asteroid (Foggy)", "* SecretLabs (Stormy)"), so a line that
+  isn't a moon's full name is matched by letters only (`MoonList.Key`: digits, number suffixes, spaces, dashes and case ignored), on the
+  longest start of the line before a "(" or "[": "Outpost 31", "Asteroid-13" and "Secret Labs" (and LethalLevelLoader's
+  NumberlessPlanetName) match. 0.4.21's moons test was 21/22 because these three fell into the block after S TIER; the test now matches the
+  same way.
 - Moons test (Debug only, `--ec-moons-test`, `SelfTest/MoonsTest.cs`, lines `ECM ...`): as host in orbit, checks the moon-letter and
   monster-source lines were logged, types `moons` (headings in order, none empty, none below D, each moon once under its shown letter, moons that
   were below D showing D- (with LethalLevelLoader's `preview difficulty`, put back after), the Company in the header), `sort price` / `sort none` (LethalLevelLoader's list, then the headings back), `route <moon>` for 3 moons then `deny`

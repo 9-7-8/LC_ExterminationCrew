@@ -877,11 +877,10 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(4f);
                 GameNetworkManager.Instance.SaveGame();
                 yield return new WaitForSeconds(1f);
-                int saved = ES3.Load("ExterminationCrew_Reward", GameNetworkManager.Instance.currentSaveFileName, -1);
-                Check(saved == Reward.Pending && saved > 0, "the waiting reward is in the save", $"saved {saved}, waiting {Reward.Pending}");
-                Reward.Pending = 0;
-                Reward.Load();
-                Check(Reward.Pending == saved, "and read back from it", Reward.Pending.ToString());
+                // 0.4.23: owed in Silver Bars' queue, saved under its key
+                string saved = ES3.KeyExists("SilverBars_Owed", GameNetworkManager.Instance.currentSaveFileName) ? ES3.Load("SilverBars_Owed", GameNetworkManager.Instance.currentSaveFileName, "") : "";
+                Check(Reward.Pending > 0 && saved.Contains(Reward.Reason), "the waiting reward is in Silver Bars' save", $"owed {Reward.Pending}, saved \"{saved.Replace('\u001f', '|').Replace('\u001e', ';')}\"");
+                Check(!ES3.KeyExists("ExterminationCrew_Reward", GameNetworkManager.Instance.currentSaveFileName), "nothing under the old key");
                 Fact($"done: passed {passes}, failed {fails}");
                 Write();
             }
@@ -952,7 +951,7 @@ namespace ExterminationCrew
             IEnumerator Company()
             {
                 yield return new WaitForSeconds(3f);
-                Reward.Pending = 400;
+                SilverBars.Api.DeliverAtCompany(400, Reward.Reason, Reward.Header, null);
                 Fact("a $400 reward is waiting; the dropship should come within about 20 seconds");
                 var ship = Object.FindObjectOfType<ItemDropship>();
                 Check(ship != null, "the Company has a dropship");
@@ -965,8 +964,8 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(3f);
                 var came = Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g)).ToList();
                 Fact("delivered: " + string.Join(", ", came.Select(g => $"{g.itemProperties.itemName} {g.scrapValue}")));
-                Check(came.Count > 0 && came.Sum(g => g.scrapValue) == 400, "it brings scrap worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)}");
-                Check(came.All(g => Names.Split(Plugin.RewardItems.Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName))), "all from the reward list");
+                Check(came.Count == 4 && came.Sum(g => g.scrapValue) == 400, "it brings bars worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)} (4 x $100 expected)");
+                Check(came.All(SilverBars.Api.IsSilverBar), "all silver bars");
                 Check(Reward.Pending == 0, "nothing waits any more", Reward.Pending.ToString());
                 if (came.Count > 0)
                 {

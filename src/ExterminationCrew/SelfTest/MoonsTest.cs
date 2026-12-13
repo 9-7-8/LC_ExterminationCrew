@@ -152,16 +152,9 @@ namespace ExterminationCrew
                 int pts = 2 * Reward.TierPoints(0) + 3 * Reward.TierPoints(1) + 2 * Reward.TierPoints(2) + Reward.TierPoints(4);
                 Check(pts == 19 && Reward.TierPoints(-2) == 1 && Reward.TierPoints(-1) == 1 && Reward.Payout(pts, 20) == 380 && Reward.Payout(pts, 0) == 0,
                     "payout_formula", $"19 points -> {pts}; x20 = {Reward.Payout(pts, 20)} (want 380); setting now {Plugin.ClearRewardPerPoint.Value} a point");
-                // the delivery (0.4.18): pieces by the table's weights, normal values x the multiplier, the last trimmed, the sum exact
-                var a = ScriptableObject.CreateInstance<Item>(); a.itemName = "test A"; a.minValue = 30; a.maxValue = 90;
-                var b = ScriptableObject.CreateInstance<Item>(); b.itemName = "test B"; b.minValue = 200; b.maxValue = 400;
-                var table = new List<(Item, int)> { (a, 90), (b, 10) };
-                var fill = Reward.Fill(5000, table, 0.4f, new System.Random(1234));
-                int na = fill.Count(x => x.item == a);
-                bool inRange = fill.Take(fill.Count - 1).All(x => x.value >= (int)(x.item.minValue * 0.4f) && x.value <= (int)(x.item.maxValue * 0.4f));
-                Check(fill.Sum(x => x.value) == 5000 && inRange && na > fill.Count / 2 && fill.Count > 50, "delivery_fill",
-                    $"5000 in {fill.Count} pieces ({na} of A, weight 90%; {fill.Count - na} of B), sum {fill.Sum(x => x.value)}, values in range {inRange}, last {fill.Last().value}");
-                Destroy(a); Destroy(b);
+                // the delivery (0.4.23): silver bars, largest first (Silver Bars' split)
+                var split = SilverBars.Api.Split(12345);
+                Check(string.Join(",", split.Select(p => $"{p.denomination}x{p.count}")) == "10000x1,1000x2,100x3,10x4,1x5", "delivery_split", string.Join(", ", split.Select(p => $"{p.count} x ${p.denomination}")));
 
                 // minus moons (0.4.17): every moon whose letter ends in "-" (the D- floor ones too) is a minus moon for spawning
                 var minus = StartOfRound.Instance.levels.Where(l => l != null && l.spawnEnemiesAndScrap && (l.riskLevel ?? "").Trim().EndsWith("-")).ToList();
@@ -237,12 +230,16 @@ namespace ExterminationCrew
                 // every expected moon exactly once, under its shown letter
                 var shown = under.SelectMany(kv => kv.Value.Select(v => (letter: kv.Key, line: v))).ToList();
                 var counts = new List<string>(); var wrong = new List<string>(); int plusMinus = 0;
+                var allLevels = (StartOfRound.Instance?.levels ?? new SelectableLevel[0]).Where(x => x != null).ToList();
                 foreach (var (name, level, _) in expected)
                 {
                     if (string.IsNullOrEmpty(name)) continue;
-                    var hits = shown.Where(s => s.line == name || s.line.StartsWith(name + " ")).ToList();
-                    // a longer name that starts with this one ("Vow" / "Vow Prime") is not this moon
-                    hits = hits.Where(s => !expected.Any(e => e.name != name && e.name != null && e.name.StartsWith(name) && (s.line == e.name || s.line.StartsWith(e.name + " ")))).ToList();
+                    // 0.4.23: matched the way the page is grouped (MoonList.Match: the full name, else the letters of DawnLib's short
+                    // name, "Outpost" for "Outpost 31"); a longer name that starts with this one ("Vow" / "Vow Prime") is not this moon
+                    var hits = level != null
+                        ? shown.Where(s => (object)MoonList.Match(s.line, allLevels) == (object)level).ToList()
+                        : shown.Where(s => s.line == name || s.line.StartsWith(name + " ")).ToList();
+                    if (level == null) hits = hits.Where(s => !expected.Any(e => e.name != name && e.name != null && e.name.StartsWith(name) && (s.line == e.name || s.line.StartsWith(e.name + " ")))).ToList();
                     if (hits.Count != 1) { counts.Add($"{name} x{hits.Count}"); continue; }
                     string want = MoonList.HeadingLetter(level);
                     string risk = (level?.riskLevel ?? "").Trim();
@@ -260,7 +257,7 @@ namespace ExterminationCrew
                 if (floored.Count == 0) Fact("floored = no moon here was below D, so D- was not seen");
                 else
                 {
-                    var bad = floored.Where(e => (e.level.riskLevel ?? "").Trim() != "D-" || !shown.Any(x => x.letter == "D" && (x.line == e.name || x.line.StartsWith(e.name + " ")))).Select(e => $"{e.name} {e.level.riskLevel}").ToList();
+                    var bad = floored.Where(e => (e.level.riskLevel ?? "").Trim() != "D-" || !shown.Any(x => x.letter == "D" && (object)MoonList.Match(x.line, allLevels) == (object)e.level)).Select(e => $"{e.name} {e.level.riskLevel}").ToList();
                     Check(bad.Count == 0, "floored_moons_d_minus", bad.Count == 0 ? "D- under D TIER: " + string.Join(", ", floored.Select(e => e.name)) : "wrong: " + string.Join(", ", bad));
                     if (lll)
                     {

@@ -94,8 +94,6 @@ namespace ExterminationCrew
             if (string.IsNullOrEmpty(text) || levels == null) return null;
             var lines = text.Split('\n').ToList();
             if (lines.Any(l => HeadingLine.IsMatch(l.Trim()))) return null;
-            var named = levels.Where(l => (object)l != null).Select(l => (level: l, name: Danger.Bare(l.PlanetName))).Where(x => x.name != "")
-                .OrderByDescending(x => x.name.Length).ToList();
             int first = -1, last = -1, company = -1;
             var moons = new List<(SelectableLevel, string)>();
             var unknownAt = new List<int>();
@@ -104,7 +102,7 @@ namespace ExterminationCrew
                 string l = lines[i].Trim();
                 if (!l.StartsWith("* ")) continue;
                 string rest = l.Substring(2);
-                var hit = named.FirstOrDefault(x => rest.Equals(x.name, StringComparison.OrdinalIgnoreCase) || rest.StartsWith(x.name + " ", StringComparison.OrdinalIgnoreCase));
+                var hit = (level: Match(rest, levels), name: "");
                 bool isCompany = rest.StartsWith("The Company", StringComparison.OrdinalIgnoreCase) || ((object)hit.level != null && (hit.level.levelID == 3 || hit.level.sceneName == "CompanyBuilding"));
                 if (isCompany) { if (company < 0) company = i; }
                 else if ((object)hit.level != null) moons.Add((hit.level, l));
@@ -125,6 +123,30 @@ namespace ExterminationCrew
             var tail = lines.Skip(last + 1).ToList();
             if (tail.Count > 0) sb.Append('\n').Append(string.Join("\n", tail));
             return sb.ToString();
+        }
+
+        /// <summary>A moon name for matching (0.4.23): letters only, lower case, so "Outpost 31", "Asteroid-13" and "Secret Labs" match
+        /// DawnLib's short names "Outpost", "Asteroid" and "SecretLabs" (digits, number suffixes, spaces, dashes and case don't count).</summary>
+        internal static string Key(string name) => new string((name ?? "").Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
+
+        /// <summary>The moon a page line is for, from the text after "* ": its full name as the game or LethalLevelLoader writes it
+        /// ("Outpost 31 [weather]"), else the longest start of the line, up to a "(" or "[", whose letters match a moon's (DawnLib's
+        /// "Asteroid (Foggy)", "SecretLabs (Stormy)"; also LethalLevelLoader's NumberlessPlanetName). Null if none.</summary>
+        internal static SelectableLevel Match(string rest, IEnumerable<SelectableLevel> levels)
+        {
+            var named = levels.Where(l => (object)l != null).Select(l => (level: l, name: Danger.Bare(l.PlanetName))).Where(x => x.name != "")
+                .OrderByDescending(x => x.name.Length).ToList();
+            var hit = named.FirstOrDefault(x => rest.Equals(x.name, StringComparison.OrdinalIgnoreCase) || rest.StartsWith(x.name + " ", StringComparison.OrdinalIgnoreCase));
+            if ((object)hit.level != null) return hit.level;
+            var words = rest.Split(' ').TakeWhile(w => !w.StartsWith("(") && !w.StartsWith("[")).ToList();
+            for (int n = words.Count; n > 0; n--)
+            {
+                string k = Key(string.Join(" ", words.Take(n)));
+                if (k.Length < 3) continue;
+                var m = named.FirstOrDefault(x => Key(x.name) == k || Key(x.level.PlanetName) == k);
+                if ((object)m.level != null) return m.level;
+            }
+            return null;
         }
 
         /// <summary>The headings, easiest first. A moon goes under the letter it shows, without + or -. Since 0.4.16 no moon is below D

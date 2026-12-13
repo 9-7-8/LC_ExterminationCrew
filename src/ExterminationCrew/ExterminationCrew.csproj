@@ -5,13 +5,14 @@
     <RootNamespace>ExterminationCrew</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.4.22</Version>
+    <Version>0.4.23</Version>
     <!-- no debug file: it would put this PC's folder path inside the DLL -->
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GameManaged>C:\Program Files (x86)\Steam\steamapps\common\Lethal Company\Lethal Company_Data\Managed</GameManaged>
     <!-- the soft dependencies, only read from (never written to) the Extermination Company Modpack profile (was Friends Pack); not shipped -->
+    <SilverBarsDll Condition="'$(SilverBarsDll)' == ''">$(MSBuildProjectDirectory)\..\..\..\LC_SilverBars\src\SilverBars\bin\Release\netstandard2.1\SilverBars.dll</SilverBarsDll>
     <Pack>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Extermination Company Modpack</Pack>
   </PropertyGroup>
   <!-- the game test (SelfTest/) is Debug only: a Release build never contains it -->
@@ -22,6 +23,8 @@
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.2" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Silver Bars (hard dependency, 0.4.23): built from the repo next to this one, or set SilverBarsDll -->
+    <Reference Include="SilverBars"><HintPath>$(SilverBarsDll)</HintPath><Private>false</Private></Reference>
     <Reference Include="LethalConfig"><HintPath>$(Pack)\BepInEx\plugins\AinaVT-LethalConfig\LethalConfig\LethalConfig.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LobbyCompatibility"><HintPath>$(Pack)\BepInEx\plugins\BMX-LobbyCompatibility\LobbyCompatibility\BMX.LobbyCompatibility.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx"><HintPath>$(Pack)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>

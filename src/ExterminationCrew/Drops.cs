@@ -98,14 +98,8 @@ namespace ExterminationCrew
 
         static void Apply(GrabbableObject g, Pending p)
         {
+            // 0.4.23: whatever other mods do with the value afterwards is theirs (EC never changes another mod's item values)
             g.SetScrapValue(p.Value);
-            if (g.scrapValue != p.Value)
-            {
-                // a mod's SetScrapValue patch changed what it was given (0.4.22): the value is ours, on the item and its scan
-                g.scrapValue = p.Value;
-                var scan = g.GetComponentInChildren<ScanNodeProperties>();
-                if (scan != null) { scan.scrapValue = p.Value; scan.subText = $"Value: ${p.Value}"; }
-            }
             g.isInFactory = p.Inside;
             if (p.Total && RoundManager.Instance != null) RoundManager.Instance.totalScrapValueInLevel += p.Value;
         }
