@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.21
+- The moons page shows its tier headings with DawnLib installed. DawnLib writes its own moons page over LethalLevelLoader's (and so over Extermination Crew's tiers, and over LethalLevelLoader's sort footer); now, once every mod has drawn the page, the moons on it are put under the D, C, B, A, S headings, the Company on its own first. LethalLevelLoader's sort and filter still show their own lists.
+
 ## 0.4.20
 - Mobs that can't move at all are traps, not monsters: the Vile Vending Machine, Lethal Anomalies' Spark Tower and Tour Bus (and Don't Touch Me and the Doctor's brain, if a pack has them). A trap never counts towards clearing a moon, so it adds nothing to the reward, has no danger tier, spawns outside the tiered spawn pass (it takes no monster's place, like harmless monsters) and leaves no drop or body if killed. New settings Counting/Traps (more mobs to treat as traps) and Counting/NotTraps (mobs that are never traps). Monster mods can mark theirs with `"trap": true` in ecstats.json, and other mods can ask `ExterminationCrew.Api.IsTrap`.
 

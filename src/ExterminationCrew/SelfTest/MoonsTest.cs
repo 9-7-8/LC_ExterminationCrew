@@ -37,6 +37,31 @@ namespace ExterminationCrew
         }
 
         static void Fact(string s) => Plugin.Log.LogInfo("ECM FACT " + s);
+
+        /// <summary>Every page the test read, printed line by line ("ECM FACT page: ...") when any check failed.</summary>
+        static readonly List<(string label, string text)> pages = new List<(string, string)>();
+        static string Keep(string label, string text) { pages.Add((label, text ?? "")); return text; }
+        static void PrintPages()
+        {
+            foreach (var (label, text) in pages)
+            {
+                var ls = text.Split('\n');
+                Fact($"page: ---- {label} ({ls.Length} lines) ----");
+                for (int i = 0; i < ls.Length; i++) Fact($"page: {label} {i:00} | {ls[i].TrimEnd('\r')}");
+            }
+        }
+
+        /// <summary>A route page for this moon: the confirm question for it (the game's own route page isn't marked isConfirmationNode;
+        /// it has CONFIRM and DENY options, CONFIRM leading to the page that buys the route to it).</summary>
+        static bool IsRouteConfirm(TerminalNode node, SelectableLevel level, string text, out string why)
+        {
+            why = "no page";
+            if (node == null || level == null) return false;
+            var confirm = node.terminalOptions?.FirstOrDefault(o => o?.noun != null && o.noun.word == "confirm")?.result;
+            bool asks = node.isConfirmationNode || (confirm != null && confirm.buyRerouteToMoon == level.levelID) || (text ?? "").IndexOf("CONFIRM", StringComparison.Ordinal) >= 0;
+            why = $"page {node.name}, confirm-marked {node.isConfirmationNode}, CONFIRM option buys {(confirm != null ? confirm.buyRerouteToMoon.ToString() : "none")}, planet {node.displayPlanetInfo} (want {level.levelID})";
+            return asks && (node.displayPlanetInfo == level.levelID || (confirm != null && confirm.buyRerouteToMoon == level.levelID));
+        }
         static void Check(bool ok, string name, string detail = "")
         {
             if (ok) passes++; else { fails++; firstFail ??= name; }
@@ -159,6 +184,7 @@ namespace ExterminationCrew
                 yield return new WaitForSecondsRealtime(0.5f);
                 try { Steps(t); }
                 catch (Exception e) { Check(false, "exception", e.GetType().Name + " " + e.Message); Plugin.Log.LogError(e); }
+                if (fails > 0) PrintPages();
                 if (opened) { try { t.QuitTerminal(); } catch (Exception e) { Fact("quit_terminal_error = " + e.Message); } }
                 yield return new WaitForSecondsRealtime(0.5f);
                 Result();
@@ -170,10 +196,11 @@ namespace ExterminationCrew
                 var sor = StartOfRound.Instance;
 
                 // 2. the moons page
-                string page = Type(t, "moons");
+                string page = Keep("moons", Type(t, "moons"));
                 var lines = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
                 var expected = Expected(t, out bool lll);
-                Fact($"moons_page = {lines.Count} lines, LethalLevelLoader {(lll ? "yes" : "no")}, {expected.Count} moons expected");
+                bool dawn = AccessTools.TypeByName("Dawn.MoonRegistrationHandler") != null;
+                Fact($"moons_page = {lines.Count} lines, LethalLevelLoader {(lll ? "yes" : "no")}, DawnLib {(dawn ? "yes (it writes its own moons page)" : "no")}, {expected.Count} moons expected; page node {t.currentNode?.name}, the \"moons\" word's node {MoonList.MoonsNode(t)?.name}");
                 int firstHeading = lines.FindIndex(l => HeadingLine.IsMatch(l.Trim()));
                 var heads = lines.Select((l, i) => (l: l.Trim(), i)).Where(x => HeadingLine.IsMatch(x.l)).ToList();
                 var letters = heads.Select(h => HeadingLine.Match(h.l).Groups[1].Value).ToList();
@@ -239,7 +266,7 @@ namespace ExterminationCrew
                     {
                         // what a player sees: LethalLevelLoader's difficulty preview prints each moon's letter; put back after
                         string was = AccessTools.Field(AccessTools.TypeByName("LethalLevelLoader.Settings"), "levelPreviewInfoType")?.GetValue(null)?.ToString() ?? "Weather";
-                        string diff = Type(t, "preview difficulty");
+                        string diff = Keep("preview difficulty", Type(t, "preview difficulty"));
                         var missing = floored.Where(e => !diff.Split('\n').Any(l => l.Trim().StartsWith("* " + e.name + " ") && l.Contains("(D-)"))).Select(e => e.name).ToList();
                         Check(missing.Count == 0, "floored_moons_show_d_minus", missing.Count == 0 ? "\"(D-)\" on the page for each" : "no (D-) for: " + string.Join(", ", missing));
                         Type(t, "preview " + was.ToLowerInvariant());
@@ -250,10 +277,12 @@ namespace ExterminationCrew
                 // 3. LethalLevelLoader's sort keeps working
                 if (lll)
                 {
-                    string sorted = Type(t, "sort price");
+                    string sorted = Keep("sort price", Type(t, "sort price"));
                     bool noHeads = !sorted.Split('\n').Any(l => HeadingLine.IsMatch(l.Trim()));
-                    Check(noHeads && sorted.Contains("SORT: PRICE"), "sort_price_lll_list", noHeads ? (sorted.Contains("SORT: PRICE") ? "no TIER headings, SORT: PRICE" : "no headings but no SORT: PRICE footer") : "TIER headings still shown");
-                    string back = Type(t, "sort none");
+                    // DawnLib writes its own moons page over LethalLevelLoader's, footer and all, so there's no SORT: PRICE with it
+                    bool footer = dawn || sorted.Contains("SORT: PRICE");
+                    Check(noHeads && footer, "sort_price_lll_list", noHeads ? (sorted.Contains("SORT: PRICE") ? "no TIER headings, SORT: PRICE" : dawn ? "no TIER headings (DawnLib's own page: no SORT footer)" : "no headings but no SORT: PRICE footer") : "TIER headings still shown");
+                    string back = Keep("sort none", Type(t, "sort none"));
                     bool headsBack = back.Split('\n').Any(l => HeadingLine.IsMatch(l.Trim()));
                     Check(headsBack, "sort_none_headings_back", headsBack ? "headings back" : "no TIER headings after sort none");
                 }
@@ -270,10 +299,11 @@ namespace ExterminationCrew
                 foreach (var p in picks)
                 {
                     Type(t, "moons");
-                    string conf = Type(t, "route " + p.noun.noun.word);
+                    string conf = Keep("route " + p.noun.noun.word, Type(t, "route " + p.noun.noun.word));
                     var node = t.currentNode;
-                    bool right = node != null && node.isConfirmationNode && node.displayPlanetInfo == p.level.levelID && conf.IndexOf(p.name, StringComparison.OrdinalIgnoreCase) >= 0;
-                    Check(right, "route_confirm_" + p.noun.noun.word, node == null ? "no page" : $"page {node.name}, confirm {node.isConfirmationNode}, planet {node.displayPlanetInfo} (want {p.level.levelID}), names {p.name}: {conf.IndexOf(p.name, StringComparison.OrdinalIgnoreCase) >= 0}");
+                    bool names = conf.IndexOf(p.name, StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool right = IsRouteConfirm(node, p.level, conf, out string why) && names;
+                    Check(right, "route_confirm_" + p.noun.noun.word, $"{why}, names {p.name}: {names}");
                     Type(t, "deny");
                     bool stayed = !sor.travellingToNewLevel && (sor.currentLevel != null ? sor.currentLevel.levelID : -1) == startLevel;
                     Check(stayed, "route_deny_" + p.noun.noun.word, stayed ? "denied, still at the same moon" : "the ship is travelling or changed moon");

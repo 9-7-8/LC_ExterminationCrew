@@ -241,6 +241,12 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   `sort`, `filter` and `preview` commands work as before: a sort or filter shows its own list, `sort none` comes back to the tiers.
   Without it: a prefix on `Terminal.TextPostProcess` rewrites the `[planetTime]` lines of the vanilla page in tier order with the weather
   the game would write. No keyword or route node is touched. Each player's own setting.
+  Last (0.4.21): a postfix on `Terminal.LoadNewNode` (priority last) looks at the screen after every mod has drawn it. If the current
+  node is the "moons" word's page, LethalLevelLoader's sort and filter are `None` and there are no headings, its `* Name ...` lines are
+  matched to moons by name and put under the headings (the Company line first, the header up to its rule line and the footer kept;
+  lines between the moons that aren't moons, such as another mod's group names, go; unmatched `* ` lines follow the tiers). DawnLib
+  0.9.27 needs this: its MonoMod hook on `Terminal.TextPostProcess` (`MoonRegistrationHandler.DynamicMoonCatalogue`) replaces the whole
+  moons page with its own, so neither LethalLevelLoader's catalogue (with our tiers) nor its sort footer reaches the screen.
 - Moons test (Debug only, `--ec-moons-test`, `SelfTest/MoonsTest.cs`, lines `ECM ...`): as host in orbit, checks the moon-letter and
   monster-source lines were logged, types `moons` (headings in order, none empty, none below D, each moon once under its shown letter, moons that
   were below D showing D- (with LethalLevelLoader's `preview difficulty`, put back after), the Company in the header), `sort price` / `sort none` (LethalLevelLoader's list, then the headings back), `route <moon>` for 3 moons then `deny`

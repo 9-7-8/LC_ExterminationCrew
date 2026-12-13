@@ -18,7 +18,12 @@ namespace ExterminationCrew
     /// With LethalLevelLoader: a postfix on its TerminalManager.GetMoonCatalogDisplayListings replaces its listing only while its SORT and
     /// FILTER are both NONE (its default); "sort price", "filter weather" and the rest show LethalLevelLoader's own list, and "sort none"
     /// comes back here. Without it: a prefix on Terminal.TextPostProcess writes the vanilla moons page in this order, with the weather the
-    /// game would put there.</summary>
+    /// game would put there.
+    /// Last (0.4.21): a mod can throw that page away and write its own. DawnLib 0.9.27 does (a MonoMod hook on Terminal.TextPostProcess,
+    /// DynamicMoonCatalogue, rebuilds the whole moons page from its own moon list whenever the node is the moons page, so LethalLevelLoader's
+    /// catalogue, its sort footer and our headings never reach the screen; seen in the D24 pack's --ec-moons-test). So a postfix on
+    /// Terminal.LoadNewNode, after every other mod, looks at what is on the screen: if it is the moons page with no tier headings (and
+    /// LethalLevelLoader's sort and filter are NONE), its moon lines, as that mod wrote them, are put under the headings.</summary>
     internal static class MoonList
     {
         const string Rule = "____________________________";
@@ -31,6 +36,9 @@ namespace ExterminationCrew
             lllTerminal = AccessTools.TypeByName("LethalLevelLoader.TerminalManager");
             lllSettings = AccessTools.TypeByName("LethalLevelLoader.Settings");
             var m = lllTerminal != null ? AccessTools.Method(lllTerminal, "GetMoonCatalogDisplayListings") : null;
+            harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.LoadNewNode)), postfix: new HarmonyMethod(typeof(MoonList), nameof(OnScreen)) { priority = Priority.Last });
+            if (AccessTools.TypeByName("Dawn.MoonRegistrationHandler") != null)
+                Plugin.Log.LogInfo("Moons page: DawnLib writes its own moons page (over LethalLevelLoader's); its moon lines are put under the tier headings after it.");
             if (m != null && lllSettings != null)
             {
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(MoonList), nameof(LllPostfix)) { priority = Priority.Low });
@@ -39,6 +47,84 @@ namespace ExterminationCrew
             }
             lllTerminal = null;
             harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.TextPostProcess)), prefix: new HarmonyMethod(typeof(MoonList), nameof(VanillaPrefix)));
+        }
+
+        /// <summary>LethalLevelLoader's sort and filter are both NONE (or it isn't loaded).</summary>
+        static bool Unsorted()
+        {
+            if (lllSettings == null) return true;
+            string sort = AccessTools.Field(lllSettings, "levelPreviewSortType")?.GetValue(null)?.ToString();
+            string filter = AccessTools.Field(lllSettings, "levelPreviewFilterType")?.GetValue(null)?.ToString();
+            return sort == "None" && filter == "None";
+        }
+
+        /// <summary>The page the word "moons" opens: the first keyword "moons", as the game's own parser picks it.</summary>
+        internal static TerminalNode MoonsNode(Terminal t) =>
+            t?.terminalNodes?.allKeywords?.FirstOrDefault(k => k != null && k.word == "moons")?.specialKeywordResult;
+
+        static readonly System.Text.RegularExpressions.Regex HeadingLine = new System.Text.RegularExpressions.Regex(@"^[A-Z]{1,3} TIER =====$");
+        static int unknownSaid;
+
+        /// <summary>After every mod has drawn the page: the moons page on the screen without tier headings gets them.</summary>
+        static void OnScreen(Terminal __instance)
+        {
+            if (!On || __instance == null || __instance.screenText == null) return;
+            try
+            {
+                var moonsNode = MoonsNode(__instance);
+                if (moonsNode == null || __instance.currentNode != moonsNode || !Unsorted()) return;
+                string text = __instance.screenText.text;
+                string done = Regroup(text, StartOfRound.Instance?.levels, out var unknown);
+                if (done == null || done == text) return;
+                if (unknown.Count > 0 && unknownSaid++ < 3)
+                    Plugin.Log.LogInfo("Moons page: lines not matched to a moon, kept after the tiers: " + string.Join(" | ", unknown));
+                __instance.screenText.text = done;
+                __instance.currentText = done;
+                __instance.textAdded = 0;
+            }
+            catch (Exception x) { Plugin.Log.LogWarning("Moons page: couldn't put the moons under tier headings: " + x.Message); }
+        }
+
+        /// <summary>A moons page's text with its moon lines ("* Name ...") under the tier headings; the Company line first on its own, the
+        /// header (to its rule line) and the footer (from the first line after the last moon) as they were; other lines between the moons (another mod's
+        /// group names, blank lines) go. Null when there is nothing to do (headings already there, or no moon lines).</summary>
+        internal static string Regroup(string text, IEnumerable<SelectableLevel> levels, out List<string> unknown)
+        {
+            unknown = new List<string>();
+            if (string.IsNullOrEmpty(text) || levels == null) return null;
+            var lines = text.Split('\n').ToList();
+            if (lines.Any(l => HeadingLine.IsMatch(l.Trim()))) return null;
+            var named = levels.Where(l => (object)l != null).Select(l => (level: l, name: Danger.Bare(l.PlanetName))).Where(x => x.name != "")
+                .OrderByDescending(x => x.name.Length).ToList();
+            int first = -1, last = -1, company = -1;
+            var moons = new List<(SelectableLevel, string)>();
+            var unknownAt = new List<int>();
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string l = lines[i].Trim();
+                if (!l.StartsWith("* ")) continue;
+                string rest = l.Substring(2);
+                var hit = named.FirstOrDefault(x => rest.Equals(x.name, StringComparison.OrdinalIgnoreCase) || rest.StartsWith(x.name + " ", StringComparison.OrdinalIgnoreCase));
+                bool isCompany = rest.StartsWith("The Company", StringComparison.OrdinalIgnoreCase) || ((object)hit.level != null && (hit.level.levelID == 3 || hit.level.sceneName == "CompanyBuilding"));
+                if (isCompany) { if (company < 0) company = i; }
+                else if ((object)hit.level != null) moons.Add((hit.level, l));
+                else { unknownAt.Add(i); unknown.Add(l); }
+                if (first < 0) first = i;
+                last = i;
+            }
+            if (moons.Count == 0) return null;
+            var sb = new StringBuilder();
+            // the header: up to the rule line above the moons, then one blank line (another mod's group name there goes)
+            int rule = lines.FindLastIndex(first, l => l.TrimStart().StartsWith("____"));
+            int keep = rule >= 0 ? rule + 1 : first;
+            sb.Append(string.Join("\n", lines.Take(keep)));
+            if (keep > 0) sb.Append(rule >= 0 ? "\n\n" : "\n");
+            if (company >= 0) sb.Append(lines[company].TrimEnd('\r')).Append("\n\n");
+            sb.Append(Build(moons));
+            if (unknownAt.Count > 0) sb.Append("\n\n").Append(string.Join("\n", unknownAt.Select(i => lines[i].TrimEnd('\r'))));
+            var tail = lines.Skip(last + 1).ToList();
+            if (tail.Count > 0) sb.Append('\n').Append(string.Join("\n", tail));
+            return sb.ToString();
         }
 
         /// <summary>The headings, easiest first. A moon goes under the letter it shows, without + or -. Since 0.4.16 no moon is below D
