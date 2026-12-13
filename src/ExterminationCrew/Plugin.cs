@@ -213,6 +213,7 @@ namespace ExterminationCrew
             Punching.Start(harmony);
 #if DEBUG
             SelfTest.Start(go);
+            ReloadTest.Start(go);
 #endif
             Log.LogInfo($"{Name} {Version} loaded{(On ? "" : "; it's turned off in the settings")}");
         }
