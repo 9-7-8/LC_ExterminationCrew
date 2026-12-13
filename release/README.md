@@ -15,12 +15,12 @@ to the Company.
   spawns start a little earlier to match. Kill everything that's left and the moon is **cleared**.
 - **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as a
   dropship full of the cleared moon's own kind of scrap the next time you land at the Company. Minus moons (A-, D-) spawn half the dangerous
-  monsters: easier to clear, smaller reward. It's saved with your game.
+  monsters: easier to clear, smaller reward. It's saved with your game. A big reward comes in several drops, with a message when it's all here.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that
   can't be killed. Add any monster, modded ones too, to the never-count or always-count lists. Mobs that can't move at all,
-  like the Vile Vending Machine, are traps, not monsters: you never have to kill them to clear a moon.
+  like the Vile Vending Machine or Cadaver Growths, are traps, not monsters: you never have to kill them to clear a moon.
 - **Vanilla scrap only.** No scrap mod needed.
 - **Every monster can die.** Each one gets health you can set (modded monsters too), so a shovel, a knife or a shotgun can
   bring down even a Jester or a Forest Giant. No other mod needed (it turns EverythingCanDie Alternative off if you have it).

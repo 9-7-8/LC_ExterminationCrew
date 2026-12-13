@@ -20,6 +20,9 @@ namespace ExterminationCrew
             "TourBusAI",                  // Lethal Anomalies' Tour Bus: a parked bomb
             "DTMEntityAI",                // Don't Touch Me: a button that never moves
             "DoctorBrainAI",              // The Doctor's brain: stays put and sends its corpses
+            // growths (0.4.22, the owner's call): they never walk, they spread over the floor; a weed killer clears them, not a hunt
+            "CadaverGrowthAI",            // the game's Cadaver Growths
+            "AssimilatedGrowth",          // Wesley's Interior Tools' Assimilated growth
         };
 
         static readonly Dictionary<EnemyType, (bool trap, string why)> known = new Dictionary<EnemyType, (bool, string)>();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.22
+- A big full-clear reward comes in several dropship runs, at most 20 pieces each (new setting Reward/PiecesPerDrop), and the pieces come out a few at a time, so the game no longer freezes for seconds when a large reward lands. The dropship comes back for the rest while you're at the Company; whatever hasn't come when the ship leaves comes on the next visit, nothing is lost. The thank-you comes with the first drop, and when the last one is out everyone sees "Delivered: N pieces worth $P".
+- The reward's pieces keep exactly the values they were given (a pack's reward of 3000 lay on the ground worth 2905): any piece whose value changes after it lands gets its value back, and the log names it.
+- Cadaver Growths (and their assimilated growths) are traps, not monsters: they spread from where they are and are cleared with weed killer. Counting/NotTraps turns that off.
+
 ## 0.4.21
 - The moons page shows its tier headings with DawnLib installed. DawnLib writes its own moons page over LethalLevelLoader's (and so over Extermination Crew's tiers, and over LethalLevelLoader's sort footer); now, once every mod has drawn the page, the moons on it are put under the D, C, B, A, S headings, the Company on its own first. LethalLevelLoader's sort and filter still show their own lists.
 

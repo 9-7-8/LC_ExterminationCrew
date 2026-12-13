@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -163,7 +164,7 @@ namespace ExterminationCrew
 
         /// <summary>Fired: the reward goes with everything else.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.ResetShip))]
-        static void Fired() { if (Hunt.IsServer) { Pending = 0; aboard = 0; Owing.Clear(); onBoard.Clear(); } }
+        static void Fired() { if (Hunt.IsServer) { Pending = 0; aboard = 0; Owing.Clear(); onBoard.Clear(); continuing = false; } }
 
         /// <summary>The game only sends the dropship for its own orders. With only the reward waiting at the Company, run the
         /// same timer (20 s for the first order, otherwise 40 s).</summary>
@@ -204,36 +205,111 @@ namespace ExterminationCrew
             if (owed.Sum(o => o.Credits) > aboard) owed.Clear();   // the waiting credits were changed some other way: all of it by RewardItems
             int rest = aboard - owed.Sum(o => o.Credits);
             if (rest > 0) owed.Add(new Owed { Credits = rest, Moon = "", Table = null });
-            int put = 0, worth = 0;
-            var delivered = new List<GrabbableObject>();
-            int loggedPieces = 0;
+            // the plan first (pieces and values), then the pieces come out a few a frame (0.4.22): 68 at once froze the game for 2.3 s in the
+            // D24 pack (RuntimeIcons draws each new kind's icon, Monitor Label Continued patches every item's Start). A big reward comes in
+            // several drops (the owner's words 2026-12-13: "We can also do multiple scrap deliveries, if necessary. We'll just need a message
+            // when they're done"): at most Reward/PiecesPerDrop pieces a drop; the rest stays owed, as credits on their moon's table, so the
+            // dropship comes again (Timer), and if the ship leaves first it waits for the next Company visit, saved like any owed reward.
+            var plan = new List<(Item item, int value, Owed from)>();
             foreach (var o in owed)
             {
                 var table = o.Table != null && o.Table.Count > 0 ? o.Table : Fallback();
-                var parts = Fill(o.Credits, table, mult, rng);
-                int n = 0, got = 0;
-                foreach (var (item, v) in parts)
-                {
-                    // every piece goes in: around the dropship's own item spots, a little apart so they can be picked up
-                    var at = Names.Jitter(spots[put % spots.Length].position, Mathf.Min(0.6f, 0.15f * (put / spots.Length)));
-                    put++;
-                    var g = Drops.Spawn(item, at, parent, false, v, false);
-                    if (g == null) continue;
-                    g.GetComponent<Unity.Netcode.NetworkObject>().TrySetParent(parent);
-                    delivered.Add(g);
-                    n++; got += v;
-                }
-                worth += got; loggedPieces += n;
-                string from = o.Table != null && o.Table.Count > 0 ? $"moon {o.Moon}'s table" : "Reward/RewardItems";
-                Plugin.Log.LogInfo($"Full-clear delivery: {got} credits in {n} pieces ({from})" + (got != o.Credits ? $"; {o.Credits - got} couldn't be made" : ""));
+                foreach (var (item, v) in Fill(o.Credits, table, mult, rng)) plan.Add((item, v, o));
             }
-            Plugin.Log.LogInfo($"The dropship brought the reward: {delivered.Count} pieces of scrap worth {worth}");
-            LastDelivery = delivered; LastDeliveryCount = loggedPieces;
-            if (worth > 0) SendThanks(ThanksText(owed.Where(o => o.Table != null && o.Table.Count > 0).Select(o => o.Moon)));
-            onBoard.Clear();
-            aboard -= worth;
-            if (aboard > 0) { Pending += aboard; aboard = 0; }   // whatever couldn't be made waits for the next dropship (with RewardItems)
+            int cap = Mathf.Max(1, Plugin.PiecesPerDrop != null ? Plugin.PiecesPerDrop.Value : 20);
+            bool first = !continuing;
+            if (first) { dropsDone = 0; piecesDone = 0; worthDone = 0; AllDelivered.Clear(); Given.Clear(); thanksFor = ThanksText(owed.Where(o => o.Table != null && o.Table.Count > 0).Select(o => o.Moon)); }
+            var now = plan.Take(cap).ToList();
+            var later = plan.Skip(cap).ToList();
+            foreach (var g in later.GroupBy(x => x.from))
+            {
+                int credits = g.Sum(x => x.value);
+                Pending += credits;
+                if (g.Key.Table != null && g.Key.Table.Count > 0) Owing.Add(new Owed { Credits = credits, Moon = g.Key.Moon, Table = g.Key.Table });
+            }
+            continuing = later.Count > 0;
+            if (continuing) Plugin.Log.LogInfo($"Full-clear delivery: {now.Count} pieces in this drop, {later.Count} more pieces (${later.Sum(x => x.value)}) come in the next drops ({cap} a drop, Reward/PiecesPerDrop)");
+            aboard = 0; onBoard.Clear();
+            LastDelivery = new List<GrabbableObject>(); LastDeliveryCount = 0; Delivering = true;
+            Ticker.Run(Deliver(now, owed, now.Sum(x => x.value), spots, parent, first, !continuing));
+        }
+
+        /// <summary>The delivery is still coming out of the dropship (host).</summary>
+        internal static bool Delivering;
+        /// <summary>More drops of this reward are still to come (host; read by the Debug self-test).</summary>
+        internal static bool MoreDrops => continuing;
+        /// <summary>The value EC gave each piece of this reward (read by the Debug self-test).</summary>
+        internal static readonly Dictionary<GrabbableObject, int> Given = new Dictionary<GrabbableObject, int>();
+        /// <summary>More drops of this reward are still to come (host); the totals of the drops so far.</summary>
+        static bool continuing; static int dropsDone, piecesDone, worthDone; static string thanksFor;
+        /// <summary>Every piece of this reward so far, over all its drops (read by the Debug self-test).</summary>
+        internal static readonly List<GrabbableObject> AllDelivered = new List<GrabbableObject>();
+        /// <summary>The message when the last drop is out.</summary>
+        internal static string DoneText(int pieces, int worth, int drops) => $"Delivered: {pieces} pieces worth ${worth}{(drops > 1 ? $", in {drops} drops" : "")}.";
+        /// <summary>Pieces spawned in one frame at most, and the time a frame may spend on them (the first always goes).</summary>
+        const int PerFrame = 5; const float FrameBudget = 0.008f;
+
+        static IEnumerator Deliver(List<(Item item, int value, Owed from)> plan, List<Owed> owed, int planned, Transform[] spots, Transform parent, bool first, bool last)
+        {
+            var delivered = new List<(GrabbableObject g, int value)>();
+            var made = new Dictionary<Owed, (int n, int got)>();
+            int put = 0, failed = 0;
+            while (put < plan.Count)
+            {
+                float start = Time.realtimeSinceStartup;
+                for (int k = 0; k < PerFrame && put < plan.Count && (k == 0 || Time.realtimeSinceStartup - start < FrameBudget); k++, put++)
+                {
+                    var (item, v, o) = plan[put];
+                    GrabbableObject g = null;
+                    try
+                    {
+                        // every piece goes in: around the dropship's own item spots, a little apart so they can be picked up
+                        var at = Names.Jitter(spots[put % spots.Length].position, Mathf.Min(0.6f, 0.15f * (put / spots.Length)));
+                        g = Drops.Spawn(item, at, parent, false, v, false);
+                        if (g != null) g.GetComponent<Unity.Netcode.NetworkObject>().TrySetParent(parent);
+                    }
+                    catch (System.Exception e) { Plugin.Log.LogWarning($"Full-clear delivery: {item?.itemName} couldn't be made: {e.Message}"); g = null; }
+                    if (g == null) { failed += v; continue; }
+                    delivered.Add((g, v)); LastDelivery.Add(g); AllDelivered.Add(g); Given[g] = v;
+                    made.TryGetValue(o, out var m); made[o] = (m.n + 1, m.got + v);
+                }
+                yield return null;
+            }
+            foreach (var o in owed)
+            {
+                if (!made.TryGetValue(o, out var m)) continue;
+                string from = o.Table != null && o.Table.Count > 0 ? $"moon {o.Moon}'s table" : "Reward/RewardItems";
+                Plugin.Log.LogInfo($"Full-clear delivery: {m.got} credits in {m.n} pieces ({from})");
+                LastDeliveryCount += m.n;
+            }
+            int worth = planned - failed;
+            dropsDone++; piecesDone += delivered.Count; worthDone += worth;
+            Plugin.Log.LogInfo($"The dropship brought the reward: {delivered.Count} pieces of scrap worth {worth} (drop {dropsDone}{(last ? ", the last" : "")})");
+            if (failed > 0) { Pending += failed; continuing = true; Plugin.Log.LogInfo($"Full-clear delivery: ${failed} couldn't be made; it comes with the next drop"); }
+            Delivering = false;
+            if (first && worth > 0) SendThanks(thanksFor);
             Api.RaiseDelivered(worth);
+            // the values are final (0.4.22): in the D24 pack 68 pieces worth 3000 lay on the ground worth 2905, changed after they were set
+            // (an item's own Start or OnNetworkSpawn, Monitor Label Continued's SetScrapValue patch). Two frames, then half a second and two
+            // seconds later, every piece that isn't worth what it was given gets its value again, for everyone, and the log names it.
+            foreach (float wait in new[] { -2f, 0.5f, 1.5f })
+            {
+                if (wait < 0f) { yield return null; yield return null; } else yield return new WaitForSeconds(wait);
+                var drift = delivered.Where(d => d.g != null && d.g.scrapValue != d.value).ToList();
+                foreach (var (g, v) in drift)
+                {
+                    Plugin.Log.LogInfo($"Full-clear delivery: {g.itemProperties?.itemName} was set to {v} but is worth {g.scrapValue} now; set to {v} again");
+                    Values.Set(g, v, false);
+                }
+            }
+            if (last && !continuing)
+            {
+                // the message when it's all here (after the thank-you of a one-drop reward has had its time on screen)
+                if (first) yield return new WaitForSeconds(5f);
+                string done = DoneText(piecesDone, worthDone, dropsDone);
+                Plugin.Log.LogInfo("Full-clear reward complete: " + done);
+                SendThanks(done);
+            }
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ItemDropship), nameof(ItemDropship.ShipLeave))]

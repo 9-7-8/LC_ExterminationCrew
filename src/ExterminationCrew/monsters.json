@@ -73,6 +73,7 @@
    "canHurt": true,
    "canDie": false,
    "killsOutright": true,
+   "trap": true,
    "health": 3,
    "damage": 100,
    "cooldown": 0.0,
