@@ -214,6 +214,7 @@ namespace ExterminationCrew
 #if DEBUG
             SelfTest.Start(go);
             ReloadTest.Start(go);
+            ShotsTest.Start(go);
 #endif
             Log.LogInfo($"{Name} {Version} loaded{(On ? "" : "; it's turned off in the settings")}");
         }
