@@ -104,9 +104,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   EverythingCanDie Alternative's settings when it's installed (soft: its `[Mobs] NAME.Health` / `NAME.Unimmortal`), else the
   prefab's `enemyHP` and `canDie`. Score (since 0.4.1) = ln(1 + 100 / seconds to kill a player from 100 health × hits to kill it), the first hit after 1 s, then one per cooldown (0.4.0 used damage per second, which put one-hit killers with slow attacks, the Jester and the Ghost Girl, in tier D); unkillable = 3× the toughest killable;
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
-  use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
+  use (D, C, B, A, S; S+ and S++ are S; since 0.4.8 a moon with no letter gets the lowest letter the other moons use, D in the pack, written on the moon so the terminal and the ship show it), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
-  A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage) is raised to tier B if it scored lower.
+  A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage), or is named in `Spawning/OneHitMonsters` (0.4.8,
+  default `BigMouth`: small bites, but fast enough to kill from full health), is raised to tier B if it scored lower.
 - Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
   weights of monsters above the tier allowed now (put back after). The moon's own risk letter is the top (S+ and S++ are S). From 6 AM
   the day unlocks the tiers in even steps, tier D first, so the top tier opens about 20:00 on an S moon (16:00 on S+, 13:00 on S++,

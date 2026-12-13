@@ -312,14 +312,41 @@ namespace ExterminationCrew
         internal static bool IsF(EnemyType t) => t != null && Harmless.Contains(t);
         internal static string Letter(int tier) => tier == F ? "F" : tier >= 0 && tier < Letters.Length ? Letters[tier] : "?";
 
-        /// <summary>A moon's tier (0 = D), or -1 for the Company and moons with no fighting. No letter: C (Claude's draft, Q88).</summary>
+        /// <summary>A moon's tier (0 = D), or -1 for the Company and moons with no fighting. A moon with no letter gets the lowest
+        /// letter the other moons use (her words 2026-12-12: "If a moon doesn't come with a danger level, try to give it one of whatever
+        /// the least danger levels we have between D, C, B, A, and S"); <see cref="LabelMoons"/> also writes that letter on the moon.</summary>
         internal static int MoonTier(SelectableLevel l)
         {
             if (l == null || !l.spawnEnemiesAndScrap) return -1;
+            int i = OwnTier(l);
+            return i >= 0 ? i : LowestInUse;
+        }
+
+        /// <summary>The tier from the moon's own risk letter, or -1 if it has none we know.</summary>
+        static int OwnTier(SelectableLevel l)
+        {
             string risk = (l.riskLevel ?? "").Trim().ToUpperInvariant();
             if (risk.StartsWith("S")) return Array.IndexOf(Letters, "S");
-            int i = Array.IndexOf(Letters, risk.Length > 0 ? risk.Substring(0, 1) : "");
-            return i >= 0 ? i : 1;
+            return Array.IndexOf(Letters, risk.Length > 0 ? risk.Substring(0, 1) : "");
+        }
+
+        /// <summary>The lowest tier any lettered moon uses (D if none has a letter).</summary>
+        internal static int LowestInUse;
+
+        /// <summary>Every fighting moon with no risk letter gets the lowest letter in use, so the terminal and the ship's monitor show it
+        /// (her ask 2026-12-12, D22 play night: "all moons should have their danger levels listed").</summary>
+        internal static void LabelMoons(StartOfRound sor)
+        {
+            var own = sor.levels.Where(x => x != null && x.spawnEnemiesAndScrap).Select(OwnTier).Where(x => x >= 0).ToList();
+            LowestInUse = own.Count > 0 ? own.Min() : 0;
+            var named = new List<string>();
+            foreach (var l in sor.levels)
+                if (l != null && l.spawnEnemiesAndScrap && OwnTier(l) < 0)
+                {
+                    named.Add($"{l.PlanetName} ({(string.IsNullOrWhiteSpace(l.riskLevel) ? "none" : l.riskLevel.Trim())})");
+                    l.riskLevel = Letters[LowestInUse];
+                }
+            if (named.Count > 0) Plugin.Log.LogInfo($"Moons with no danger level, now {Letters[LowestInUse]}: {string.Join(", ", named)}");
         }
 
         internal static List<Rating> Ratings = new List<Rating>();
@@ -335,6 +362,7 @@ namespace ExterminationCrew
         /// <summary>Rates every monster the moons know, then scores and tiers the inside and the outside monsters each on their own.</summary>
         internal static void RateAll(StartOfRound sor)
         {
+            LabelMoons(sor);
             var types = new HashSet<EnemyType>();
             foreach (var l in sor.levels)
                 if (l != null) for (int side = 0; side < 2; side++) foreach (var e in SideList(l, side)) types.Add(e.enemyType);
@@ -380,10 +408,14 @@ namespace ExterminationCrew
             for (int i = 0; i < ranked.Count; i++) ranked[i].Tier[side] = used.Count == 0 ? 0 : used[Math.Min(used.Count - 1, i * used.Count / ranked.Count)];
             // her rule (2026-12-12, D22 play night): "No one-shot creatures should be in tier D or C (nothing that deals 100 damage)"
             int b = used.Where(x => x >= 2).DefaultIfEmpty(used.Count > 0 ? used.Max() : 0).Min();
-            foreach (var r in pool.Where(x => (x.Kills || x.Damage >= 100) && x.Tier[side] < b))
+            // plus the monsters named in Spawning/OneHitMonsters: they kill from full health in a moment even with small hits
+            // (her D22 play night: "I also just got one shot by a giant pair of teeth", BigMouth, 5 damage a bite)
+            var named = new HashSet<string>(Names.Split(Plugin.OneHitMonsters.Value), StringComparer.OrdinalIgnoreCase);
+            foreach (var r in pool.Where(x => (x.Kills || x.Damage >= 100 || named.Contains(x.Name)) && x.Tier[side] < b))
             {
                 r.Tier[side] = b;
-                if (!r.How.Contains("one hit")) r.How += "; kills in one hit, so tier B or higher";
+                if (!r.How.Contains("one hit")) r.How += named.Contains(r.Name) && !r.Kills && r.Damage < 100
+                    ? "; listed in OneHitMonsters, so tier B or higher" : "; kills in one hit, so tier B or higher";
             }
         }
 

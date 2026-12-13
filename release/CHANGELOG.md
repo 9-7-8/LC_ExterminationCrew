@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.8
+- Spawns by danger tier (setting Spawning/DangerTiers, on): a moon only spawns monsters of its own risk tier and below, and the day unlocks the tiers in steps. At landing only tier D can come out; the moon's own tier opens near the last spawn hour (about 20:00 on S moons, 16:00 on S+, 13:00 on S++). An eclipsed moon has all its tiers from landing. Harmless monsters (tier F) spawn as usual.
+- No one-shot monsters in tiers D and C: a monster that can kill in one hit is tier B or higher. So is any monster named in the new setting Spawning/OneHitMonsters (default BigMouth, whose quick bites kill from full health).
+- Every moon has a danger level: a moon with no risk letter gets the lowest letter the other moons use (D in most packs), shown in the terminal and used for its tiers.
+
 ## 0.4.7
 - Punching, with Lethal Hands installed: an empty hand and a left click always punches (left and right in turn), without squaring up first; J still squares up as before. A punch does a quarter of a shovel's damage (0.25 a hit, so 1 every 4 punches; 5 to a player) every 0.39 s, half a shovel's swing. Settings under "Punching".
 - Punches now count for Extermination Crew's monster health, hit markers and kill credit like any weapon (before, Lethal Hands' punches went around them).
