@@ -125,6 +125,54 @@ namespace ExterminationCrew
                 if (s?.enemyType != null && s.rarity != 0 && Danger.IsF(s.enemyType) != keepF) { back.Add((s, s.rarity)); s.rarity = 0; }
             return back;
         }
+        // ---------------- danger tiers by moon and time of day (QUEUE 13 step 2, 2026-12-12) ----------------
+        // Her design 2026-12-11 night: a moon spawns monsters of its risk tier and below; from landing to the last spawn hour the day
+        // unlocks the tiers in even steps, so "even the dangerous moons start out only really spawning hoarding bugs"; S+ and S++ reach
+        // their top tier sooner ("the plus just means how early in the day these moons max out"); eclipsed = 10 PM from landing.
+        // Tier F (harmless) is not touched here. Monsters with no rating (added after launch) are left alone.
+
+        /// <summary>The highest tier that may spawn now on this side, or int.MaxValue for no limit.</summary>
+        internal static int AllowedTier(out string why)
+        {
+            why = "";
+            var l = RoundManager.Instance?.currentLevel;
+            int mt = Danger.MoonTier(l);
+            if (!Plugin.TiersByTime.Value || mt < 0 || Danger.ByType.Count == 0) return int.MaxValue;
+            if (l.currentWeather == LevelWeatherType.Eclipsed) { why = "eclipsed: all of the moon's tiers"; return mt; }
+            string risk = l.riskLevel ?? "";
+            int plus = risk.Count(c => c == '+');
+            float reach = Mathf.Max(1f, LastIndex * (plus >= 2 ? 0.5f : plus == 1 ? 0.75f : 1f));   // hours after 6 AM when the top tier opens
+            var tod = TimeOfDay.Instance;
+            float h = tod != null ? tod.normalizedTimeOfDay * (tod.numberOfHours > 0 ? tod.numberOfHours : 18) : CurrentHour;
+            int a = Mathf.Clamp(Mathf.FloorToInt((h + 0.5f) * (mt + 1) / (reach + 1f)), 0, mt);
+            why = $"{Names.Clock(6 + Mathf.FloorToInt(h))}, moon {risk.Trim()} (top tier {Danger.Letters[mt]} from {Names.Clock(6 + Mathf.CeilToInt(reach))})";
+            return a;
+        }
+
+        /// <summary>Sets to 0 the weights of monsters above the tier allowed now; adds them to what to put back.</summary>
+        static void HideAbove(Kind k, System.Collections.Generic.List<(SpawnableEnemyWithRarity s, int r)> back)
+        {
+            int allowed = AllowedTier(out string why);
+            if (allowed == int.MaxValue) return;
+            int side = k == Kind.Inside ? 0 : 1;
+            var list = ListOf(k);
+            if (list == null) return;
+            var held = new System.Collections.Generic.List<string>();
+            foreach (var s in list)
+            {
+                if (s?.enemyType == null || s.rarity == 0 || Danger.IsF(s.enemyType)) continue;
+                if (!Danger.ByType.TryGetValue(s.enemyType, out var r) || r.Tier[side] < 0 || r.Tier[side] <= allowed) continue;
+                back.Add((s, s.rarity)); s.rarity = 0; held.Add(s.enemyType.enemyName);
+            }
+            string key = $"{k}|{allowed}|{RoundManager.Instance.currentLevel.PlanetName}";
+            if (key != lastSaid)
+            {
+                lastSaid = key;
+                Plugin.Log.LogInfo($"Danger tiers, {k.ToString().ToLowerInvariant()}: up to tier {Danger.Letter(allowed)} at {why}; held back: {(held.Count > 0 ? string.Join(", ", held.Distinct()) : "none")}.");
+            }
+        }
+        static string lastSaid;
+
         static void Unhide(System.Collections.Generic.List<(SpawnableEnemyWithRarity s, int r)> back)
         {
             if (back != null) foreach (var (s, r) in back) s.rarity = r;
@@ -154,6 +202,7 @@ namespace ExterminationCrew
             if (!Changing) return true;
             if (FPass == k) { st.Back = Hide(k, true); return true; }   // the F pass: the moon's own curve, only tier F
             st.Back = Hide(k, false);
+            HideAbove(k, st.Back);
             if (past) { if (k == Kind.Inside) RoundManager.Instance.enemySpawnTimes.Clear(); return false; }
             if (k != Kind.Weed) st.Curves = Swap(k == Kind.Inside, k == Kind.Outside, k == Kind.Daytime);
             return true;

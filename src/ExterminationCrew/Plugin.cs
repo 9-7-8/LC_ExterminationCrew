@@ -22,7 +22,7 @@ namespace ExterminationCrew
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
-        internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay;
+        internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay, TiersByTime;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
         internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier;
@@ -80,6 +80,8 @@ namespace ExterminationCrew
                 "How many monsters spawn, as a share of the game's own amount (1 = the game's own, 2 = about twice as many). The host's setting counts.",
                 new AcceptableValueRange<float>(0.25f, 4f)));
 
+            TiersByTime = Config.Bind("Spawning", "DangerTiers", true,
+                "Monsters spawn by danger tier (the table is in BepInEx/ExterminationCrew-monster-tiers.txt): a moon only spawns monsters of its own risk tier and below, and the day unlocks the tiers in steps, only tier D at landing and the moon's own tier near the last spawn hour. S+ and S++ moons reach their top tier earlier in the day; an eclipsed moon has all its tiers from landing. A monster that can kill in one hit is tier B or higher. Harmless monsters (tier F) spawn as usual. Off = the moon's own lists all day. The host's setting counts.");
             EarlyTier = Config.Bind("Spawning", "EarlyTier", "D",
                 "Inside monsters of this danger tier and below (D, C, B, A or S; the tier table is in BepInEx/ExterminationCrew-monster-tiers.txt) can come out of the vents as soon as the day starts, so there may be something to hunt from the first hour. On each day, with EarlyMonstersChance, the moon's own inside list picks from them by its own weights. Empty = none. The host's setting counts.");
             EarlyMonsterNames = Config.Bind("Spawning", "EarlyMonsters", "",

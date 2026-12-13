@@ -94,7 +94,7 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.
 
-### Monster danger scores (work in progress; only early monsters and tier F use them)
+### Monster danger scores and spawns by tier
 - `StartOfRound.Start` (postfix, last; `Danger.cs`): every monster on any moon's inside, outside or daytime list is scored from
   its own code and written to `BepInEx/ExterminationCrew-monster-tiers.txt`, with the tier it would get and, per moon, the
   monsters above the moon's tier. Damage per hit: each call to a `PlayerControllerB.DamagePlayer…` method has its damage number
@@ -106,6 +106,12 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
   use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+  A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage) is raised to tier B if it scored lower.
+- Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
+  weights of monsters above the tier allowed now (put back after). The moon's own risk letter is the top (S+ and S++ are S). From 6 AM
+  the day unlocks the tiers in even steps, tier D first, so the top tier opens about 20:00 on an S moon (16:00 on S+, 13:00 on S++,
+  `LastSpawnHour` × 1, 0.75, 0.5); an eclipsed moon has all its tiers from landing. The clock is `TimeOfDay.normalizedTimeOfDay`.
+  Tier F and monsters with no rating are not touched. Each change of the allowed tier is logged ("Danger tiers, inside: up to tier C …").
 - No instant kills (0.4.2; `NoInstantKills.cs`): `PlayerControllerB.KillPlayer` (prefix, first) on the dying player's machine looks at the
   call stack (`Harmony.GetMethodFromStackframe`): if monster code made the call (any `EnemyAI` subclass or its nested coroutine/lambda
   types, or a component in a monster mod's assembly that isn't an item) and not `DamagePlayer`, it calls `DamagePlayer(100, same cause,

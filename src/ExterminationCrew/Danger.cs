@@ -323,6 +323,7 @@ namespace ExterminationCrew
         }
 
         internal static List<Rating> Ratings = new List<Rating>();
+        internal static Dictionary<EnemyType, Rating> ByType = new Dictionary<EnemyType, Rating>();
         internal static int TierCount;
 
         internal static readonly string[] SideNames = { "inside", "outside" };
@@ -338,6 +339,7 @@ namespace ExterminationCrew
             foreach (var l in sor.levels)
                 if (l != null) for (int side = 0; side < 2; side++) foreach (var e in SideList(l, side)) types.Add(e.enemyType);
             Ratings = types.Select(Rate).OrderBy(x => x.Name).ToList();
+            ByType = Ratings.ToDictionary(x => x.Type);
             foreach (var l in sor.levels)
                 if (l != null)
                     for (int side = 0; side < 2; side++)
@@ -376,6 +378,13 @@ namespace ExterminationCrew
             // as many tiers as the moons use, each moon tier taking an equal share of this side's dangerous monsters
             var ranked = pool.OrderBy(x => x.Score[side]).ToList();
             for (int i = 0; i < ranked.Count; i++) ranked[i].Tier[side] = used.Count == 0 ? 0 : used[Math.Min(used.Count - 1, i * used.Count / ranked.Count)];
+            // her rule (2026-12-12, D22 play night): "No one-shot creatures should be in tier D or C (nothing that deals 100 damage)"
+            int b = used.Where(x => x >= 2).DefaultIfEmpty(used.Count > 0 ? used.Max() : 0).Min();
+            foreach (var r in pool.Where(x => (x.Kills || x.Damage >= 100) && x.Tier[side] < b))
+            {
+                r.Tier[side] = b;
+                if (!r.How.Contains("one hit")) r.How += "; kills in one hit, so tier B or higher";
+            }
         }
 
         internal static string Report(StartOfRound sor)
