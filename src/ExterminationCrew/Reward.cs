@@ -24,7 +24,58 @@ namespace ExterminationCrew
         // all that's owed comes on the next dropship at the Company. Credits added some other way (Api.AddReward, an older save) use
         // Reward/RewardItems as the table.
         internal class Owed { public int Credits; public string Moon; public List<(Item item, int rarity)> Table; }
+
+        // ---------------- the thank-you (0.4.19) ----------------
+        // Her words (2026-12-13): "There should also be a pop up notification saying "Thank you for clearing (list of cleared moons)!" so they
+        // know why they're getting random scrap". The host sends it to everyone when the delivery comes out; each machine shows the game's own tip.
+        internal const string ThanksMsg = "ExterminationCrew.Thanks", ThanksHeader = "Full-clear reward";
+        /// <summary>The last thank-you shown on this machine (read by the Debug self-test).</summary>
+        internal static string LastThanks;
+        /// <summary>The waiting reward on the dropship now (read by the Debug self-test).</summary>
+        internal static int Aboard => aboard;
+        internal static IEnumerable<Owed> OnBoard => onBoard;
+
+        /// <summary>"Thank you for clearing Experimentation!", "... Experimentation and Rend!", "... Experimentation, Rend and Dine!";
+        /// a moon cleared more than once: "Rend ×2". Null with no moons.</summary>
+        internal static string ThanksText(IEnumerable<string> moons)
+        {
+            var names = new List<string>(); var n = new Dictionary<string, int>();
+            foreach (var m in moons.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => Danger.Bare(x)))
+            {
+                if (!n.ContainsKey(m)) { n[m] = 0; names.Add(m); }
+                n[m]++;
+            }
+            if (names.Count == 0) return null;
+            var parts = names.Select(m => n[m] > 1 ? $"{m} ×{n[m]}" : m).ToList();
+            string list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts.Last();
+            return $"Thank you for clearing {list}!";
+        }
+
+        internal static void ShowThanks(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            LastThanks = text;
+            try { HUDManager.Instance?.DisplayTip(ThanksHeader, text); } catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't show the thank-you: " + e.Message); }
+        }
+
+        /// <summary>Host: the thank-you on every machine.</summary>
+        static void SendThanks(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            ShowThanks(text);
+            using (var w = new Unity.Netcode.FastBufferWriter(256, Unity.Collections.Allocator.Temp, 8192))
+            {
+                w.WriteValueSafe(text);
+                Hunt.ToClients(ThanksMsg, w);
+            }
+            Plugin.Log.LogInfo($"Thank-you shown to everyone: {text}");
+        }
+
+        internal static void GotThanks(Unity.Netcode.FastBufferReader r) { r.ReadValueSafe(out string text); ShowThanks(text); }
         internal static readonly List<Owed> Owing = new List<Owed>();
+        /// <summary>The pieces of the last delivery and how many the log line counted (read by the Debug self-test).</summary>
+        internal static List<GrabbableObject> LastDelivery = new List<GrabbableObject>();
+        internal static int LastDeliveryCount;
         static readonly List<Owed> onBoard = new List<Owed>();
 
         /// <summary>A full clear's payout, owed with the cleared moon's scrap table.</summary>
@@ -154,6 +205,8 @@ namespace ExterminationCrew
             int rest = aboard - owed.Sum(o => o.Credits);
             if (rest > 0) owed.Add(new Owed { Credits = rest, Moon = "", Table = null });
             int put = 0, worth = 0;
+            var delivered = new List<GrabbableObject>();
+            int loggedPieces = 0;
             foreach (var o in owed)
             {
                 var table = o.Table != null && o.Table.Count > 0 ? o.Table : Fallback();
@@ -167,13 +220,16 @@ namespace ExterminationCrew
                     var g = Drops.Spawn(item, at, parent, false, v, false);
                     if (g == null) continue;
                     g.GetComponent<Unity.Netcode.NetworkObject>().TrySetParent(parent);
+                    delivered.Add(g);
                     n++; got += v;
                 }
-                worth += got;
+                worth += got; loggedPieces += n;
                 string from = o.Table != null && o.Table.Count > 0 ? $"moon {o.Moon}'s table" : "Reward/RewardItems";
                 Plugin.Log.LogInfo($"Full-clear delivery: {got} credits in {n} pieces ({from})" + (got != o.Credits ? $"; {o.Credits - got} couldn't be made" : ""));
             }
-            Plugin.Log.LogInfo($"The dropship brought the reward: {put} pieces of scrap worth {worth}");
+            Plugin.Log.LogInfo($"The dropship brought the reward: {delivered.Count} pieces of scrap worth {worth}");
+            LastDelivery = delivered; LastDeliveryCount = loggedPieces;
+            if (worth > 0) SendThanks(ThanksText(owed.Where(o => o.Table != null && o.Table.Count > 0).Select(o => o.Moon)));
             onBoard.Clear();
             aboard -= worth;
             if (aboard > 0) { Pending += aboard; aboard = 0; }   // whatever couldn't be made waits for the next dropship (with RewardItems)

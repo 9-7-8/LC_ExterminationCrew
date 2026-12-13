@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.19
+- When the full-clear delivery comes out at the Company, everyone sees the game's tip "Thank you for clearing Experimentation!" (all the moons cleared since the last delivery: "Experimentation and Rend", "Experimentation, Rend ×2 and Dine"), so the crew knows why the scrap came.
+
 ## 0.4.18
 - The full-clear reward comes as a dropship full of random scrap at the Company, picked by the cleared moon's own scrap chances, each piece worth what it normally is, added until it reaches the payout exactly (the last piece is trimmed). It may be a lot of pieces. Several clears before a Company visit come together. The log says "Full-clear delivery: P credits in N pieces (moon X's table)". Rewards added by other mods still come as Reward/RewardItems.
 

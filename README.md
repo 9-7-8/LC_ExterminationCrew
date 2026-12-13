@@ -214,6 +214,15 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   are picked by the table's weights, each valued in its own range × the game's scrap multiplier, until the total is reached; the last
   piece is trimmed so the sum is exact. No cap on the count: pieces are spread around the dropship's item spots. Credits with no moon
   (`Api.AddReward`, an older save) use `Reward/RewardItems`. Logged per clear: `Full-clear delivery: P credits in N pieces (moon X's table)`.
+  Since 0.4.19 (the owner: "a pop up notification saying "Thank you for clearing (list of cleared moons)!" so they know why they're getting
+  random scrap"): when the delivery comes out, the host shows the game's own tip (`HUDManager.DisplayTip`, header "Full-clear reward") with
+  "Thank you for clearing Experimentation, Rend ×2 and Dine!" and sends the same text to every guest (named message `ExterminationCrew.Thanks`).
+  Credits with no moon add no names; with none at all there's no tip.
+- Delivery test (Debug only, `--ec-delivery-test`, `SelfTest/DeliveryTest.cs`, lines `ECD ...`): as host in orbit it owes 3000 on
+  Experimentation's table through `Reward.Add` (a real clear's path); after the harness lands at the Company it checks the dropship comes,
+  the pieces match the log lines and add up exactly, each is grabbable, resting on the ground within 3 m of a drop spot, frame times while it
+  comes out (FAIL over 250 ms), the thank-you text, a grab through `PlayerControllerB.BeginGrabObject`, and, back in orbit, nothing owed in
+  memory or in the save.
 - `GameNetworkManager.SaveGame` (postfix, in orbit): the waiting reward is saved in the save file (`ExterminationCrew_Reward`).
   `StartOfRound.ResetShip` (postfix): fired, it's gone.
 
