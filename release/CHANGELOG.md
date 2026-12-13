@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.12
+- No daily limit on monsters: the cap per kind per day from 0.4.11 (Bodies/HarmlessFullPerDay, bodies and drops worth 1 after 3 kills) is gone. Every harmless monster's body is worth 4-10 and its drop 2-6, however many are killed. An old HarmlessFullPerDay line left in a settings file does nothing.
+
 ## 0.4.11
 - Harmless monsters pay little: the body of a tier F monster (can't hurt a player), or of one named in the new Bodies/HarmlessMonsters (default Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees: everywhere or multiplying), is worth 4-10 (new Bodies/HarmlessBodyValues, no multipliers; was about 100 for an Urchin), and its drop 2-6 (new Drops/HarmlessDropValues).
 - A cap per kind per day: only the first 3 kills of each harmless kind each day give those values (new Bodies/HarmlessFullPerDay); after that their bodies and drops are worth 1, so monsters that multiply can't pay out. The log says when a kind reaches its cap.

@@ -17,7 +17,7 @@ namespace ExterminationCrew
             var item = Pick(Plugin.TierItems[tier].Value);
             if (item == null) { Plugin.Log.LogWarning($"No item from tier {tier}'s list ({Plugin.TierItems[tier].Value}) exists in this game: {t.Name} dropped nothing"); return; }
             int lo = Plugin.TierMin[tier].Value, hi = Mathf.Max(lo, Plugin.TierMax[tier].Value);
-            int value = Bodies.Harmless(t.Ai) ? Bodies.HarmlessValue(t.Ai, Plugin.HarmlessDropValues.Value, "drop") : Random.Range(lo, hi + 1);
+            int value = Bodies.Harmless(t.Ai) ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
             var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, Inside(t.At), value, true);
             if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}) dropped {item.itemName} worth {value}");
             Api.RaiseDropped(t.Ai, g);

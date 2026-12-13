@@ -71,34 +71,12 @@ namespace ExterminationCrew
 
         // ---------------- harmless monsters (0.4.11) ----------------
         // her words (2026-12-12): "all the F tier mob bodies need to be worth WAY less, the urchins multiply on their own"
-        static readonly Dictionary<int, int> harmlessToday = new Dictionary<int, int>();
-        static readonly Dictionary<ulong, int> harmlessKill = new Dictionary<ulong, int>();
-
         internal static bool Harmless(EnemyAI e) => e?.enemyType != null && (Danger.IsF(e.enemyType) || Names.In(e, Plugin.HarmlessExtra));
 
-        internal static void NewDay() { harmlessToday.Clear(); harmlessKill.Clear(); }
-
-        /// <summary>Which kill of its kind today this is (1 = the first); the body and the drop of one kill share the number.</summary>
-        static int KillNumber(EnemyAI e)
+        /// <summary>A harmless monster's body or drop: a roll in its range, every kill (her words, 2026-12-12: "there should never be a
+        /// daily limit on monsters").</summary>
+        internal static int HarmlessValue(string range)
         {
-            ulong id = e.NetworkObject != null ? e.NetworkObject.NetworkObjectId : 0;
-            if (id != 0 && harmlessKill.TryGetValue(id, out var n)) return n;
-            int kind = Kinds.Of(e.enemyType);
-            harmlessToday.TryGetValue(kind, out n);
-            harmlessToday[kind] = ++n;
-            if (id != 0) harmlessKill[id] = n;
-            return n;
-        }
-
-        /// <summary>A harmless monster's body or drop: a roll in its range, or 1 past the day's full-value kills of its kind.</summary>
-        internal static int HarmlessValue(EnemyAI e, string range, string what)
-        {
-            int n = KillNumber(e), cap = Plugin.HarmlessFullPerDay.Value;
-            if (cap > 0 && n > cap)
-            {
-                if (n == cap + 1) Plugin.Log.LogInfo($"{e.enemyType.enemyName}: kill {n} today; from now on today its bodies and drops are worth 1 (HarmlessFullPerDay {cap})");
-                return 1;
-            }
             if (!Range(range, out int lo, out int hi)) { lo = 4; hi = 10; }
             return Random.Range(lo, hi + 1);
         }
@@ -115,7 +93,7 @@ namespace ExterminationCrew
         /// <summary>The price the way Sell Bodies works it out: a roll in the range, times the multipliers.</summary>
         internal static int Price(EnemyAI e, string enemyName, float power)
         {
-            if (Harmless(e)) return HarmlessValue(e, Plugin.HarmlessBodyValues.Value, "body");
+            if (Harmless(e)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
             var s = Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
             if (!Range(s, out int lo, out int hi)) { lo = 75; hi = 100; }
             int roll = Random.Range(lo, hi);   // as Sell Bodies: the top of the range is never rolled
