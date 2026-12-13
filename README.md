@@ -197,8 +197,9 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 
 ### Everyone's screen
 - The moons page by tier (0.4.14, `Terminal/MoonListByTier`, on; `MoonList.cs`): the moons are listed under a heading per danger letter
-  (`F TIER =====` for moons with no monsters, then `D TIER =====` ... `S TIER =====`; S+ and A- go under S and A, no headings of their
-  own), easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
+  (`D TIER =====`; S+ and A- go under S and A, no headings of their own). Since 0.4.15 the heading is the letter the moon shows, so a
+  moon whose maker wrote E or F is under `E TIER` / `F TIER` (it still spawns like D); headings F, E, D, C, B, A, S, SS, SSS, easiest
+  first, only the non-empty ones. A moon with no monsters goes under its own letter if it has a real one, else under F. Easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
   header. Each moon keeps its line's price/weather/difficulty preview. With LethalLevelLoader: a postfix on
   `TerminalManager.GetMoonCatalogDisplayListings` replaces its listing only while its `Settings.levelPreviewSortType` and
   `levelPreviewFilterType` are both `None` (its default), reading `currentMoonsCataloguePage.ExtendedLevels` (hidden routes left out, as

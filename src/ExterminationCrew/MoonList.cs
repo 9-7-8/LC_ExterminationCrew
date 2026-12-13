@@ -11,7 +11,8 @@ namespace ExterminationCrew
     /// <summary>The terminal's moons page by danger letter (the owner's words 2026-12-13: "Moons should be explicitly sorted by score by
     /// default, with explicit headings", "Plus or minus don't get their own tier", and "EC needs to work alongside lll and play nice. Our new
     /// moon list is just the new default view, but the sorting and filtering options from lll should stay functional").
-    /// Groups, easiest first: F (no fighting), D, C, B, A, S, each under a heading line, moons in a group by scrap for the day; the Company
+    /// Groups, easiest first: F, E, D, C, B, A, S, SS, SSS by the letter the moon shows (no + or -; a moon with no monsters and no letter
+    /// is F), each under a heading line, only the non-empty ones, moons in a group by scrap for the day; the Company
     /// stays first, in the page's own header. Only the listing text changes: routing words, prices, weather, hidden moons are untouched.
     /// With LethalLevelLoader: a postfix on its TerminalManager.GetMoonCatalogDisplayListings replaces its listing only while its SORT and
     /// FILTER are both NONE (its default); "sort price", "filter weather" and the rest show LethalLevelLoader's own list, and "sort none"
@@ -39,14 +40,22 @@ namespace ExterminationCrew
             harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.TextPostProcess)), prefix: new HarmonyMethod(typeof(MoonList), nameof(VanillaPrefix)));
         }
 
-        /// <summary>The heading for a tier, in her format ("D TIER =====").</summary>
-        internal static string Heading(int tier) => $"{(tier < 0 ? "F" : Danger.Letters[tier])} TIER =====";
+        /// <summary>The headings, easiest first. A moon goes under the letter it shows (0.4.15, the owner's example starts with "F TIER"):
+        /// its letter without + or -, so an E or F moon has its own heading even though it spawns like D.</summary>
+        internal static readonly string[] Order = { "F", "E", "D", "C", "B", "A", "S", "SS", "SSS" };
 
-        /// <summary>Lines under headings: groups F, D, C, B, A, S; inside a group by scrap for the day, then by name.</summary>
+        /// <summary>The heading a moon goes under: its shown letter; a moon with no real letter (only moons with no monsters can be left
+        /// without one, since every fighting moon is given one) goes under F.</summary>
+        internal static string HeadingLetter(SelectableLevel l) => Danger.BaseLetter(l?.riskLevel) ?? "F";
+
+        /// <summary>The heading line, in her format ("D TIER =====").</summary>
+        internal static string Heading(string letter) => $"{letter} TIER =====";
+
+        /// <summary>Lines under headings, only the non-empty ones, easiest first; inside a group by scrap for the day, then by name.</summary>
         internal static string Build(IEnumerable<(SelectableLevel level, string line)> moons)
         {
             var sb = new StringBuilder();
-            foreach (var g in moons.GroupBy(m => Math.Max(-1, Danger.MoonTier(m.level))).OrderBy(g => g.Key))
+            foreach (var g in moons.GroupBy(m => HeadingLetter(m.level)).OrderBy(g => Array.IndexOf(Order, g.Key)))
             {
                 if (sb.Length > 0) sb.Append('\n');
                 sb.Append(Heading(g.Key)).Append('\n');

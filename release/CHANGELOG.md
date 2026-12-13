@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.15
+- The moons page's headings follow the letter each moon shows: a moon whose maker wrote E or F is listed under E TIER or F TIER (it still spawns like a D moon). Headings run F, E, D, C, B, A, S, SS, SSS, easiest first, and only those with moons show. A moon with no monsters goes under its own letter, or under F if it has none.
+
 ## 0.4.14
 - Monster mods can give their monsters their own numbers: ship an `ecstats.json` (found anywhere under BepInEx/plugins) or call `ExterminationCrew.MonsterTable.Register`. Health, damage, time between hits, harmless or not, a danger score or tier, the drop tier, and the body's value, weight and hands. The pack's own settings still win; the log says where each monster's numbers came from. A bad file is skipped with one warning naming the file and field. Format and example on the GitHub page (docs/ecstats.example.json).
 - Modded moons keep the difficulty letter their makers gave them (new setting Spawning/MoonLetterRule, default Authored). Only a moon with no letter of its own gets one from its scrap value (the letter of the moons nearest it). Spread (0.4.9-0.4.13) and Keep are still there. The old Spawning/MoonLetters line does nothing now; the log lists every moon's letter and where it came from.

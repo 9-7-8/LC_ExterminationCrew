@@ -457,10 +457,16 @@ namespace ExterminationCrew
         /// (below D, so D). "Unknown", empty and words are not letters.</summary>
         internal static int OwnTierOf(string risk)
         {
-            var m = System.Text.RegularExpressions.Regex.Match((risk ?? "").Trim().ToUpperInvariant(), @"^(S{1,3}|[DCBAEF])[+\-]*$");
-            if (!m.Success) return -1;
-            string k = m.Groups[1].Value;
+            string k = BaseLetter(risk);
+            if (k == null) return -1;
             return k.StartsWith("S") ? 4 : k == "E" || k == "F" ? 0 : Array.IndexOf(Letters, k);
+        }
+
+        /// <summary>A real risk letter without its pluses and minuses ("S+" → "S", "A-" → "A", "SS+" → "SS"), or null.</summary>
+        internal static string BaseLetter(string risk)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match((risk ?? "").Trim().ToUpperInvariant(), @"^(S{1,3}|[DCBAEF])[+\-]*$");
+            return m.Success ? m.Groups[1].Value : null;
         }
 
         /// <summary>LethalLevelLoader (soft) gives every modded moon a letter from its own difficulty sum each time a lobby loads, which uses
