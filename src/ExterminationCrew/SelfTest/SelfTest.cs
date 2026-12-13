@@ -27,7 +27,7 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !Has("--ec-damagetest")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !Has("--ec-damagetest") && !Has("--ec-mhtest")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
@@ -82,7 +82,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-damagetest") ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-mhtest") ? MhTest() : Has("--ec-damagetest") ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -326,6 +326,57 @@ namespace ExterminationCrew
                 File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ec-damage-test.txt"), report.ToString());
                 Fact("damage table:\n" + report);
                 Fact("damagetest done");
+            }
+
+            /// <summary>--ec-mhtest: Modpack Harmonizer 0.1.30's two parts, seen from Extermination Crew. (1) "Weapons name who fired them":
+            /// an Easter egg thrown by the player goes off by a Hoarding bug; the kill must name the player, not a trap. (2) "SCP-999: items
+            /// DawnLib doesn't know": the player holds an Extermination Crew body (made at run time) next to SCP-999 for 10 s; SCP-999 must
+            /// throw no error.</summary>
+            IEnumerator MhTest()
+            {
+                yield return new WaitForSeconds(3f);
+                // (1) the Easter egg
+                var bug = Spawn("HoarderBugAI", 5f);
+                var egg = StartOfRound.Instance.allItemsList.itemsList.FirstOrDefault(i => i != null && i.itemName == "Easter egg");
+                if (bug == null || egg == null) Check(false, "egg names the thrower", $"bug {bug != null}, egg {egg != null}");
+                else
+                {
+                    yield return new WaitForSeconds(1.5f);
+                    var go = UnityEngine.Object.Instantiate(egg.spawnPrefab, bug.transform.position + Vector3.up * 0.3f, Quaternion.identity, RoundManager.Instance.spawnedScrapContainer);
+                    var g = go.GetComponent<StunGrenadeItem>();
+                    g.NetworkObject.Spawn();
+                    yield return new WaitForSeconds(0.5f);
+                    g.transform.position = bug.transform.position + Vector3.up * 0.3f;
+                    g.playerThrownBy = Me; g.chanceToExplode = 100f; g.pinPulled = true;
+                    Hunt.LastDeath = default;
+                    try { g.ExplodeStunGrenade(false); } catch (Exception x) { Fact("egg: " + x.Message); }
+                    yield return new WaitForSeconds(2f);
+                    var d = Hunt.LastDeath;
+                    Check(d.Name != null && d.By == (int)Me.playerClientId, "egg names the thrower", $"died {d.Name != null}, by {d.By}");
+                }
+                // (2) SCP-999 and a body in hand
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 1f);
+                var body = MonsterBody.All.FirstOrDefault(x => x != null && !x.isHeld);
+                var st = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && t.enemyName == "SCP-999");
+                if (body == null || st == null) { Check(false, "SCP-999 no error", $"body {body != null}, SCP-999 {st != null}"); }
+                else
+                {
+                    EnemyAI scp = null;
+                    var at = Me.transform.position + Me.transform.forward * 2f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 6f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
+                    try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, st); if (r.TryGet(out var no)) scp = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact("SCP-999 spawn: " + x.Message); }
+                    yield return new WaitForSeconds(2f);
+                    Me.currentlyHeldObjectServer = body; body.playerHeldBy = Me; body.isHeld = true;
+                    int errors = 0;
+                    Application.LogCallback count = (msg, stack, type) => { if ((type == LogType.Exception || type == LogType.Error) && ((msg ?? "") + (stack ?? "")).Contains("SetFeedTrigger")) errors++; };
+                    Application.logMessageReceived += count;
+                    float end = Time.time + 10f;
+                    while (Time.time < end) { if (scp != null && Vector3.Distance(scp.transform.position, Me.transform.position) > 3f) Me.TeleportPlayer(scp.transform.position + Vector3.forward * 1.5f); yield return new WaitForSeconds(0.5f); }
+                    Application.logMessageReceived -= count;
+                    Me.currentlyHeldObjectServer = null; body.playerHeldBy = null; body.isHeld = false;
+                    Check(scp != null && errors == 0, "SCP-999 no error", $"SCP-999 {scp != null}, SetFeedTrigger errors {errors} in 10 s");
+                }
+                Fact("mhtest done");
             }
 
             internal IEnumerator Picture(string name)
