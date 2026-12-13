@@ -13,16 +13,19 @@ namespace ExterminationCrew
 {
     /// <summary>Debug builds only (never in a release). With --ec-monster-shots, as host once the ship has landed on a moon: a
     /// picture of every loaded monster kind, for the monster table. Each is spawned outside near the ship on the NavMesh, in
-    /// daylight (inside-only ones too: the open ground is the lit spot), its AI frozen, framed by a separate camera about 4 m away
-    /// at its height (sized to its renderers' bounds), rendered at 512x512 to BepInEx/ec-shots/&lt;enemyName&gt;.png, and despawned
-    /// with anything it left behind. --ec-shots-only=a,b,c limits it to those enemyNames (case-insensitive; _ for a space).
+    /// daylight (inside-only ones too: the open ground is the lit spot; one that removes itself there gets another outside spot,
+    /// then an inside node), its AI frozen, its radar dot kept hidden, lifted out of the ground if it's under it, framed by a
+    /// separate camera at a distance that fits its renderers' bounds (fog and volumetrics off for that camera, a bright lamp,
+    /// scenery in the way hidden, another view if it isn't on screen), rendered at 512x512 to BepInEx/ec-shots/&lt;enemyName&gt;.png,
+    /// and despawned with anything it left behind near it (monsters, items, network objects, loose objects: nests, eggs, hives).
+    /// The picture comes from its own camera, so no HUD is in it. --ec-shots-only=a,b,c limits it to those enemyNames (case-insensitive; _ for a space).
     /// The local player can't take damage meanwhile (StartOfRound.allowLocalPlayerDeath, restored after).
     /// Lines "ECS SHOT name file" / "ECS SKIP name: reason"; the last is "ECS RESULT n shot, k skipped".</summary>
     internal static class ShotsTest
     {
         const string Flag = "--ec-monster-shots", OnlyFlag = "--ec-shots-only=";
         const int Size = 512;
-        const float PerMonster = 20f;   // seconds of real time one monster may take, everything included
+        const float PerMonster = 35f;   // seconds of real time one monster may take, everything included
         static int shot, skipped;
         static bool done;
         static bool? deathWas;
@@ -89,6 +92,11 @@ namespace ExterminationCrew
             public int NumberSpawned, InScene;
             public float Power, OutsidePower, DaytimePower, WeedPower;
             public bool CannotSpawnInside, HadSpawned;
+            public HashSet<ulong> NetBefore;
+            public HashSet<GameObject> RootsBefore;
+            public readonly List<Renderer> Hidden = new List<Renderer>();
+            public GameObject Lamp;
+            public string Where;
         }
 
         class Runner : MonoBehaviour
@@ -181,78 +189,201 @@ namespace ExterminationCrew
                 return null;
             }
 
+            /// <summary>Spawn spots to try, in order: the open spot, other open outside spots, then an inside AI node (for kinds that
+            /// remove themselves outside). Each is on the NavMesh.</summary>
+            static List<(Vector3 at, string where)> SpawnSpots(Vector3 spot)
+            {
+                var list = new List<(Vector3, string)> { (spot, "the open spot") };
+                var rm = RoundManager.Instance;
+                var ship = Ship();
+                foreach (var n in (rm.outsideAINodes ?? new GameObject[0]).Where(n => n != null).Select(n => n.transform.position)
+                    .Where(p => Vector3.Distance(p, ship) > 25f && Vector3.Distance(p, spot) > 15f).OrderBy(p => Vector3.Distance(p, spot)).Take(2))
+                    if (UnityEngine.AI.NavMesh.SamplePosition(n, out var hit, 5f, UnityEngine.AI.NavMesh.AllAreas)) list.Add((hit.position, "another outside AI node"));
+                var inside = (rm.insideAINodes ?? new GameObject[0]).FirstOrDefault(n => n != null);
+                if (inside != null && UnityEngine.AI.NavMesh.SamplePosition(inside.transform.position, out var ih, 5f, UnityEngine.AI.NavMesh.AllAreas)) list.Add((ih.position, "an inside AI node"));
+                return list;
+            }
+
             static IEnumerator Shoot(Take take, Vector3 spot, string dir)
             {
                 var rm = RoundManager.Instance;
                 var t = take.Type;
                 take.EnemiesBefore = new HashSet<EnemyAI>(Object.FindObjectsOfType<EnemyAI>());
                 take.ItemsBefore = new HashSet<GrabbableObject>(Object.FindObjectsOfType<GrabbableObject>());
+                take.NetBefore = new HashSet<ulong>(NetworkManager.Singleton.SpawnManager.SpawnedObjectsList.Where(o => o != null).Select(o => o.NetworkObjectId));
+                take.RootsBefore = new HashSet<GameObject>(Roots());
                 take.NumberSpawned = t.numberSpawned; take.HadSpawned = t.hasSpawnedAtLeastOne; take.InScene = rm.numberOfEnemiesInScene;
                 take.Power = rm.currentEnemyPower; take.OutsidePower = rm.currentOutsideEnemyPower; take.DaytimePower = rm.currentDaytimeEnemyPower; take.WeedPower = rm.currentWeedEnemyPower;
                 take.CannotSpawnInside = rm.cannotSpawnMoreInsideEnemies;
 
-                // 1. spawn, facing the ship's side (so the camera looks at it from open ground)
-                var r = rm.SpawnEnemyGameObject(spot, UnityEngine.Random.Range(0f, 360f), -1, t);
-                if (r.TryGet(out var no)) take.Enemy = no.GetComponentInChildren<EnemyAI>() ?? no.GetComponentInParent<EnemyAI>();
-                if (take.Enemy == null) { take.Skip = "it didn't spawn (no EnemyAI on its NetworkObject)"; yield break; }
-
-                // 2. one frame for its Start (models, held items), then its AI is frozen
-                yield return null;
-                var e = take.Enemy;
-                if (e == null || e.isEnemyDead) { take.Skip = "it removed itself on spawn (it needs a nest or the inside)"; yield break; }
+                // 1. spawn; a kind that removes itself on the open spot gets another outside spot, then an inside one
+                EnemyAI e = null;
+                var tried = new List<string>();
+                foreach (var (at, where) in SpawnSpots(spot))
+                {
+                    take.Spot = at;
+                    NetworkObjectReference r = default;
+                    try { r = rm.SpawnEnemyGameObject(at, UnityEngine.Random.Range(0f, 360f), -1, t); }
+                    catch (Exception x) { tried.Add($"{where}: spawn threw {x.GetType().Name}"); continue; }
+                    EnemyAI got = null;
+                    if (r.TryGet(out var no)) got = no.GetComponentInChildren<EnemyAI>() ?? no.GetComponentInParent<EnemyAI>();
+                    if (got == null) { tried.Add($"{where}: no EnemyAI on its NetworkObject"); continue; }
+                    yield return null;
+                    yield return null;
+                    if (got != null && !got.isEnemyDead && got.gameObject.activeInHierarchy) { e = got; take.Where = where; break; }
+                    tried.Add($"{where}: {(got == null ? "it removed itself" : got.isEnemyDead ? "it died at once" : "it switched itself off")}");
+                    if (got != null) { try { got.removedPowerLevel = true; } catch { } Remove(got.gameObject, got.NetworkObject); }
+                    yield return new WaitForSeconds(0.3f);
+                }
+                take.Enemy = e;
+                if (e == null) { take.Skip = "it removed itself on spawn everywhere tried (" + string.Join("; ", tried) + ")" + NeedsHint(t); yield break; }
                 Freeze(e);
 
-                // 3. a moment for the model to settle
+                // 2. a moment for the model to settle; its meshes visible (never the ones the game keeps off: the radar dot is one)
                 yield return new WaitForSeconds(1.2f);
                 if (e == null) { take.Skip = "it was removed while settling"; yield break; }
-                try { e.EnableEnemyMesh(true, true); } catch { }
+                try { e.EnableEnemyMesh(true, false); } catch { }
+                HideDots(e.gameObject);
                 yield return null;
 
-                // 4. frame it by its renderers' combined bounds
-                var cam = StartOfRound.Instance.localPlayerController.gameplayCamera;
-                if (!Bounds(e.gameObject, cam, out var b)) { take.Skip = "no visible renderers"; yield break; }
-                float radius = Mathf.Max(0.2f, b.extents.magnitude) * 1.1f;
-                float dist = Mathf.Max(4f, radius / Mathf.Tan(40f * Mathf.Deg2Rad));   // past 80 degrees of view, step back
-                float fov = Mathf.Clamp(2f * Mathf.Atan(radius / dist) * Mathf.Rad2Deg, 8f, 80f);
-                var from = View(e, b.center, dist);
+                // 3. its bounds: its renderers, else (after a wait) with particles too, else what appeared next to it
+                var eyes = StartOfRound.Instance.localPlayerController.gameplayCamera;
+                Bounds b;
+                bool found = Bounds(e.gameObject, eyes, false, out b);
+                if (!found) { yield return new WaitForSeconds(2f); if (e == null) { take.Skip = "it was removed while waiting to be seen"; yield break; } HideDots(e.gameObject); found = Bounds(e.gameObject, eyes, true, out b); }
+                if (!found)
+                    foreach (var g in Roots().Where(g => g != null && !take.RootsBefore.Contains(g) && Vector3.Distance(g.transform.position, take.Spot) < 15f))
+                        if (Bounds(g, eyes, true, out var gb)) { if (!found) { b = gb; found = true; } else b.Encapsulate(gb); }
+                if (!found) { take.Skip = "no visible renderers (meshes, particles, or anything it made nearby), also after 3 s"; yield break; }
 
+                // 4. one under the ground (a burrowing leviathan) is lifted to stand on it
+                float ground = take.Spot.y;
+                if (b.max.y < ground + 0.4f || b.center.y < ground - 0.3f)
+                {
+                    float lift = ground - b.min.y;
+                    e.transform.position += Vector3.up * lift;
+                    yield return null;
+                    HideDots(e.gameObject);
+                    if (Bounds(e.gameObject, eyes, true, out var lb)) b = lb;
+                    Fact($"{t.enemyName}: lifted {lift:0.0} m out of the ground");
+                }
+
+                // 5. the camera: sized to the bounds, fog and volumetrics off, a bright lamp, anything in the way hidden
+                const float Fov = 45f;
+                float radius = Mathf.Max(0.25f, b.extents.magnitude);
+                float dist = Mathf.Max(2.5f, radius / Mathf.Sin(Fov / 2f * Mathf.Deg2Rad) * 1.05f);
                 take.Cam = new GameObject("ECS camera");
                 var c = take.Cam.AddComponent<Camera>();
-                c.CopyFrom(cam);
-                var hd = cam.GetComponent<HDAdditionalCameraData>();
-                if (hd != null) { try { hd.CopyTo(take.Cam.AddComponent<HDAdditionalCameraData>()); } catch { } }
+                c.CopyFrom(eyes);
+                var hd = eyes.GetComponent<HDAdditionalCameraData>();
+                var mine = take.Cam.AddComponent<HDAdditionalCameraData>();
+                if (hd != null) { try { hd.CopyTo(mine); } catch { } }
+                try
+                {
+                    mine.customRenderingSettings = true;
+                    foreach (var f in new[] { FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.ReprojectionForVolumetrics })
+                    {
+                        mine.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)f] = true;
+                        mine.renderingPathCustomFrameSettings.SetEnabled(f, false);
+                    }
+                }
+                catch (Exception x) { Fact("fog off: couldn't: " + x.Message); }
                 int radar = LayerMask.NameToLayer("MapRadar");
                 if (radar >= 0) c.cullingMask &= ~(1 << radar);
-                c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(b.center - from));
-                c.fieldOfView = fov; c.aspect = 1f; c.nearClipPlane = 0.05f; c.farClipPlane = Mathf.Max(200f, dist * 4f);
+                c.fieldOfView = Fov; c.aspect = 1f; c.nearClipPlane = 0.05f; c.farClipPlane = Mathf.Max(300f, dist * 6f);
                 take.Rt = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 take.Rt.Create();
                 c.targetTexture = take.Rt;
-                c.enabled = true;
-
-                // 5. render (the camera draws with the frame), read back, check it isn't black, save
                 take.Tex = new Texture2D(Size, Size, TextureFormat.RGB24, false);
-                float bright = 0f;
-                for (int attempt = 0; attempt < 2; attempt++)
+
+                var views = Views(e, b.center, dist);
+                float bright = 0f; string why = null;
+                for (int v = 0; v < Mathf.Min(4, views.Count); v++)
                 {
-                    for (int f = 0; f < 3 + attempt * 5; f++) yield return null;
+                    var from = views[v];
+                    c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(b.center - from));
+                    Unhide(take);
+                    HideBetween(take, e, from, b);
+                    if (take.Lamp == null) take.Lamp = Lamp(from);
+                    if (take.Lamp != null) take.Lamp.transform.position = from + Vector3.up * 1.5f;
+                    if (!OnScreen(c, b)) { why = "its bounds weren't on screen"; continue; }
+                    c.enabled = true;
+                    for (int f = 0; f < 4; f++) yield return null;
                     yield return new WaitForEndOfFrame();
                     var was = RenderTexture.active;
                     RenderTexture.active = take.Rt;
                     take.Tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
                     take.Tex.Apply();
                     RenderTexture.active = was;
+                    c.enabled = false;
                     bright = Brightness(take.Tex);
-                    if (bright >= 0.02f) break;
+                    if (bright < 0.02f) { why = $"black frame (average brightness {bright:0.000})"; continue; }
+                    why = null;
+                    if (v > 0) Fact($"{t.enemyName}: view {v + 1} of {views.Count}");
+                    break;
                 }
-                c.enabled = false;
-                if (bright < 0.02f) { take.Skip = $"black frame (average brightness {bright:0.000})"; yield break; }
+                if (why != null) { take.Skip = why; yield break; }
                 string name = FileName(t.enemyName);
                 File.WriteAllBytes(Path.Combine(dir, name), take.Tex.EncodeToPNG());
                 take.File = "ec-shots/" + name;
+                Fact($"{t.enemyName}: at {take.Where}, {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {dist:0.0} m away, {take.Hidden.Count} thing(s) in the way hidden");
             }
 
-            /// <summary>Its AI, movement and other scripts stop; the animator keeps playing so it stands in its idle pose.</summary>
+            static string NeedsHint(EnemyType t)
+            {
+                string n = (t.enemyName ?? "").ToLowerInvariant();
+                if (n.Contains("bush wolf") || n.Contains("bushwolf")) return ". It needs the moon's mold (weed patches), which this moon doesn't have";
+                if (n.Contains("ogopogo")) return ". It needs open water, which this moon doesn't have";
+                if (n.Contains("radmech") || n.Contains("old bird")) return ". It starts from an Old Bird nest";
+                if (n.Contains("vermin")) return ". It needs its own spawn points";
+                return "";
+            }
+
+            /// <summary>The radar dot (and anything else the game keeps on the map layer) is switched off for the picture.</summary>
+            static void HideDots(GameObject root)
+            {
+                int radar = LayerMask.NameToLayer("MapRadar");
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    string n = r.gameObject.name.ToLowerInvariant();
+                    if (r.gameObject.layer == radar || n.Contains("mapdot") || n.Contains("radardot") || n.Contains("map dot") || n.Contains("radarcircle")) r.enabled = false;
+                }
+            }
+
+            /// <summary>Every root object of the loaded scenes, and the map props container's children (where mods put nests and props).</summary>
+            static IEnumerable<GameObject> Roots()
+            {
+                for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+                {
+                    var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                    if (!s.isLoaded) continue;
+                    foreach (var g in s.GetRootGameObjects()) yield return g;
+                }
+                var props = RoundManager.Instance?.mapPropsContainer;
+                if (props != null) foreach (Transform ch in props.transform) yield return ch.gameObject;
+            }
+
+            /// <summary>A bright temporary lamp: a copy of the player's night-vision light, turned up through HDRP's light data.</summary>
+            static GameObject Lamp(Vector3 at)
+            {
+                try
+                {
+                    var nv = StartOfRound.Instance.localPlayerController.nightVision;
+                    if (nv == null) return null;
+                    var lamp = Object.Instantiate(nv.gameObject, at, Quaternion.identity);
+                    lamp.name = "ECS lamp";
+                    lamp.SetActive(true);
+                    var l = lamp.GetComponent<Light>();
+                    if (l != null) { l.enabled = true; l.range = 40f; }
+                    var hl = lamp.GetComponent<HDAdditionalLightData>();
+                    if (hl != null) { hl.lightDimmer = 1f; hl.SetIntensity(40000f, LightUnit.Lumen); hl.SetRange(40f); }
+                    return lamp;
+                }
+                catch (Exception x) { Fact("lamp: couldn't: " + x.Message); return null; }
+            }
+
+            /// <summary>Its idle pose frozen: AI, movement and physics stop; the animator keeps playing.</summary>
             static void Freeze(EnemyAI e)
             {
                 try { if (e.agent != null && e.agent.enabled && e.agent.isOnNavMesh) e.agent.isStopped = true; } catch { }
@@ -262,15 +393,18 @@ namespace ExterminationCrew
                 foreach (var rb in e.GetComponentsInChildren<Rigidbody>(true)) { try { rb.isKinematic = true; } catch { } }
             }
 
-            /// <summary>The visible parts' combined bounds, as a player's eyes see them (not the ship map's dot, scan nodes or particles).</summary>
-            static bool Bounds(GameObject root, Camera eyes, out Bounds b)
+            /// <summary>The visible parts' combined bounds, as a player's eyes see them: meshes (and particles when asked), not the
+            /// radar dot, scan nodes or switched-off parts.</summary>
+            static bool Bounds(GameObject root, Camera eyes, bool particles, out Bounds b)
             {
                 b = default;
                 bool any = false;
                 int radar = LayerMask.NameToLayer("MapRadar");
                 foreach (var r in root.GetComponentsInChildren<Renderer>(false))
                 {
-                    if (r == null || !r.enabled || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                    if (r == null || !r.enabled) continue;
+                    bool mesh = r is MeshRenderer || r is SkinnedMeshRenderer;
+                    if (!mesh && !(particles && (r.GetType().Name == "ParticleSystemRenderer" || r is SpriteRenderer || r is BillboardRenderer))) continue;
                     if (r.gameObject.layer == radar || (eyes.cullingMask & (1 << r.gameObject.layer)) == 0) continue;
                     if (r.GetComponent<ScanNodeProperties>() != null || r.sharedMaterials == null || r.sharedMaterials.All(m => m == null)) continue;
                     if (r.bounds.size.sqrMagnitude < 1e-6f || r.bounds.size.magnitude > 200f) continue;
@@ -279,26 +413,63 @@ namespace ExterminationCrew
                 return any;
             }
 
-            /// <summary>Where the camera stands: dist from the centre at its height, in front of it if clear, else the clearest side.</summary>
-            static Vector3 View(EnemyAI e, Vector3 centre, float dist)
+            /// <summary>Camera spots dist from the centre, best first: level and a little above, in front of it and round it; a spot
+            /// inside something solid is left out, and spots with a clear line of solid things come first.</summary>
+            static List<Vector3> Views(EnemyAI e, Vector3 centre, float dist)
             {
                 int mask = StartOfRound.Instance.collidersAndRoomMaskAndDefault;
                 var fwd = e.transform.forward; fwd.y = 0f;
                 if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
                 fwd.Normalize();
-                Vector3 best = centre + fwd * dist; float bestClear = -1f;
-                for (int a = 0; a < 8; a++)
+                var scored = new List<(Vector3 at, float score)>();
+                foreach (float up in new[] { 0.25f, 0.5f })
+                    for (int a = 0; a < 8; a++)
+                    {
+                        var d = (Quaternion.Euler(0f, a * 45f, 0f) * fwd + Vector3.up * up).normalized;
+                        var at = centre + d * dist;
+                        if (Physics.CheckSphere(at, 0.3f, mask, QueryTriggerInteraction.Ignore)) continue;
+                        if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out var gh, 50f, mask, QueryTriggerInteraction.Ignore) && at.y < gh.point.y + 0.4f) at.y = gh.point.y + 0.4f;
+                        float clear = dist;
+                        foreach (var h in Physics.RaycastAll(at, centre - at, dist, mask, QueryTriggerInteraction.Ignore))
+                            if (!h.transform.IsChildOf(e.transform)) clear = Mathf.Min(clear, h.distance);
+                        scored.Add((at, clear / dist - a * 0.01f - (up > 0.3f ? 0.05f : 0f)));
+                    }
+                if (scored.Count == 0) scored.Add((centre + fwd * dist + Vector3.up * dist * 0.25f, 0f));
+                return scored.OrderByDescending(s => s.score).Select(s => s.at).ToList();
+            }
+
+            /// <summary>Hides (for this picture) every scene renderer between the camera and the monster: foliage, catwalks, rocks.
+            /// Big ground meshes (over 40 m) stay.</summary>
+            static void HideBetween(Take take, EnemyAI e, Vector3 from, Bounds b)
+            {
+                var ray = new Ray(from, (b.center - from).normalized);
+                float far = Vector3.Distance(from, b.center) - Mathf.Min(b.extents.magnitude, Vector3.Distance(from, b.center) * 0.8f);
+                foreach (var r in Object.FindObjectsOfType<Renderer>())
                 {
-                    var d = Quaternion.Euler(0f, a * 45f, 0f) * fwd;
-                    var at = centre + d * dist;
-                    float clear = dist;
-                    foreach (var h in Physics.RaycastAll(at, -d, dist, mask, QueryTriggerInteraction.Ignore))
-                        if (!h.transform.IsChildOf(e.transform)) clear = Mathf.Min(clear, h.distance);
-                    if (Physics.CheckSphere(at, 0.3f, mask, QueryTriggerInteraction.Ignore)) clear = 0f;
-                    if (clear >= dist - 0.01f) return at;
-                    if (clear > bestClear) { bestClear = clear; best = at; }
+                    if (r == null || !r.enabled || r.transform.IsChildOf(e.transform) || r.gameObject.name.StartsWith("ECS ")) continue;
+                    if (r.bounds.size.magnitude > 40f) continue;
+                    if (r.GetComponentInParent<GameNetcodeStuff.PlayerControllerB>() != null) continue;
+                    var grown = r.bounds; grown.Expand(0.2f);
+                    if (grown.Contains(from) || (grown.IntersectRay(ray, out float d) && d < far))
+                    {
+                        r.enabled = false;
+                        take.Hidden.Add(r);
+                    }
                 }
-                return best;
+            }
+
+            static void Unhide(Take take)
+            {
+                foreach (var r in take.Hidden) if (r != null) r.enabled = true;
+                take.Hidden.Clear();
+            }
+
+            /// <summary>Is the bounds' centre in front of the camera and in the middle of the picture, and the camera outside it?</summary>
+            static bool OnScreen(Camera c, Bounds b)
+            {
+                if (b.Contains(c.transform.position)) return false;
+                var p = c.WorldToViewportPoint(b.center);
+                return p.z > 0f && p.x > 0.15f && p.x < 0.85f && p.y > 0.15f && p.y < 0.85f;
             }
 
             static float Brightness(Texture2D tex)
@@ -309,10 +480,13 @@ namespace ExterminationCrew
                 return sum / (255f * ((px.Length + 6) / 7));
             }
 
-            /// <summary>Everything one monster made goes: the camera and its textures, the monster (without taking from the moon's
-            /// spawn power), any other monster or item that appeared meanwhile; the spawn counters are put back.</summary>
+            /// <summary>Everything one monster made goes: the camera, lamp and textures; hidden scenery comes back; the monster
+            /// (without taking from the moon's spawn power), and any monster, item, network object or loose object that appeared
+            /// near it meanwhile (nests, eggs, hives, props, projectiles); the spawn counters are put back.</summary>
             static void CleanUp(Take take)
             {
+                Unhide(take);
+                if (take.Lamp != null) Object.Destroy(take.Lamp);
                 if (take.Cam != null) Object.Destroy(take.Cam);
                 if (take.Rt != null) { take.Rt.Release(); Object.Destroy(take.Rt); }
                 if (take.Tex != null) Object.Destroy(take.Tex);
@@ -330,6 +504,26 @@ namespace ExterminationCrew
                 }
                 foreach (var g in Object.FindObjectsOfType<GrabbableObject>().Where(x => x != null && !take.ItemsBefore.Contains(x) && !x.isHeld && !x.isPocketed && !(x is MonsterBody) && Near(x, take)))
                     Remove(g.gameObject, g.NetworkObject);
+                int extra = 0;
+                if (take.NetBefore != null)
+                    foreach (var no in NetworkManager.Singleton.SpawnManager.SpawnedObjectsList.ToList())
+                    {
+                        if (no == null || take.NetBefore.Contains(no.NetworkObjectId) || !no.IsSpawned) continue;
+                        if (no.GetComponentInChildren<GameNetcodeStuff.PlayerControllerB>() != null || no.GetComponent<MonsterBody>() != null) continue;
+                        var gi = no.GetComponent<GrabbableObject>();
+                        if (gi != null && (gi.isHeld || gi.isPocketed)) continue;
+                        if (!Near(no, take)) continue;
+                        Remove(no.gameObject, no); extra++;
+                    }
+                if (take.RootsBefore != null)
+                    foreach (var g in Roots().ToList())
+                    {
+                        if (g == null || take.RootsBefore.Contains(g) || g.GetComponentInChildren<GameNetcodeStuff.PlayerControllerB>() != null) continue;
+                        if (g.GetComponent<NetworkObject>() != null && g.GetComponent<NetworkObject>().IsSpawned) continue;
+                        if (Vector3.Distance(g.transform.position, take.Spot) > 60f) continue;
+                        Object.Destroy(g); extra++;
+                    }
+                if (extra > 0) Fact($"clean-up after {take.Type.enemyName}: {extra} other object(s) it left removed");
                 if (rm == null) return;
                 rm.SpawnedEnemies.RemoveAll(x => x == null || gone.Contains(x));
                 take.Type.numberSpawned = take.NumberSpawned; take.Type.hasSpawnedAtLeastOne = take.HadSpawned;
