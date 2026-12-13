@@ -250,9 +250,11 @@ namespace ExterminationCrew
                 // by wrong bounds (Peeper, Earth Leviathan: hundreds of metres)
                 int woke = WakeMeshes(e.gameObject);
                 if (woke > 0) Fact($"{t.enemyName}: {woke} switched-off mesh(es) switched on for the picture");
+                MeshHome(e, t.enemyName);
                 yield return null;
                 yield return null;
-                var pose = Lock(e.gameObject);
+                // a monster drawn by a VFX graph (the locust swarms) gets a few seconds to emit
+                if (e.GetComponentsInChildren<Renderer>(true).Any(r => r != null && r.GetType().Name == "VFXRenderer")) yield return new WaitForSeconds(3f);
 
                 // 3. its bounds: its renderers, else (after a wait) with particles too, else what appeared next to it
                 var eyes = StartOfRound.Instance.localPlayerController.gameplayCamera;
@@ -265,14 +267,11 @@ namespace ExterminationCrew
                         if (Bounds(g, eyes, true, out var gb, used)) { if (!found) { b = gb; found = true; } else b.Encapsulate(gb); }
                 if (!found) { take.Skip = "no visible renderers (meshes, particles, or anything it made nearby), also after 3 s. It has: " + WhatItHas(e.gameObject); yield break; }
 
-                // 3b. bounds that can't be right (hundreds of metres: a skinned mesh whose bones were never posed) aren't used for
-                // lifting or framing: a box round its root instead; the pixel check then finds it
-                bool broken = b.size.x > 60f || b.size.y > 60f || b.size.z > 60f;
-                if (broken)
-                {
-                    Fact($"{t.enemyName}: bounds {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m can't be right; framing a 6 m box at its root instead");
-                    b = new Bounds(e.transform.position + Vector3.up * 2f, Vector3.one * 6f);
-                }
+                // 3b. last round: very large bounds (the leviathans, Peeper) are framed as they are, and lifted above the ground like
+                // the rest (a 6 m box at the root drew nothing in round 5)
+                bool broken = false;
+                if (b.size.x > 60f || b.size.y > 60f || b.size.z > 60f)
+                    Fact($"{t.enemyName}: large bounds {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, centre {b.center - e.transform.position} from its root; framed as they are");
                 FullyVisible(used, t.enemyName);
 
                 // 4. one under the ground (a burrowing leviathan) is lifted to stand on it
@@ -287,6 +286,8 @@ namespace ExterminationCrew
                     if (Bounds(e.gameObject, eyes, true, out var lb, again)) { b = lb; used = again; FullyVisible(used, null); }
                     Fact($"{t.enemyName}: lifted {lift:0.0} m out of the ground");
                 }
+                var pose = Lock(e.gameObject);   // after any lift (putting the pose back mustn't undo it)
+                bool onlyParticles = used.All(r => !(r is MeshRenderer || r is SkinnedMeshRenderer));
 
                 // 5. the camera: sized to the bounds, fog and volumetrics off, a bright lamp, anything in the way hidden
                 const float Fov = 45f;
@@ -380,6 +381,15 @@ namespace ExterminationCrew
                         }
                     }
                     camDist = Vector3.Distance(from, b.center);
+                    if (frac <= 0f && onlyParticles)
+                    {
+                        // a swarm the pixel check can't see: a fixed view 8 m off its root, aimed a little above it
+                        var at = e.transform.position + Vector3.up * 1.5f;
+                        from = at - Quaternion.Euler(0f, v * 90f, 0f) * Vector3.forward * 8f + Vector3.up * 2f;
+                        c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+                        Fact($"{t.enemyName}: only particles, not seen by the pixel check; a fixed view 8 m away");
+                        frac = 0.0001f;
+                    }
                     if (frac <= 0f) { why = "the monster's own renderers drew no pixels from here (off screen, or drawn black)"; continue; }
 
                     Unhide(take);
@@ -558,9 +568,25 @@ namespace ExterminationCrew
                 }
             }
 
+            /// <summary>Last round: a monster whose model follows its AI from a separate container (the Bunker Spider's meshContainer,
+            /// moved in its Update, which is stopped) gets the container put back on it.</summary>
+            static void MeshHome(EnemyAI e, string name)
+            {
+                try
+                {
+                    var f = HarmonyLib.AccessTools.Field(e.GetType(), "meshContainer");
+                    if (!(f?.GetValue(e) is Transform mc) || mc == null) return;
+                    float off = Vector3.Distance(mc.position, e.transform.position);
+                    if (off < 0.5f) return;
+                    mc.position = e.transform.position; mc.rotation = e.transform.rotation;
+                    Fact($"{name}: its model was {off:0.0} m from it; put back");
+                }
+                catch { }
+            }
+
             /// <summary>Every part's local position, rotation and scale, to put back before each render (whatever still moves it).</summary>
             static List<(Transform t, Vector3 p, Quaternion r, Vector3 s)> Lock(GameObject root) =>
-                root.GetComponentsInChildren<Transform>(true).Select(x => (x, x.localPosition, x.localRotation, x.localScale)).ToList();
+                root.GetComponentsInChildren<Transform>(true).Where(x => x != root.transform).Select(x => (x, x.localPosition, x.localRotation, x.localScale)).ToList();
 
             static void PutBack(List<(Transform t, Vector3 p, Quaternion r, Vector3 s)> pose)
             {
@@ -580,7 +606,7 @@ namespace ExterminationCrew
                     if (r.gameObject.layer == radar || r.gameObject.layer == scan || nm.Contains("scannode") || nm == "target" || nm.Contains("mapdot") || nm.Contains("radar")) continue;
                     if (r.sharedMaterials == null || r.sharedMaterials.All(x => x == null)) continue;
                     if (r.enabled && r.gameObject.activeInHierarchy) continue;
-                    if (!(r is SkinnedMeshRenderer) && !r.gameObject.activeInHierarchy) continue;   // a plain mesh kept off is usually meant off
+                    if (!(r is SkinnedMeshRenderer)) continue;   // last round: a plain mesh kept off is meant off (Flowerman's white slab, the spider's decal)
                     try
                     {
                         for (var t = r.transform; t != null && t != root.transform.parent; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
@@ -651,6 +677,22 @@ namespace ExterminationCrew
                     var ds = list.Select(r => Vector3.Distance(Tight(r).center, at)).OrderBy(x => x).ToList();
                     float limit = 3f * Mathf.Max(0.5f, ds[ds.Count / 2]);
                     list = list.Where(r => Vector3.Distance(Tight(r).center, at) <= limit).ToList();
+                }
+                // last round: only the parts that touch the biggest one (or touch those), 1 m apart at most: a detached part far
+                // off (ForestGiant's) no longer stretches the frame
+                if (list.Count > 1)
+                {
+                    var main = list.OrderByDescending(r => { var s = Tight(r).size; return s.x * s.y * s.z; }).First();
+                    var keep = new List<Renderer> { main };
+                    var near = Tight(main); near.Expand(2f);
+                    bool grew = true;
+                    while (grew)
+                    {
+                        grew = false;
+                        foreach (var r in list)
+                            if (!keep.Contains(r) && near.Intersects(Tight(r))) { keep.Add(r); var tb = Tight(r); tb.Expand(2f); near.Encapsulate(tb); grew = true; }
+                    }
+                    list = keep;
                 }
                 for (int i = 0; i < list.Count; i++) { if (i == 0) b = Tight(list[i]); else b.Encapsulate(Tight(list[i])); }
                 used?.AddRange(list);
