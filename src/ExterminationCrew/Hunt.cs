@@ -33,6 +33,7 @@ namespace ExterminationCrew
         internal static Tally Now;
         static readonly Dictionary<EnemyAI, Tracked> tracked = new Dictionary<EnemyAI, Tracked>();
         static int day, killedCounted, killedAll;
+        internal static int DangerSum;   // danger points of today's kills that counted (Reward.Points)
         static bool dirty, active;
         static float nextCount;
         internal static int FloorValue;
@@ -90,7 +91,7 @@ namespace ExterminationCrew
         static void NewDay(SelectableLevel newLevel)
         {
             if (!IsServer) return;
-            tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0;
+            tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0; DangerSum = 0;
             active = Plugin.On && newLevel != null && newLevel.spawnEnemiesAndScrap;
             Now = new Tally { Day = ++day, OnMoon = active, Pending = Reward.Pending, LastHour = Spawning.LastHour(newLevel) };
             dirty = true;
@@ -188,7 +189,7 @@ namespace ExterminationCrew
             if (t.Ai != null) t.At = t.Ai.transform.position;
             t.Counted = t.Ai != null && Counts(t.Ai);
             killedAll++;
-            if (t.Counted) killedCounted++;
+            if (t.Counted) { killedCounted++; DangerSum += Reward.Points(t.Ai); }
             bool recent = Time.time - t.LastHit <= HitWindow;
             bool byMonster = recent && t.LastBy == ByMonster;
             bool drops = !byMonster || MonsterKillsDrop == null || MonsterKillsDrop.Value;
@@ -233,9 +234,9 @@ namespace ExterminationCrew
         static void Clear()
         {
             Now.Cleared = true;
-            Now.Reward = Mathf.RoundToInt(FloorValue * Plugin.ClearRewardPercent.Value / 100f);
+            Now.Reward = Reward.Payout(DangerSum, Plugin.ClearRewardPerPoint.Value);
             Reward.Pending += Now.Reward;
-            Plugin.Log.LogInfo($"Moon cleared: {killedCounted} monsters; reward {Now.Reward} (floor scrap today {FloorValue}); waiting at the Company: {Reward.Pending}");
+            Plugin.Log.LogInfo($"Full clear: {killedCounted} monsters, danger sum {DangerSum} → payout {Now.Reward} ({Plugin.ClearRewardPerPoint.Value} a point; floor scrap today {FloorValue}); waiting at the Company: {Reward.Pending}");
             Api.RaiseCleared(Now.Reward);
             dirty = true;
         }

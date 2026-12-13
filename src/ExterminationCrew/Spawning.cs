@@ -77,7 +77,7 @@ namespace ExterminationCrew
             var s = new Saved();
             if (!Changing) return s;
             var l = RoundManager.Instance.currentLevel;
-            float shift = Shift, amount = Plugin.SpawnAmount.Value;
+            float shift = Shift, amount = Plugin.SpawnAmount.Value * (Minus(l) ? MinusShare : 1f);
             if (shift <= 0f && Mathf.Approximately(amount, 1f)) return s;
             s.Swapped = true;
             s.Inside = l.enemySpawnChanceThroughoutDay; s.Outside = l.outsideEnemySpawnChanceThroughDay; s.Daytime = l.daytimeEnemySpawnChanceThroughDay;
@@ -194,7 +194,39 @@ namespace ExterminationCrew
             return all > 0f ? f / all : 0f;
         }
 
-        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; }
+        // ---------------- minus moons (0.4.17) ----------------
+        // Her words (2026-12-13): "we've established what plusses mean for EC, but we also need to establish minuses: I think it would work if
+        // a minus just has half as many d+ tier monsters? So it's easier to full clear, but you get less scrap at the end". A moon whose letter
+        // ends in "-" (A-, D- and the D- floor moons) runs our pass, the one that picks only monsters of tier D and up, at half: its spawn curve
+        // times 0.5, and the moon's power cap halved for that pass only (put back before the tier F pass, so harmless monsters are unchanged).
+        // The plus sign stays as it was: how early in the day the top tier opens (AllowedTier).
+        const float MinusShare = 0.5f;
+        internal static bool Minus(SelectableLevel l) => l != null && (l.riskLevel ?? "").Trim().EndsWith("-");
+        static string minusSaid;
+
+        static void HalveCap(Kind k, ref State st)
+        {
+            var rm = RoundManager.Instance;
+            if (!Minus(rm.currentLevel) || (k != Kind.Inside && k != Kind.Outside)) return;
+            st.CapKind = k; st.Cap = k == Kind.Inside ? rm.currentMaxInsidePower : rm.currentMaxOutsidePower;
+            float half = Mathf.Max(1f, Mathf.Round(st.Cap * MinusShare));
+            if (k == Kind.Inside) rm.currentMaxInsidePower = half; else rm.currentMaxOutsidePower = half;
+            st.CapSet = true;
+            string key = $"{StartOfRound.Instance?.randomMapSeed}|{rm.currentLevel.PlanetName}|{k}";
+            if (key != minusSaid)
+            {
+                minusSaid = key;
+                Plugin.Log.LogInfo($"Minus moon: D+ monsters halved ({rm.currentLevel.PlanetName} {rm.currentLevel.riskLevel.Trim()}, {k.ToString().ToLowerInvariant()}: cap {st.Cap:0} → {half:0}, spawn curve x{MinusShare:0.#}); tier F unchanged.");
+            }
+        }
+
+        static void PutCapBack(State st)
+        {
+            if (!st.CapSet || RoundManager.Instance == null) return;
+            if (st.CapKind == Kind.Inside) RoundManager.Instance.currentMaxInsidePower = st.Cap; else RoundManager.Instance.currentMaxOutsidePower = st.Cap;
+        }
+
+        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; public bool CapSet; public Kind CapKind; public float Cap; }
 
         static bool Before(Kind k, bool past, out State st)
         {
@@ -205,12 +237,14 @@ namespace ExterminationCrew
             HideAbove(k, st.Back);
             if (past) { if (k == Kind.Inside) RoundManager.Instance.enemySpawnTimes.Clear(); return false; }
             if (k != Kind.Weed) st.Curves = Swap(k == Kind.Inside, k == Kind.Outside, k == Kind.Daytime);
+            HalveCap(k, ref st);
             return true;
         }
 
         static void After(Kind k, State st, System.Action again)
         {
             Restore(st.Curves);
+            PutCapBack(st);
             Unhide(st.Back);
             if (!Changing || FPass != null || Danger.Harmless.Count == 0) return;
             var rm = RoundManager.Instance;

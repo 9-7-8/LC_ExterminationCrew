@@ -98,6 +98,27 @@ namespace ExterminationCrew
             Plugin.Log.LogInfo($"The dropship left with the reward still on it; it comes back next time (${Pending})");
         }
 
+        // ---------------- the full-clear payout (0.4.17) ----------------
+        // Her words (2026-12-13): "The full clear payout should also be directly related to how many and how dangerous monsters you had to
+        // clear". Each monster that counted and was killed is worth its danger tier + 1 points (D 1, C 2, B 3, A 4, S 5), on the side it was
+        // on (inside or outside; the other side's tier if it has none there; 1 if it has no tier). Payout = points x Reward/ClearRewardPerDangerPoint.
+        // Kills still never pay by themselves (her rule 2026-12-12): this is only added when the whole moon is cleared.
+
+        /// <summary>A killed monster's danger points.</summary>
+        internal static int Points(EnemyAI e)
+        {
+            if (e?.enemyType == null || !Danger.ByType.TryGetValue(e.enemyType, out var r)) return 1;
+            int side = e.isOutside ? 1 : 0;
+            int tier = r.Tier[side] >= 0 ? r.Tier[side] : r.Tier[1 - side];
+            return TierPoints(tier);
+        }
+
+        /// <summary>Tier 0 (D) = 1 point ... tier 4 (S) = 5; no tier (or F) = 1.</summary>
+        internal static int TierPoints(int tier) => tier >= 0 ? tier + 1 : 1;
+
+        /// <summary>The full-clear payout for a danger sum.</summary>
+        internal static int Payout(int dangerSum, int perPoint) => Mathf.Max(0, dangerSum) * Mathf.Max(0, perPoint);
+
         /// <summary>A few pieces, about 150 each, at most 12.</summary>
         internal static List<int> Split(int total)
         {

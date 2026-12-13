@@ -13,7 +13,8 @@ namespace ExterminationCrew
     /// moon list is just the new default view, but the sorting and filtering options from lll should stay functional").
     /// Groups, easiest first: D, C, B, A, S, SS, SSS by the letter the moon shows (no + or -; below D there is nothing since 0.4.16; a moon
     /// with no monsters and no letter, or one below D, is listed under D), each under a heading line, only the non-empty ones, moons in a group by scrap for the day; the Company
-    /// stays first, in the page's own header. Only the listing text changes: routing words, prices, weather, hidden moons are untouched.
+    /// stays first, on its own: the page's own Company line (its "Buying at" text), a blank line, then the first heading; it's never in a tier group
+    /// (0.4.17, her words: "The company moon should always just be on its own at the top of the list"). Only the listing text changes: routing words, prices, weather, hidden moons are untouched.
     /// With LethalLevelLoader: a postfix on its TerminalManager.GetMoonCatalogDisplayListings replaces its listing only while its SORT and
     /// FILTER are both NONE (its default); "sort price", "filter weather" and the rest show LethalLevelLoader's own list, and "sort none"
     /// comes back here. Without it: a prefix on Terminal.TextPostProcess writes the vanilla moons page in this order, with the weather the
@@ -86,6 +87,7 @@ namespace ExterminationCrew
                     string name = AccessTools.Property(t, "NumberlessPlanetName")?.GetValue(ext) as string;
                     if (sel == null || name == null) return;   // not the LethalLevelLoader this was written for: leave its page alone
                     string info = preview?.Invoke(null, new[] { ext }) as string ?? "";
+                    if (sel.levelID == 3 || sel.sceneName == "CompanyBuilding") continue;   // the Company is on its own above the tiers (the page's header line)
                     moons.Add((sel, "* " + name + " " + info));
                 }
                 if (moons.Count == 0) return;
@@ -111,7 +113,7 @@ namespace ExterminationCrew
                 var moons = new List<(SelectableLevel, string)>();
                 foreach (var l in list)
                 {
-                    if (l == null) continue;
+                    if (l == null || l.levelID == 3 || l.sceneName == "CompanyBuilding") continue;   // the Company stays in the header, on its own
                     string weather = GameNetworkManager.Instance != null && GameNetworkManager.Instance.isDemo && l.lockedForDemo ? "(Locked)"
                         : l.currentWeather != LevelWeatherType.None ? "(" + l.currentWeather + ")" : "";
                     moons.Add((l, "* " + Danger.Bare(l.PlanetName) + " " + weather));

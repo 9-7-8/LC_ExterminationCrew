@@ -21,7 +21,7 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 | **Early monsters.** On each day, with a chance, inside monsters of the lowest danger tier (D) come out of the vents in the first in-game hour, each picked separately by the moon's own weights, so there is something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 3, 100%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
 | **More weapons on Crew Expendable's bodies.** With Crew Expendable 0.3.0 or later, its dead crews carry weapons this many times as often, through its public API, so a facility usually has one to find. | x3 | `Other mods/CrewExpendableWeapons` |
 | **Punching (with Lethal Hands).** An empty hand and a left click always punches, no need to square up first (J still does). A punch does a quarter of a shovel's damage (5 to a player) every 0.39 s, half a shovel's swing; fractions carry over, and punches count for monster health, hit markers and kill credit like any weapon. With Company R&D, four research projects (Offense, no cap): Knuckle Dusters (+ the base damage a level), Quick Hands (time between punches x0.8 a level), Stunning Blows (0.5 s stun a level) and Heavy Hitter (1 m knockback a level). Without Company R&D, fists stay at their base. | on; 0.25 of a shovel; 0.5 of its swing | `Punching/EmptyHandPunch`, `Punching/PunchDamage`, `Punching/PunchTime`, `Punching/StunSecondsPerLevel`, `Punching/KnockbackMetresPerLevel` |
-| **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward of this share of the day's floor scrap, delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 100 % | `Reward/ClearRewardPercent`, `Reward/RewardItems` |
+| **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward for the monsters cleared (since 0.4.17: danger points D 1, C 2, B 3, A 4, S 5 for each monster that counted, times the per-point value), delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 20 a point | `Reward/ClearRewardPerDangerPoint`, `Reward/RewardItems` |
 | **What counts.** Not on the never-count list, able to hurt a player (read from the monster's code), and killable (`canDie`, read live). | circuit bees and mask hornets never count | `Counting/NeverCount`, `Counting/AlwaysCount` |
 | **`monsters` on the terminal.** Killed today, left, whether more can come, the clear, and any reward waiting. Listed on the OTHER page. | | |
 | **End-of-day screen.** "Monsters killed: 4 of 6", and MOON CLEARED. | on | `General/ShowOnEndOfDayScreen` |
@@ -118,6 +118,11 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   override gave it, becomes `D-`: shown on the terminal, spawning as D, listed under D TIER; the log says `was F → D-`. The owner's
   reason: below D a moon wouldn't spawn enough monsters to have enough scrap to be worth playing, and the moon risks being empty.
   The Company and other moons with no fighting are left with their own letters (they have no tiers).
+  Minus moons (0.4.17; the owner: "a minus just has half as many d+ tier monsters? So it's easier to full clear, but you get less scrap
+  at the end"): on a moon whose letter ends in "-" (A-, and the D- floor moons), EC's own spawn pass, the one that picks monsters of tier
+  D and up, runs at half: its spawn curve × 0.5 and, for that pass only, the moon's inside or outside power cap halved (put back before
+  the tier F pass, so harmless monsters spawn as before). Logged once a day per side: `Minus moon: D+ monsters halved (… cap X → Y …)`.
+  The plus keeps its meaning (the top tier opens earlier in the day).
   A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage), or is named in `Spawning/OneHitMonsters` (0.4.8,
   default `BigMouth`: small bites, but fast enough to kill from full health), is raised to tier B if it scored lower.
 - Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
@@ -193,6 +198,13 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 ### Clearing and the reward
 - Cleared when: past the last spawn hour (the game's hour count), no vent still holds a monster, nothing that counts is
   alive, at least one was killed, and the ship is still landed. Crew-wide: who killed what doesn't matter.
+- The payout (0.4.17; the owner: "The full clear payout should also be directly related to how many and how dangerous monsters you had to
+  clear"): every monster that counted and was killed adds its tier + 1 points (D 1, C 2, B 3, A 4, S 5; its tier on the side it was on,
+  the other side's if none; 1 with no tier), and the reward is the sum × `Reward/ClearRewardPerDangerPoint` (20; a new key, the old
+  `ClearRewardPercent`, a share of the floor scrap, does nothing now). Examples at 20: a B moon cleared of 6 D, 5 C, 3 B = 25 points =
+  500 (0.4.16 paid the day's floor scrap at 100 %, which in the pack's logged runs was 90-1260 a day, mostly 250-750); the same moon as B- spawns half
+  the D+ monsters, about 12 points = 240; an S moon with 10 D, 10 C, 8 B, 6 A, 4 S = 98 points = 1960. Logged as
+  `Full clear: N monsters, danger sum S → payout P`. Kills still never pay by themselves; only the full clear adds this.
 - `ItemDropship.Update` (postfix): at the Company, with a reward waiting and no store order, the same timer the game uses
   for its own orders. `LandShipOnServer`, `OpenShipDoorsOnServer`, `ShipLeave` (postfixes): the reward goes aboard,
   comes out as a few pieces of the reward items (about 150 each, at most 12), or waits for the next dropship.
@@ -203,7 +215,9 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - The moons page by tier (0.4.14, `Terminal/MoonListByTier`, on; `MoonList.cs`): the moons are listed under a heading per danger letter
   (`D TIER =====`; S+ and A- go under S and A, no headings of their own). Since 0.4.15 the heading is the letter the moon shows; since
   0.4.16 nothing is below D, so the headings are D, C, B, A, S, SS, SSS, easiest first, only the non-empty ones. A moon with no monsters
-  goes under its own letter, or under D if it has none or one below D (the Company isn't in the list: it's in the header). Easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
+  goes under its own letter, or under D if it has none or one below D. The Company is always on its own at the top (0.4.17, the owner):
+  the page's own Company line ("Buying at …"), a blank line, then the first heading; it's never in a tier group (skipped if a moon list
+  holds it). Easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
   header. Each moon keeps its line's price/weather/difficulty preview. With LethalLevelLoader: a postfix on
   `TerminalManager.GetMoonCatalogDisplayListings` replaces its listing only while its `Settings.levelPreviewSortType` and
   `levelPreviewFilterType` are both `None` (its default), reading `currentMoonsCataloguePage.ExtendedLevels` (hidden routes left out, as

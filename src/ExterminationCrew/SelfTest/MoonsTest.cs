@@ -17,6 +17,7 @@ namespace ExterminationCrew
     ///    (S+ under S, A- under A), the Company in the header, every moon of LethalLevelLoader's list (or the game's) shown exactly once;
     /// 3. "sort price": no TIER headings; "sort none": headings back (LethalLevelLoader only);
     /// 4. "route &lt;moon&gt;" for 3 moons: each confirm page is that moon's; then "deny" (never confirm);
+    /// also the full-clear payout formula with fixed inputs, and which moons are minus moons (0.4.17); the Company is the first list line, on its own;
     /// 5. a typo'd BepInEx/plugins/ec-test/ecstats.json (placed before launch) gave exactly one "ecstats.json skipped" warning.
     /// Typing goes through the game's own path (the input field's text, then Terminal.OnSubmit), as in Store Sections' self-test.
     /// Lines start "ECM FACT" / "ECM PASS" / "ECM FAIL"; the last line is "ECM RESULT PASSED" or "ECM RESULT FAILED: ...".</summary>
@@ -122,6 +123,15 @@ namespace ExterminationCrew
                 Check(Danger.LetterTablesLogged > 0, "moon_letters_logged", $"moon-letter table logged {Danger.LetterTablesLogged} time(s), {Danger.LetterSource.Count} moons with a source");
                 Check(Danger.SourceLinesLogged > 0, "monster_sources_logged", $"\"Monster numbers by source\" logged {Danger.SourceLinesLogged} time(s), {Danger.Ratings.Count} monsters rated");
 
+                // the full-clear payout formula (0.4.17), fixed inputs: tiers D..S are 1..5 points, F or none 1; 2 D + 3 C + 2 B + 1 S = 2+6+6+5 = 19 points
+                int pts = 2 * Reward.TierPoints(0) + 3 * Reward.TierPoints(1) + 2 * Reward.TierPoints(2) + Reward.TierPoints(4);
+                Check(pts == 19 && Reward.TierPoints(-2) == 1 && Reward.TierPoints(-1) == 1 && Reward.Payout(pts, 20) == 380 && Reward.Payout(pts, 0) == 0,
+                    "payout_formula", $"19 points -> {pts}; x20 = {Reward.Payout(pts, 20)} (want 380); setting now {Plugin.ClearRewardPerPoint.Value} a point");
+                // minus moons (0.4.17): every moon whose letter ends in "-" (the D- floor ones too) is a minus moon for spawning
+                var minus = StartOfRound.Instance.levels.Where(l => l != null && l.spawnEnemiesAndScrap && (l.riskLevel ?? "").Trim().EndsWith("-")).ToList();
+                Check(minus.All(Spawning.Minus) && !StartOfRound.Instance.levels.Where(l => l != null && !(l.riskLevel ?? "").Trim().EndsWith("-")).Any(Spawning.Minus),
+                    "minus_moons", minus.Count == 0 ? "no minus moon here" : "halved: " + string.Join(", ", minus.Select(l => $"{l.PlanetName} {l.riskLevel.Trim()}")));
+
                 // 5. ecstats.json with a typo (does not need the terminal)
                 string testFile = Path.Combine(Paths.PluginPath, "ec-test", "ecstats.json");
                 if (!File.Exists(testFile)) Fact("ecstats_typo = skipped: no BepInEx/plugins/ec-test/ecstats.json");
@@ -177,8 +187,14 @@ namespace ExterminationCrew
                 var empty = under.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList();
                 Check(firstHeading >= 0 && empty.Count == 0, "only_non_empty_headings", empty.Count == 0 ? $"{under.Count} headings, each with moons" : "empty: " + string.Join(", ", empty));
 
-                string header = firstHeading > 0 ? string.Join("\n", lines.Take(firstHeading)) : "";
-                Check(header.IndexOf("Company", StringComparison.OrdinalIgnoreCase) >= 0, "company_in_header", header.IndexOf("Company", StringComparison.OrdinalIgnoreCase) >= 0 ? "the Company line is above the first heading" : "no Company line above the first heading");
+                // the Company (her words 2026-12-13: "The company moon should always just be on its own at the top of the list"): the first
+                // "* " line, exactly once on the page, above every heading, with only blank lines between it and the first heading
+                var companyLines = lines.Select((l, i) => (l: l.Trim(), i)).Where(x => x.l.StartsWith("* ") && x.l.IndexOf("Company", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                int firstItem = lines.FindIndex(l => l.Trim().StartsWith("* "));
+                bool companyOk = companyLines.Count == 1 && companyLines[0].i == firstItem && firstHeading > firstItem
+                    && lines.Skip(firstItem + 1).Take(firstHeading - firstItem - 1).All(l => l.Trim().Length == 0) && firstHeading - firstItem >= 2;
+                Check(companyOk, "company_first_on_its_own", companyLines.Count == 0 ? "no Company line"
+                    : $"{companyLines.Count} Company line(s); first at line {companyLines[0].i}, first list line {firstItem}, first heading {firstHeading}: \"{companyLines[0].l}\"");
 
                 // every expected moon exactly once, under its shown letter
                 var shown = under.SelectMany(kv => kv.Value.Select(v => (letter: kv.Key, line: v))).ToList();

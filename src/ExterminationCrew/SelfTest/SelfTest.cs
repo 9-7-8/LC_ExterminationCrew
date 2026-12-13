@@ -828,7 +828,8 @@ namespace ExterminationCrew
                 }
                 yield return new WaitForSeconds(1f);
                 Check(Hunt.Now.Cleared, "the moon is cleared when every counted monster is dead", $"left {Hunt.Now.Left}, killed {Hunt.Now.Killed}");
-                Check(Hunt.Now.Reward == Hunt.FloorValue && Reward.Pending == pending0 + Hunt.FloorValue, "the reward is the floor scrap's worth again", $"reward {Hunt.Now.Reward}, floor {Hunt.FloorValue}, waiting {Reward.Pending}");
+                int want = Reward.Payout(Hunt.DangerSum, Plugin.ClearRewardPerPoint.Value);   // 0.4.17: danger points x the per-point value
+                Check(Hunt.Now.Reward == want && Reward.Pending == pending0 + want, "the reward is the danger sum times the per-point value", $"reward {Hunt.Now.Reward}, danger sum {Hunt.DangerSum} x {Plugin.ClearRewardPerPoint.Value} = {want}, waiting {Reward.Pending}");
                 var tip = HUDManager.Instance.tipsPanelHeader != null ? HUDManager.Instance.tipsPanelHeader.text : "";
                 Check(tip.Contains("cleared"), "everyone sees a tip", tip);
                 yield return Picture("cleared-tip");

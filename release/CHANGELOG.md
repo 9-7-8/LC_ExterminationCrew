@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.17
+- The full-clear reward pays for the monsters you had to clear: each one that counted is worth points by its tier (D 1, C 2, B 3, A 4, S 5), and the reward is the sum times 20 credits (new setting Reward/ClearRewardPerDangerPoint; the old ClearRewardPercent, a share of the floor scrap, does nothing now). A B moon cleared of about 14 monsters pays about 500, near what a day's floor scrap paid before; S moons pay more. Still delivered as scrap at the Company; kills still never pay by themselves.
+- Minus moons (a letter ending in "-", including the D- floor moons) spawn half as many monsters of tier D and up: easier to clear, smaller reward. Harmless (tier F) monsters are unchanged. The log says "Minus moon: D+ monsters halved".
+- The Company is always on its own at the top of the moons list, above the first tier heading.
+
 ## 0.4.16
 - No moon is below D any more: a moon whose letter is below D (E, F or lower, its maker's or any other) is set to D- (shown on the terminal, spawns as D, listed under D TIER). Below D a moon wouldn't spawn enough monsters, and so not enough scrap, to be worth playing. The log's moon table says "was F → D-". The Company and moons with no monsters keep their own letters.
 - The moons page's headings are D, C, B, A, S, SS, SSS (no E or F headings, which 0.4.15 had).
