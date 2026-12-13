@@ -244,16 +244,18 @@ namespace ExterminationCrew
                 if (e == null) { take.Skip = "it was removed while settling"; yield break; }
                 try { e.EnableEnemyMesh(true, false); } catch { }
                 HideDots(e.gameObject);
+                HoldStill(e);
                 yield return null;
 
                 // 3. its bounds: its renderers, else (after a wait) with particles too, else what appeared next to it
                 var eyes = StartOfRound.Instance.localPlayerController.gameplayCamera;
                 Bounds b;
-                bool found = Bounds(e.gameObject, eyes, false, out b);
-                if (!found) { yield return new WaitForSeconds(2f); if (e == null) { take.Skip = "it was removed while waiting to be seen"; yield break; } HideDots(e.gameObject); found = Bounds(e.gameObject, eyes, true, out b); }
+                var used = new List<Renderer>();
+                bool found = Bounds(e.gameObject, eyes, false, out b, used);
+                if (!found) { yield return new WaitForSeconds(2f); if (e == null) { take.Skip = "it was removed while waiting to be seen"; yield break; } HideDots(e.gameObject); found = Bounds(e.gameObject, eyes, true, out b, used); }
                 if (!found)
                     foreach (var g in Roots().Where(g => g != null && !take.RootsBefore.Contains(g) && Vector3.Distance(g.transform.position, take.Spot) < 15f))
-                        if (Bounds(g, eyes, true, out var gb)) { if (!found) { b = gb; found = true; } else b.Encapsulate(gb); }
+                        if (Bounds(g, eyes, true, out var gb, used)) { if (!found) { b = gb; found = true; } else b.Encapsulate(gb); }
                 if (!found) { take.Skip = "no visible renderers (meshes, particles, or anything it made nearby), also after 3 s"; yield break; }
 
                 // 4. one under the ground (a burrowing leviathan) is lifted to stand on it
@@ -264,7 +266,8 @@ namespace ExterminationCrew
                     e.transform.position += Vector3.up * lift;
                     yield return null;
                     HideDots(e.gameObject);
-                    if (Bounds(e.gameObject, eyes, true, out var lb)) b = lb;
+                    var again = new List<Renderer>();
+                    if (Bounds(e.gameObject, eyes, true, out var lb, again)) { b = lb; used = again; }
                     Fact($"{t.enemyName}: lifted {lift:0.0} m out of the ground");
                 }
 
@@ -297,25 +300,47 @@ namespace ExterminationCrew
                 take.Tex = new Texture2D(Size, Size, TextureFormat.RGB24, false);
 
                 var views = Views(e, b.center, dist);
-                float bright = 0f; string why = null;
+                float bright = 0f, frac = 0f, camDist = dist; string why = null;
                 for (int v = 0; v < Mathf.Min(4, views.Count); v++)
                 {
                     var from = views[v];
-                    c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(b.center - from));
+                    var look = (b.center - from).normalized;
+                    c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(look));
+                    if (!OnScreen(c, b)) { why = "its bounds weren't on screen"; continue; }
+                    if (take.Lamp == null) take.Lamp = Lamp(from);
+
+                    // how much of the frame is the monster (a render of its own renderers alone); too little: closer, on it
+                    frac = 0f;
+                    for (int tryN = 0; tryN <= 3; tryN++)
+                    {
+                        if (take.Lamp != null) take.Lamp.transform.position = from + Vector3.up * 1.5f;
+                        var m = new float[3];
+                        yield return Mask(take, c, mine, used, m);
+                        frac = m[0];
+                        Fact($"{t.enemyName}: view {v + 1} try {tryN + 1}: {used.Count} renderer(s), bounds {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {Vector3.Distance(from, b.center):0.0} m away, monster fills {frac * 100f:0.0}% of the frame");
+                        if (frac >= MinFill || tryN == 3) break;
+                        float d0 = Vector3.Distance(from, b.center);
+                        Vector3 aim, target;
+                        if (frac > 0f)
+                        {
+                            aim = c.ViewportPointToRay(new Vector3(m[1], m[2], 0f)).direction.normalized;
+                            target = from + aim * d0;
+                            float nd = Mathf.Max(0.6f, d0 * Mathf.Sqrt(frac / 0.25f));
+                            from = target - aim * nd;
+                        }
+                        else
+                        {
+                            aim = (b.center - from).normalized;
+                            from = Vector3.Lerp(from, b.center, 0.5f);
+                        }
+                        c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim));
+                    }
+                    camDist = Vector3.Distance(from, b.center);
+                    if (frac <= 0f) { why = "the monster's own renderers drew no pixels from here (off screen, or drawn black)"; continue; }
+
                     Unhide(take);
                     HideBetween(take, e, from, b);
-                    if (take.Lamp == null) take.Lamp = Lamp(from);
-                    if (take.Lamp != null) take.Lamp.transform.position = from + Vector3.up * 1.5f;
-                    if (!OnScreen(c, b)) { why = "its bounds weren't on screen"; continue; }
-                    c.enabled = true;
-                    for (int f = 0; f < 4; f++) yield return null;
-                    yield return new WaitForEndOfFrame();
-                    var was = RenderTexture.active;
-                    RenderTexture.active = take.Rt;
-                    take.Tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
-                    take.Tex.Apply();
-                    RenderTexture.active = was;
-                    c.enabled = false;
+                    yield return Grab(take, c);
                     bright = Brightness(take.Tex);
                     if (bright < 0.02f) { why = $"black frame (average brightness {bright:0.000})"; continue; }
                     why = null;
@@ -326,7 +351,50 @@ namespace ExterminationCrew
                 string name = FileName(t.enemyName);
                 File.WriteAllBytes(Path.Combine(dir, name), take.Tex.EncodeToPNG());
                 take.File = "ec-shots/" + name;
-                Fact($"{t.enemyName}: at {take.Where}, {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {dist:0.0} m away, {take.Hidden.Count} thing(s) in the way hidden");
+                Fact($"{t.enemyName}: at {take.Where}, {used.Count} renderer(s), {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {camDist:0.0} m away, fills {frac * 100f:0.0}%{(frac < MinFill ? " (still small)" : "")}, {take.Hidden.Count} thing(s) in the way hidden");
+            }
+
+            const float MinFill = 0.10f;
+
+            /// <summary>Renders the picture into take.Tex.</summary>
+            static IEnumerator Grab(Take take, Camera c)
+            {
+                c.enabled = true;
+                for (int f = 0; f < 4; f++) yield return null;
+                yield return new WaitForEndOfFrame();
+                var was = RenderTexture.active;
+                RenderTexture.active = take.Rt;
+                take.Tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+                take.Tex.Apply();
+                RenderTexture.active = was;
+                c.enabled = false;
+            }
+
+            /// <summary>A render of only the monster's renderers (moved for it to an empty layer) on black: out[0] = the share of
+            /// the frame they cover, out[1..2] = the viewport centre of those pixels. Layers and the camera are put back.</summary>
+            static IEnumerator Mask(Take take, Camera c, HDAdditionalCameraData hd, List<Renderer> used, float[] result)
+            {
+                int layer = -1;
+                for (int i = 31; i >= 8 && layer < 0; i--) if (string.IsNullOrEmpty(LayerMask.LayerToName(i))) layer = i;
+                if (layer < 0 || used.Count == 0) { result[0] = 0f; yield break; }
+                var layers = used.Where(r => r != null).ToDictionary(r => r, r => r.gameObject.layer);
+                int mask = c.cullingMask;
+                var clear = hd.clearColorMode; var bg = hd.backgroundColorHDR;
+                foreach (var r in layers.Keys) r.gameObject.layer = layer;
+                c.cullingMask = 1 << layer;
+                hd.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color; hd.backgroundColorHDR = Color.black;
+                yield return Grab(take, c);
+                foreach (var kv in layers) if (kv.Key != null) kv.Key.gameObject.layer = kv.Value;
+                c.cullingMask = mask; hd.clearColorMode = clear; hd.backgroundColorHDR = bg;
+                var px = take.Tex.GetPixels32();
+                long n = 0; double sx = 0, sy = 0;
+                for (int i = 0; i < px.Length; i++)
+                {
+                    var p = px[i];
+                    if (p.r > 5 || p.g > 5 || p.b > 5) { n++; sx += i % Size; sy += i / Size; }
+                }
+                result[0] = px.Length > 0 ? (float)n / px.Length : 0f;
+                if (n > 0) { result[1] = (float)(sx / n + 0.5) / Size; result[2] = (float)(sy / n + 0.5) / Size; }
             }
 
             static string NeedsHint(EnemyType t)
@@ -393,24 +461,43 @@ namespace ExterminationCrew
                 foreach (var rb in e.GetComponentsInChildren<Rigidbody>(true)) { try { rb.isKinematic = true; } catch { } }
             }
 
-            /// <summary>The visible parts' combined bounds, as a player's eyes see them: meshes (and particles when asked), not the
-            /// radar dot, scan nodes or switched-off parts.</summary>
-            static bool Bounds(GameObject root, Camera eyes, bool particles, out Bounds b)
+            /// <summary>Holds the pose for the picture: the animators stop where they are (after the settling second, so idle).</summary>
+            static void HoldStill(EnemyAI e)
+            {
+                foreach (var a in e.GetComponentsInChildren<Animator>(true)) { try { a.speed = 0f; a.applyRootMotion = false; } catch { } }
+                try { if (e.agent != null) e.agent.enabled = false; } catch { }
+            }
+
+            /// <summary>The visible parts' combined bounds, as a player's eyes see them: mesh and skinned renderers (particles too
+            /// when asked, for a monster that is only particles), never colliders, triggers, scan nodes, shadow-only parts, the
+            /// radar dot or switched-off parts. Renderers on the Enemies layer win if there are any; a renderer more than 3 times
+            /// the median distance from the root (a far child) is left out. The ones used are added to used.</summary>
+            static bool Bounds(GameObject root, Camera eyes, bool particles, out Bounds b, List<Renderer> used)
             {
                 b = default;
-                bool any = false;
-                int radar = LayerMask.NameToLayer("MapRadar");
+                int radar = LayerMask.NameToLayer("MapRadar"), enemies = LayerMask.NameToLayer("Enemies");
+                var list = new List<Renderer>();
                 foreach (var r in root.GetComponentsInChildren<Renderer>(false))
                 {
-                    if (r == null || !r.enabled) continue;
+                    if (r == null || !r.enabled || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
                     bool mesh = r is MeshRenderer || r is SkinnedMeshRenderer;
                     if (!mesh && !(particles && (r.GetType().Name == "ParticleSystemRenderer" || r is SpriteRenderer || r is BillboardRenderer))) continue;
                     if (r.gameObject.layer == radar || (eyes.cullingMask & (1 << r.gameObject.layer)) == 0) continue;
                     if (r.GetComponent<ScanNodeProperties>() != null || r.sharedMaterials == null || r.sharedMaterials.All(m => m == null)) continue;
                     if (r.bounds.size.sqrMagnitude < 1e-6f || r.bounds.size.magnitude > 200f) continue;
-                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                    list.Add(r);
                 }
-                return any;
+                if (enemies >= 0 && list.Any(r => r.gameObject.layer == enemies)) list = list.Where(r => r.gameObject.layer == enemies).ToList();
+                if (list.Count > 2)
+                {
+                    var at = root.transform.position;
+                    var ds = list.Select(r => Vector3.Distance(r.bounds.center, at)).OrderBy(x => x).ToList();
+                    float limit = 3f * Mathf.Max(0.5f, ds[ds.Count / 2]);
+                    list = list.Where(r => Vector3.Distance(r.bounds.center, at) <= limit).ToList();
+                }
+                for (int i = 0; i < list.Count; i++) { if (i == 0) b = list[i].bounds; else b.Encapsulate(list[i].bounds); }
+                used?.AddRange(list);
+                return list.Count > 0;
             }
 
             /// <summary>Camera spots dist from the centre, best first: level and a little above, in front of it and round it; a spot
