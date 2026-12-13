@@ -21,6 +21,7 @@ namespace ExterminationCrew
         {
             public string name, mod, modVersion, aiClass;
             public bool canHurt, canDie, killsOutright;
+            public bool trap;                     // can't move at all: a trap, not a monster (Traps.cs)
             public int health, damage;            // damage per hit, 100 for a kill; 0 = not known
             public float cooldown, speed;         // seconds between hits; NavMeshAgent speed (m/s)
             public float chaseSpeed, powerLevel;  // agent speed the code sets while chasing (0 = the prefab's); the game's PowerLevel (info only)
@@ -95,7 +96,7 @@ namespace ExterminationCrew
                 monsters = ratings.Select(r => new Entry
                 {
                     name = r.Name, mod = r.Mod, modVersion = r.ModVersion, aiClass = r.Class,
-                    canHurt = r.CanHurt, canDie = r.OwnCanDie, killsOutright = r.Kills,
+                    canHurt = r.CanHurt, canDie = r.OwnCanDie, killsOutright = r.Kills, trap = r.Trap,
                     health = r.OwnHealth, damage = r.Damage, cooldown = r.CooldownFound ? r.Cooldown : 0f, speed = r.Speed, chaseSpeed = r.ChaseSpeed,
                     powerLevel = r.Type.PowerLevel, maxCount = r.Type.MaxCount,
                     source = r.Source, notes = Find(r.Name, r.Mod)?.notes ?? "",

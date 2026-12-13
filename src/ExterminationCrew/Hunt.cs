@@ -33,6 +33,7 @@ namespace ExterminationCrew
         internal static Tally Now;
         static readonly Dictionary<EnemyAI, Tracked> tracked = new Dictionary<EnemyAI, Tracked>();
         static int day, killedCounted, killedAll;
+        internal static int DangerSum;   // danger points of today's kills that counted (Reward.Points)
         static bool dirty, active;
         static float nextCount;
         internal static int FloorValue;
@@ -42,13 +43,15 @@ namespace ExterminationCrew
 
         // Who killed it (Q77, her answer 2026-12-11: "Yes, but with tolerance if a trap placed by a player killed something. Only despawns should
         // absolutely never count as \"being killed\". Monster-on-monster should be a config setting, because some players may want to count it,
-        // others may not."). A player's hit or a trap's or explosion's pays; another monster's pays only with MonsterKillsDrop; a monster removed
-        // with no hit (a despawn) never pays, as before.
+        // others may not."). Her answers 2026-12-12 (Q100): "Monster on monster kills should still drop the body and scrap as usual ... Default
+        // should be that all monster deaths other than depsawning drop bodies/scrap", and "No kills of any kind in our mod should
+        // "automatically" pay. All kills do is drop scrap and bodies you can later sell". So every death drops scrap and a body; only a
+        // monster removed with no hit (a despawn) drops nothing. A server can still turn off drops from monster-on-monster kills.
         internal const int ByTrap = -1, ByMonster = -2, ByNobody = -3;
         internal static ConfigEntry<bool> MonsterKillsDrop;
-        internal static (string Name, int By, bool Recent, bool Pays) LastDeath;   // read by the self-test
-        internal static void Bind(ConfigFile cfg) => MonsterKillsDrop = cfg.Bind("Drops", "MonsterKillsDrop", false,
-            "A monster killed by another monster (fights from mods such as Natural Selection) drops scrap and a body as a player's kill does. Off: only kills by players and by traps or explosions pay. Monsters removed without a hit never pay. Host's setting counts.");
+        internal static (string Name, int By, bool Recent, bool Drops) LastDeath;   // read by the self-test
+        internal static void Bind(ConfigFile cfg) => MonsterKillsDrop = cfg.Bind("Drops", "MonsterKilledByMonsterDrops", true,
+            "A monster killed by another monster (fights from mods such as Natural Selection) drops scrap and a body like any other kill. Off: only kills by players and by traps or explosions drop them. Kills never pay credits by themselves: you sell what they drop. Monsters removed without a hit drop nothing. Host's setting counts.");
 
         /// <summary>On the hitter's machine: who made this hit (a player, another monster's code, or anything else = a trap or explosion).</summary>
         internal static int HitBy(EnemyAI victim, PlayerControllerB player)
@@ -63,7 +66,7 @@ namespace ExterminationCrew
                     for (var t = m?.DeclaringType; t != null; t = t.DeclaringType)
                     {
                         if (t == typeof(EnemyAI) || (victim != null && t == victim.GetType())) break;   // the hit itself, or the monster's own code
-                        if (typeof(EnemyAI).IsAssignableFrom(t)) return ByMonster;
+                        if (typeof(EnemyAI).IsAssignableFrom(t)) { Plugin.Log.LogDebug($"{victim?.enemyType?.enemyName} was hit by another monster's code ({t.FullName}.{m.Name})"); return ByMonster; }
                     }
                 }
             }
@@ -88,7 +91,7 @@ namespace ExterminationCrew
         static void NewDay(SelectableLevel newLevel)
         {
             if (!IsServer) return;
-            tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0;
+            tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0; DangerSum = 0;
             active = Plugin.On && newLevel != null && newLevel.spawnEnemiesAndScrap;
             Now = new Tally { Day = ++day, OnMoon = active, Pending = Reward.Pending, LastHour = Spawning.LastHour(newLevel) };
             dirty = true;
@@ -114,7 +117,7 @@ namespace ExterminationCrew
             if (tracked.TryGetValue(e, out var t)) return t;
             t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Dead = e.isEnemyDead };
             tracked[e] = t;
-            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : " (doesn't count)")}");
+            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : Traps.Is(e) ? " (a trap: doesn't count)" : " (doesn't count)")}");
             dirty = true;
             return t;
         }
@@ -125,8 +128,9 @@ namespace ExterminationCrew
         internal static bool Counts(EnemyAI e)
         {
             if (e?.enemyType == null || Names.In(e, Plugin.Blacklist)) return false;
+            if (Traps.Is(e)) return false;   // a trap (can't move) is not a monster to clear (the owner's rule 2026-12-13)
             if (!e.enemyType.canDie && !Api.KillableAnyway(e)) return false;
-            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || (Danger.Ratings.Any(r => r.Type == e.enemyType) ? !Danger.IsF(e.enemyType) : Harm.CanHurt(e));
+            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || (Danger.Ratings.Any(r => r.Type == e.enemyType) ? !Danger.IsF(e.enemyType) : MonsterTable.For(e)?.CanHurt ?? Harm.CanHurt(e));
             // tier F never counts for the clear (her rule 2026-12-12: "they should not be required to kill F-tier monsters, only D-tier and above"); the
             // tier comes from the checked numbers (monster database), and a monster not rated yet falls back to reading its code
         }
@@ -137,6 +141,23 @@ namespace ExterminationCrew
             if (!IsServer || !active || !tracked.TryGetValue(__instance, out var t)) return;
             if (Killable.Active && Time.time - t.LastHit < 0.5f) return;   // Extermination Crew's own hit already said who
             t.LastHit = Time.time; t.LastBy = HitBy(__instance, playerWhoHit);
+        }
+
+        /// <summary>Host: a monster that dies in its own code and removes itself without the game's kill (the Urchin shrinks for 2 s,
+        /// then despawns; her report 2026-12-12: "urchins weren't dropping their dead body") is a kill if something hit it in the last
+        /// 5 s. It still exists here, so its drop and body are made as for any kill.</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.OnDestroy))]
+        static void Removed(EnemyAI __instance)
+        {
+            try
+            {
+                if (!IsServer || !active || __instance == null || __instance.isEnemyDead) return;
+                if (!tracked.TryGetValue(__instance, out var t) || t.Dead || Time.time - t.LastHit > 5f) return;
+                t.At = __instance.transform.position;
+                Plugin.Log.LogInfo($"{t.Name} removed itself just after a hit: counted as a kill.");
+                Died(t);
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("A monster's own death couldn't be counted: " + e.Message); }
         }
 
         /// <summary>The game calls this on the host for every kill (also the ones that remove the body at once).</summary>
@@ -156,7 +177,7 @@ namespace ExterminationCrew
             else if (type.canDie) Died(t);
         }
 
-        static string PlayerName(int id)
+        internal static string PlayerName(int id)
         {
             var all = StartOfRound.Instance?.allPlayerScripts;
             return all != null && id < all.Length && all[id] != null ? all[id].playerUsername : "player " + id;
@@ -169,15 +190,16 @@ namespace ExterminationCrew
             if (t.Ai != null) t.At = t.Ai.transform.position;
             t.Counted = t.Ai != null && Counts(t.Ai);
             killedAll++;
-            if (t.Counted) killedCounted++;
+            if (t.Counted) { killedCounted++; DangerSum += Reward.Points(t.Ai); }
             bool recent = Time.time - t.LastHit <= HitWindow;
             bool byMonster = recent && t.LastBy == ByMonster;
-            bool pays = !byMonster || (MonsterKillsDrop != null && MonsterKillsDrop.Value);
+            bool drops = !byMonster || MonsterKillsDrop == null || MonsterKillsDrop.Value;
             string by = !recent ? "" : t.LastBy >= 0 ? $" by {PlayerName(t.LastBy)}" : t.LastBy == ByMonster ? " by another monster" : " by a trap or explosion";
-            Plugin.Log.LogInfo($"Killed: {t.Name}{by}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today{(pays ? "" : "; no drop (monster kills don't pay: Drops/MonsterKillsDrop)")}");
-            LastDeath = (t.Name, t.LastBy, recent, pays);
-            if (t.Ai != null && pays) { Drops.For(t); Bodies.For(t); }
+            Plugin.Log.LogInfo($"Killed: {t.Name}{by}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today{(drops ? "" : "; no drop (Drops/MonsterKilledByMonsterDrops is off)")}");
+            LastDeath = (t.Name, t.LastBy, recent, drops);
+            if (t.Ai != null && drops) { Drops.For(t); Bodies.For(t); }
             Api.RaiseKilled(t.Ai, t.Counted);
+            try { HitMarkers.Killed(t.Name, t.LastBy, recent); } catch (Exception e) { Plugin.Log.LogWarning("Kill line not sent: " + e.Message); }
             dirty = true;
         }
 
@@ -213,9 +235,9 @@ namespace ExterminationCrew
         static void Clear()
         {
             Now.Cleared = true;
-            Now.Reward = Mathf.RoundToInt(FloorValue * Plugin.ClearRewardPercent.Value / 100f);
-            Reward.Pending += Now.Reward;
-            Plugin.Log.LogInfo($"Moon cleared: {killedCounted} monsters; reward {Now.Reward} (floor scrap today {FloorValue}); waiting at the Company: {Reward.Pending}");
+            Now.Reward = Reward.Payout(DangerSum, Plugin.ClearRewardPerPoint.Value);
+            Reward.Add(Now.Reward, StartOfRound.Instance?.currentLevel);
+            Plugin.Log.LogInfo($"Full clear: {killedCounted} monsters, danger sum {DangerSum} → payout {Now.Reward} ({Plugin.ClearRewardPerPoint.Value} a point; floor scrap today {FloorValue}); waiting at the Company: {Reward.Pending}");
             Api.RaiseCleared(Now.Reward);
             dirty = true;
         }

@@ -1,0 +1,18 @@
+[Warning:Extermination Crew] Hitmarker is installed: Extermination Crew turned it off (4 game methods un-patched) and shows hit markers, damage and kill lines itself. Turn off everything under "Hit markers" to let that mod do it instead.
+[Info   :Extermination Crew] EC PASS Hitmarker turned off (0 methods still patched by it)
+[Info   :Extermination Crew] EC PASS own health is the setting (enemyHP 3, setting 3)
+[Info   :Extermination Crew] EC PASS hit marker shows (marked True)
+[Info   :Extermination Crew] EC PASS damage line shows (HOARDING BUG -1  (2 LEFT))
+[Info   :Extermination Crew] Killed: Hoarding bug by Zmaj (counts); 1 killed that count today
+[Info   :Extermination Crew] EC PASS kill line player (HOARDING BUG -1  (2 LEFT) / HOARDING BUG -1  (1 LEFT) / HOARDING BUG -1 / YOU KILLED HOARDING BUG)
+[Info   :Extermination Crew] EC PASS kill pay player (died True, by 0, drops True)
+[Info   :Extermination Crew] Killed: Hoarding bug by a trap or explosion (counts); 2 killed that count today
+[Info   :Extermination Crew] EC PASS kill line trap (HOARDING BUG KILLED BY A TRAP OR EXPLOSION)
+[Info   :Extermination Crew] EC PASS kill pay trap (died True, by -1, drops True)
+[Info   :Extermination Crew] Killed: Hoarding bug by another monster (counts); 3 killed that count today
+[Info   :Extermination Crew] EC PASS kill line monster (HOARDING BUG KILLED BY ANOTHER MONSTER)
+[Info   :Extermination Crew] EC PASS kill pay monster (died True, by -2, drops True)
+[Info   :Extermination Crew] Killed: Urchin by Zmaj (counts); 4 killed that count today
+[Info   :Extermination Crew] EC PASS urchin kill counts (died True, drops True)
+[Info   :Extermination Crew] EC PASS urchin body (body True, size 1.30 m)
+[Info   :Extermination Crew] EC PASS urchin body grey (EC dead grey)

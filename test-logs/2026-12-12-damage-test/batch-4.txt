@@ -1,0 +1,16 @@
+Monster | Hits in 25 s | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict
+SCP-3166 | 0 | - | - | 20 | 1 | no hit seen (didn't attack in 25 s)
+SCP682 | 0 | - | - | 70 | 5 | no hit seen (didn't attack in 25 s)
+Blood Witch | 4 | 10/60 | 0.91-8.18 | 60 | 1 | matches
+Observer | 0 | - | - | 30 | 0.5 | no hit seen (didn't attack in 25 s)
+Roller | 17 | 90 | 0.5-0.5 | 90 | 0.5 | matches
+Shy guy | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)
+SCP 939 | 18 | 20 | 1-1.02 | 20 | 1 | matches
+Skull | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)
+Soul Devourer | 2 | 45 | 3.02 | 45 | 1.7 | matches
+Soul Devourer Inside | 4 | 45 | 1.7-1.7 | 45 | 1.7 | matches
+BellCrab | 0 | - | - | 10 | 1 | no hit seen (didn't attack in 25 s)
+Bruce | 0 | - | - | 100 | 1.7 | no hit seen (didn't attack in 25 s)
+Horse | 0 | - | - | 10 | 1 | no hit seen (didn't attack in 25 s)
+Mantis Shrimp | 39 | 100 (kill) | 1-1 | 100 | 1 | matches
+Nemo | 0 | - | - | 19 | 1 | no hit seen (didn't attack in 25 s)

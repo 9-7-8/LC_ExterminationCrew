@@ -16,8 +16,8 @@ namespace ExterminationCrew
     /// Each monster gets health ("Monster health" settings, one per monster, its own prefab health by default). A hit lands on the hitter's
     /// machine in EnemyAI.HitEnemyOnLocalClient (shovels, knives, shotguns, mines and most modded weapons go through it); the hitter sends
     /// it to the host (named message), the host takes it off the monster's health and, at 0, kills it on every machine
-    /// (KillEnemyClientRpc). A monster whose own death doesn't take (it stays up) is removed 2 s later. The game's own enemyHP is kept high
-    /// so a monster's own code never kills it at a different number. Monsters the game marks "can't die" are marked killable at launch.
+    /// (KillEnemyClientRpc). A monster whose own death doesn't take (it stays up) is removed 2 s later. The game's own enemyHP starts at
+    /// the setting (0.4.5; it was held at 10000 before, which hid other mods' kill messages). Monsters the game marks "can't die" are marked killable at launch.
     /// When Everything Can Die Alternative is installed, Extermination Crew turns it off (her words 2026-12-12: "code inside of itself to just
     /// turn off everything can die if it detects that everything can die is installed"): all of its Harmony patches (one ID) are removed
     /// at the main menu and again before each lobby, so only one mod ever takes health.</summary>
@@ -62,7 +62,9 @@ namespace ExterminationCrew
         static string Key(string name) => new string((name ?? "").Where(c => char.IsLetterOrDigit(c) || c == ' ' || c == '-').ToArray()).Trim();
 
         /// <summary>The health setting for a monster, made the first time it's asked for (default: its own health from the database or prefab).</summary>
-        internal static int HealthOf(EnemyType t, int own)
+        /// <param name="oldDefault">The default an older run would have written before a hand-written health (MonsterTable) existed: a
+        /// setting still at that number was never changed by the pack, so it moves to the hand-written one.</param>
+        internal static int HealthOf(EnemyType t, int own, int oldDefault = -1)
         {
             if (t == null) return Math.Max(1, own);
             string key = Key(t.enemyName);
@@ -72,6 +74,11 @@ namespace ExterminationCrew
                 e = Plugin.Instance.Config.Bind("Monster health", key, Math.Max(1, own), new ConfigDescription(
                     $"Hits with a shovel (1 each) to kill {t.enemyName}. Default: its own health.", new AcceptableValueRange<int>(1, 500)));
                 healthSettings[key] = e;
+                if (oldDefault > 0 && oldDefault != own && e.Value == oldDefault)
+                {
+                    e.Value = Math.Max(1, own);
+                    Plugin.Log.LogInfo($"Monster health/{key}: {oldDefault} was the old default (its own health); now {e.Value}, its hand-written health.");
+                }
             }
             return Math.Max(1, e.Value);
         }
@@ -168,6 +175,7 @@ namespace ExterminationCrew
             if (!health.TryGetValue(id, out float hp)) hp = HealthOf(ai.enemyType, OwnHealth(ai));
             hp -= force;
             health[id] = hp;
+            try { HitMarkers.HitBack(ai, force, by, hp); } catch (Exception e) { Plugin.Log.LogWarning("Damage line not sent: " + e.Message); }
             if (hp > 0f) return;
             health.Remove(id);
             Plugin.Log.LogInfo($"{ai.enemyType.enemyName} killed (its health ran out).");
@@ -187,11 +195,11 @@ namespace ExterminationCrew
         }
 
         /// <summary>For the danger table: a monster's health in this game (Extermination Crew's setting, when it's in charge).</summary>
-        internal static bool TryHealth(EnemyType t, int own, out int hp)
+        internal static bool TryHealth(EnemyType t, int own, out int hp, int oldDefault = -1)
         {
             hp = 0;
             if (!Active) return false;
-            hp = HealthOf(t, own);
+            hp = HealthOf(t, own, oldDefault);
             return true;
         }
     }

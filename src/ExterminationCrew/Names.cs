@@ -34,6 +34,30 @@ namespace ExterminationCrew
 
         public static bool In(EnemyAI e, ConfigEntry<string> list) { var s = Set(list); return Of(e).Any(s.Contains); }
 
+        static readonly Dictionary<ConfigEntry<string>, (string raw, HashSet<string> set)> added = new Dictionary<ConfigEntry<string>, (string, HashSet<string>)>();
+
+        /// <summary>The names the pack put in a list setting that aren't in its default (the pack's own choices, which beat the monster
+        /// table; names left from the default are Extermination Crew's own, which the table beats).</summary>
+        public static HashSet<string> Added(ConfigEntry<string> e)
+        {
+            if (e == null) return new HashSet<string>();
+            if (added.TryGetValue(e, out var c) && c.raw == e.Value) return c.set;
+            var def = new HashSet<string>(Split(e.DefaultValue as string).Select(Norm));
+            var set = new HashSet<string>(Set(e).Where(n => !def.Contains(n)));
+            added[e] = (e.Value, set);
+            return set;
+        }
+
+        /// <summary>Names in the default of a list setting that the pack took out.</summary>
+        public static HashSet<string> Removed(ConfigEntry<string> e)
+        {
+            if (e == null) return new HashSet<string>();
+            var now = Set(e);
+            return new HashSet<string>(Split(e.DefaultValue as string).Select(Norm).Where(n => n != "" && !now.Contains(n)));
+        }
+
+        public static bool InAdded(EnemyAI e, ConfigEntry<string> list) { var s = Added(list); return Of(e).Any(s.Contains); }
+
         /// <summary>A moon's name without the number in front ("41 Experimentation" → "experimentation").</summary>
         public static string Moon(SelectableLevel l) => l == null ? "" : Norm(l.PlanetName.TrimStart("0123456789 ".ToCharArray()));
 

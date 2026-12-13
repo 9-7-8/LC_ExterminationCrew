@@ -27,18 +27,26 @@ namespace ExterminationCrew
         public static int LastSpawnHour(SelectableLevel moon) => Spawning.LastHour(moon);
         /// <summary>Would this monster count towards clearing the moon, as things stand now? (host)</summary>
         public static bool Counts(EnemyAI monster) => Hunt.Counts(monster);
+        /// <summary>Is this mob a trap rather than a monster? A trap can't move at all (it only turns, shoots or reaches from where it
+        /// was placed, like the Vile Vending Machine). Traps never count towards clearing a moon, have no danger tier and leave no drop
+        /// or body. Other mods can use this to treat them as traps too (everyone's computer).</summary>
+        public static bool IsTrap(EnemyType type) => Traps.Is(type);
+        /// <summary>Is this mob a trap rather than a monster? See <see cref="IsTrap(EnemyType)"/>.</summary>
+        public static bool IsTrap(EnemyAI mob) => Traps.Is(mob);
         /// <summary>The drop tier (0 to 4) this monster has. (host)</summary>
         public static int Tier(EnemyAI monster) => Drops.Tier(monster);
 
         // ---------------- changing (host) ----------------
-        /// <summary>Give monsters of this name (enemyName) a drop tier, 0 to 4, ahead of the settings' lists.</summary>
+        /// <summary>Give monsters of this name (enemyName) a drop tier, 0 to 4, ahead of Extermination Crew's own lists (names a pack
+        /// added to the "Drops - Tier N" lists still win). For a monster's full numbers (danger, health, drops, body) see <see cref="MonsterTable"/>.</summary>
         public static void SetTier(string enemyName, int tier) => tiers[Names.Norm(enemyName)] = Mathf.Clamp(tier, 0, 4);
         /// <summary>Make monsters of this name count even if this mod thinks they can't hurt anyone.</summary>
         public static void AlwaysCount(string enemyName) => alwaysCount.Add(Names.Norm(enemyName));
         /// <summary>Count this monster as killable even though its enemyType.canDie is false (it has its own way to die).</summary>
         public static void Killable(string enemyName) => killable.Add(Names.Norm(enemyName));
-        /// <summary>Add to the reward waiting at the Company.</summary>
-        public static void AddReward(int credits) { if (credits > 0) Reward.Pending += credits; }
+        /// <summary>Host: add to the full-clear reward waiting at the Company (since 0.4.23 it comes as Silver Bars' bars, under the reason
+        /// "full clear"; for your own payouts call SilverBars.Api.DeliverAtCompany directly).</summary>
+        public static void AddReward(int credits) => Reward.Add(credits, null);
 
         // ---------------- events ----------------
         /// <summary>A monster died (host). Bool: it counted towards clearing the moon.</summary>
@@ -49,7 +57,8 @@ namespace ExterminationCrew
         public static event Action<EnemyAI, GrabbableObject> BodyLeft;
         /// <summary>The crew cleared the moon (host). Int: the reward added.</summary>
         public static event Action<int> MoonClearedEvent;
-        /// <summary>The dropship brought the reward at the Company (host). Int: what it was worth.</summary>
+        /// <summary>A drop of a Silver Bars delivery at the Company came out (host; since 0.4.23 this is SilverBars.Api.Delivered, for any
+        /// mod's delivery). Int: what it was worth.</summary>
         public static event Action<int> RewardDelivered;
 
         static readonly Dictionary<string, int> tiers = new Dictionary<string, int>();

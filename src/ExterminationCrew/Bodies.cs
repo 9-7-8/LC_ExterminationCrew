@@ -66,8 +66,30 @@ namespace ExterminationCrew
             return true;
         }
 
-        /// <summary>A known monster (one with its own line in BodyValues)? Otherwise its body is valued by power level.</summary>
-        internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null;
+        /// <summary>A known monster (its own line in BodyValues, or a body value in the monster table)? Otherwise its body is valued by power level.</summary>
+        internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null || Hand(e, enemyName)?.BodyMin != null;
+
+        /// <summary>The lines of a "Name = value" setting the pack added or changed (its own choices, which beat the monster table).</summary>
+        static Dictionary<string, string> PackLines(BepInEx.Configuration.ConfigEntry<string> e)
+        {
+            var def = Table(e.DefaultValue as string);
+            return Table(e.Value).Where(kv => !def.TryGetValue(kv.Key, out var d) || d.Replace(" ", "") != kv.Value.Replace(" ", "")).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+
+        /// <summary>The monster table's entry (API or ecstats.json) for a monster, by the live monster or its name.</summary>
+        static MonsterStats Hand(EnemyAI e, string enemyName) => (e != null ? MonsterTable.For(e) : null) ?? MonsterTable.Get(Names.Norm(enemyName), out _);
+
+        // ---------------- harmless monsters (0.4.11) ----------------
+        // her words (2026-12-12): "all the F tier mob bodies need to be worth WAY less, the urchins multiply on their own"
+        internal static bool Harmless(EnemyAI e) => e?.enemyType != null && (Danger.IsF(e.enemyType) || Names.In(e, Plugin.HarmlessExtra));
+
+        /// <summary>A harmless monster's body or drop: a roll in its range, every kill (her words, 2026-12-12: "there should never be a
+        /// daily limit on monsters").</summary>
+        internal static int HarmlessValue(string range)
+        {
+            if (!Range(range, out int lo, out int hi)) { lo = 4; hi = 10; }
+            return Random.Range(lo, hi + 1);
+        }
 
         internal static bool Wanted(EnemyAI e)
         {
@@ -81,7 +103,14 @@ namespace ExterminationCrew
         /// <summary>The price the way Sell Bodies works it out: a roll in the range, times the multipliers.</summary>
         internal static int Price(EnemyAI e, string enemyName, float power)
         {
-            var s = Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
+            // first found: a line the pack added to BodyValues; a name the pack added to HarmlessMonsters; the monster table (API, then
+            // ecstats.json); harmless (tier F or the default HarmlessMonsters); EC's own BodyValues; UnlistedBodyValues by power level
+            var s = Find(PackLines(Plugin.BodyValues), e, enemyName);
+            if (s == null && e != null && Names.InAdded(e, Plugin.HarmlessExtra)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
+            var hand = s == null ? Hand(e, enemyName) : null;
+            if (hand?.BodyMin != null) s = $"{hand.BodyMin}-{hand.BodyMax}";
+            if (s == null && Harmless(e)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
+            s = s ?? Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
             if (!Range(s, out int lo, out int hi)) { lo = 75; hi = 100; }
             int roll = Random.Range(lo, hi);   // as Sell Bodies: the top of the range is never rolled
             float m = Plugin.BodyMultiplier.Value;
@@ -96,17 +125,25 @@ namespace ExterminationCrew
         {
             string name = type != null ? type.enemyName : "";
             float power = type != null ? type.PowerLevel : 1f;
-            var w = Find(Table(Plugin.BodyWeights.Value), null, name) ?? Modded(Table(Plugin.ModdedBodyWeights.Value), power);
+            var hand = MonsterTable.For(type);
+            // the pack's own lines, then the monster table, then EC's defaults, then by power level
+            var w = Find(PackLines(Plugin.BodyWeights), null, name)
+                ?? (hand?.BodyWeight != null ? hand.BodyWeight.Value.ToString(CultureInfo.InvariantCulture) : null)
+                ?? Find(Table(Plugin.BodyWeights.Value), null, name) ?? Modded(Table(Plugin.ModdedBodyWeights.Value), power);
             if (w == null || !float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out pounds)) pounds = 40f;
+            string n = Names.Norm(name);
             var two = Names.Set(Plugin.TwoHandedBodies);
-            twoHanded = two.Contains(Names.Norm(name)) || (Find(Table(Plugin.BodyValues.Value), null, name) == null && Names.Set(Plugin.TwoHandedModdedBodies).Contains(power <= 1f ? "1" : power <= 2f ? "2" : "3"));
+            if (Names.Added(Plugin.TwoHandedBodies).Contains(n)) twoHanded = true;
+            else if (Names.Removed(Plugin.TwoHandedBodies).Contains(n)) twoHanded = false;
+            else if (hand?.TwoHanded != null) twoHanded = hand.TwoHanded.Value;
+            else twoHanded = two.Contains(n) || (Find(Table(Plugin.BodyValues.Value), null, name) == null && hand?.BodyMin == null && Names.Set(Plugin.TwoHandedModdedBodies).Contains(power <= 1f ? "1" : power <= 2f ? "2" : "3"));
         }
 
         // ---------------- host: a kill ----------------
         internal static void For(Hunt.Tracked t)
         {
             var e = t.Ai;
-            if (e == null || !Wanted(e)) return;
+            if (e == null || !Wanted(e) || Traps.Is(e)) return;   // traps leave no body
             if (IsMasked(e)) { Ticker.Run(Mask((MaskedPlayerEnemy)e, t.At)); return; }
             ulong source = e.NetworkObject != null ? e.NetworkObject.NetworkObjectId : 0;
             int kind = Kinds.Of(e.enemyType);
@@ -323,7 +360,7 @@ namespace ExterminationCrew
 
         internal static void Clear() { foreach (var s in kept.Values) Free(s); kept.Clear(); }
 
-        static void Free(Snapshot s) { foreach (var p in s.Parts) if (p.own && p.mesh != null) Object.Destroy(p.mesh); }
+        internal static void Free(Snapshot s) { foreach (var p in s.Parts) if (p.own && p.mesh != null) Object.Destroy(p.mesh); }
 
         /// <summary>The visible parts of a model, placed relative to its root (with the root's own scale). A live monster's skinned
         /// parts are copied in the pose they're in; a prefab's are in their resting pose.</summary>
@@ -463,10 +500,11 @@ namespace ExterminationCrew
             var two = list.FirstOrDefault(i => i != null && i.itemName == "V-type engine");
             if (two != null) { BaseItem.itemIcon = two.itemIcon; BaseItem.grabSFX = two.grabSFX; BaseItem.dropSFX = two.dropSFX; BaseItem.pocketSFX = two.pocketSFX; }
             kindItems.Clear();
+            Storage.Reset();
         }
 
         /// <summary>The Item for a kind of body: its own name, weight and hands.</summary>
-        static Item ItemFor(EnemyType type)
+        internal static Item ItemFor(EnemyType type)
         {
             int kind = Kinds.Of(type);
             if (kindItems.TryGetValue(kind, out var it)) return it;
@@ -484,6 +522,7 @@ namespace ExterminationCrew
                 it.grabSFX = like.grabSFX; it.dropSFX = like.dropSFX; it.pocketSFX = like.pocketSFX;
             }
             if (!two) it.positionOffset = new Vector3(0f, 0.05f, 0.15f);
+            Storage.Tag(it);
             kindItems[kind] = it;
             return it;
         }
@@ -540,7 +579,16 @@ namespace ExterminationCrew
                 look = Snapshots.Of(corpse, live: true);
             }
             if ((look == null || look.Parts.Count == 0) && Source != 0) look = Snapshots.Kept(Source);
-            if ((look == null || look.Parts.Count == 0) && type.enemyPrefab != null) look = Snapshots.Of(type.enemyPrefab, live: false);
+            // a monster that shrinks as it dies (the Urchin) would leave a body too small to see: under half its own size, use its prefab's look
+            Snapshot whole = type.enemyPrefab != null ? Snapshots.Of(type.enemyPrefab, live: false) : null;
+            if (look != null && look.Parts.Count > 0 && whole != null && whole.Parts.Count > 0 && Longest(look) < 0.5f * Longest(whole))
+            {
+                Plugin.Log.LogInfo($"{type.enemyName}'s dead model is under half its size (it shrinks as it dies): its body uses its full-size look.");
+                look = whole;
+            }
+            if ((look == null || look.Parts.Count == 0) && whole != null) look = whole;
+            if (whole != null && look != whole) Snapshots.Free(whole);
+            grey = Plugin.GreyBodies.Value.Split(',').Any(n => string.Equals(n.Trim(), type.enemyName, System.StringComparison.OrdinalIgnoreCase));
             if (look == null || look.Parts.Count == 0) { Plugin.Log.LogWarning($"{type.enemyName} has no model to make a body from"); return; }
             Build(look);
             // the dead monster disappears where the body takes its place, on every screen
@@ -553,6 +601,45 @@ namespace ExterminationCrew
         {
             base.DiscardItem();
             if (holdingSwap != null) { itemProperties = holdingSwap; holdingSwap = null; }
+        }
+
+        /// <summary>The longest side of a snapshot's parts together, in the units Build uses.</summary>
+        static float Longest(Snapshot look)
+        {
+            var b = new Bounds(); bool any = false;
+            foreach (var (mesh, _, at, _) in look.Parts)
+            {
+                if (mesh == null) continue;
+                var mb = mesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var w = at.MultiplyPoint3x4(c);
+                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
+                }
+            }
+            return any ? Mathf.Max(b.size.x, b.size.y, b.size.z) : 0f;
+        }
+
+        bool grey;
+        static Material greyMat;
+
+        /// <summary>Her ask 2026-12-12: "Make the dead urchin grey colored so you can tell it's a dead one". A body on the GreyBodies list is
+        /// drawn in one flat grey (the game's own HDRP/Lit shader, no texture, no glow).</summary>
+        static Material[] Grey(Material[] mats)
+        {
+            if (greyMat == null)
+            {
+                var src = mats.FirstOrDefault(m => m != null);
+                greyMat = src != null ? new Material(src) : new Material(Shader.Find("HDRP/Lit"));
+                greyMat.name = "EC dead grey";
+                var g = new Color(0.32f, 0.32f, 0.32f, 1f);
+                foreach (var p in new[] { "_BaseColor", "_Color" }) if (greyMat.HasProperty(p)) greyMat.SetColor(p, g);
+                foreach (var p in new[] { "_BaseColorMap", "_MainTex", "_EmissiveColorMap" }) if (greyMat.HasProperty(p)) greyMat.SetTexture(p, null);
+                foreach (var p in new[] { "_EmissiveColor", "_EmissionColor" }) if (greyMat.HasProperty(p)) greyMat.SetColor(p, Color.black);
+                greyMat.DisableKeyword("_EMISSION");
+            }
+            return mats.Select(_ => greyMat).ToArray();
         }
 
         void Build(Snapshot look)
@@ -573,7 +660,7 @@ namespace ExterminationCrew
                 p.transform.localScale = at.lossyScale;
                 p.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = p.AddComponent<MeshRenderer>();
-                mr.sharedMaterials = mats;
+                mr.sharedMaterials = grey ? Grey(mats) : mats;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 var mb = mesh.bounds;
                 for (int i = 0; i < 8; i++)

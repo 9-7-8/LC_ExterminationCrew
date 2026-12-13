@@ -13,15 +13,22 @@ to the Company.
 - **Less free loot.** Only half the usual scrap lies on the floor (you choose), so kills make up the rest.
 - **A moon you can actually clear.** Monsters stop spawning at 10 PM (you choose, per moon if you like), and the day's
   spawns start a little earlier to match. Kill everything that's left and the moon is **cleared**.
-- **The clear reward.** About the moon's scrap value again, as treasure, brought down by the dropship the next time you land
-  at the Company. It's saved with your game.
+- **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as
+  silver bars by dropship the next time you land at the Company (Silver Bars, installed with this mod), a few drops if it's big, with a
+  message when it's all here. Minus moons (A-, D-) spawn half the dangerous monsters: easier to clear, smaller reward. It's saved with your game.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that
-  can't be killed. Add any monster, modded ones too, to the never-count or always-count lists.
-- **Vanilla scrap only.** No scrap mod needed.
-- **Made for monster-hunting packs** with stronger weapons and more health (it pairs well with EverythingCanDie
-  Alternative, which makes every monster killable), but it works in an otherwise vanilla game too, if you're brave.
+  can't be killed. Add any monster, modded ones too, to the never-count or always-count lists. Mobs that can't move at all,
+  like the Vile Vending Machine or Cadaver Growths, are traps, not monsters: you never have to kill them to clear a moon.
+- **Vanilla scrap drops.** Kills drop vanilla scrap; only the clear reward uses Silver Bars' bars.
+- **Every monster can die.** Each one gets health you can set (modded monsters too), so a shovel, a knife or a shotgun can
+  bring down even a Jester or a Forest Giant. No other mod needed (it turns EverythingCanDie Alternative off if you have it).
+- **No more instant deaths.** Monsters that kill in one hit deal 100 damage instead, so armour and health upgrades count. A Forest
+  Giant or a Masked grabs you, hurts you and lets go; the full kill plays only when the damage would really kill you.
+- **Hits you can feel.** A hit marker on your crosshair, red on the killing blow, a little tick, the damage you did and the health
+  it has left, and a line saying who killed what. (Replaces the Hitmarker mod, which it turns off if you have it.)
+- **Every kill drops.** Whatever killed it (you, a trap, a mine, even another monster), a dead monster leaves scrap and its body to sell.
 
 Every setting is in the config file and in LethalConfig. Everyone in the lobby needs the mod; the host's settings count.
 
@@ -29,7 +36,13 @@ Every setting is in the config file and in LethalConfig. Everyone in the lobby n
 ![The terminal page](https://raw.githubusercontent.com/9-7-8/LC_ExterminationCrew/main/docs/terminal-monsters.png)
 ![The end-of-day screen](https://raw.githubusercontent.com/9-7-8/LC_ExterminationCrew/main/docs/end-of-day.png)
 
-For mod makers: a public API (`ExterminationCrew.Api`) with the counts, drop tiers, rewards and events.
+- **Moons by danger.** The terminal's moons page lists the moons under a heading for each danger letter, easiest first. Modded
+  moons keep the difficulty their makers gave them; moons without one get a letter from their scrap. LethalLevelLoader's sort and
+  filter commands still work.
+
+For mod makers: a public API (`ExterminationCrew.Api`) with the counts, drop tiers, rewards and events, and a monster table
+(`ExterminationCrew.MonsterTable`, or just ship an `ecstats.json` with your monsters) to give your monsters their own danger,
+health, drops and body values. See the GitHub page.
 
 ## Testing
 Tested with automated in-game self-tests, alone and with two copies of the game over LAN. Not yet played by two people.
@@ -43,6 +56,7 @@ Tested with automated in-game self-tests, alone and with two copies of the game 
 | 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
 | 2026-12-10 | 0.2.0 moon self-test with bodies | Same | 78/78 |
 | 2026-12-10 | 0.2.0 two players, LAN | Same, two copies | host 3/3, joiner 8/8: the same body with the host's value |
+| 2026-12-12 | 0.4.7 punching | One player; Core essentials, Blame Finder, Company R&D 0.18.1, Lethal Hands | 11/11: empty-hand clicks punch, damage, speed, stun and knockback research all work |
 
 </details>
 

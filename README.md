@@ -9,19 +9,23 @@ every monster killable and gives them health bars), but it works in an otherwise
 
 Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hunt; the host's settings count.
 
+Hard dependency since 0.4.23: [Silver Bars](https://github.com/9-7-8/LC_SilverBars) 0.1.0 (`nine78.silverbars`), which delivers the full-clear reward.
+
 ## What it does
 
 | Part | Default | Settings |
 |---|---|---|
-| **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 5 / 20 / 50 / 95 / 175 credits | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
-| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Saved with the ship. | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
+| **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 22 / 40 / 68 / 112 / 190 credits (since 0.4.10) | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
+| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Harmless monsters (tier F and `Bodies/HarmlessMonsters`) are worth 4-10, their drops 2-6, every kill (since 0.4.11; no daily limit since 0.4.12). Saved with the ship, and since 0.4.10 by DawnLib's save and in Ship Inventory (both soft). | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new monsters after it; the day's spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |
-| **Early monsters.** On each day, with a chance, one inside monster of the lowest danger tier (D) can come out of the vents in the first in-game hour, picked by the moon's own weights, so there may be something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 1, 50%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
+| **Early monsters.** On each day, with a chance, inside monsters of the lowest danger tier (D) come out of the vents in the first in-game hour, each picked separately by the moon's own weights, so there is something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 3, 100%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
 | **More weapons on Crew Expendable's bodies.** With Crew Expendable 0.3.0 or later, its dead crews carry weapons this many times as often, through its public API, so a facility usually has one to find. | x3 | `Other mods/CrewExpendableWeapons` |
-| **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward of this share of the day's floor scrap, delivered as vanilla treasure by the store dropship at the next Company landing. Saved with the game. | 100 % | `Reward/ClearRewardPercent`, `Reward/RewardItems` |
+| **Punching (with Lethal Hands).** An empty hand and a left click always punches, no need to square up first (J still does). A punch does a quarter of a shovel's damage (5 to a player) every 0.39 s, half a shovel's swing; fractions carry over, and punches count for monster health, hit markers and kill credit like any weapon. With Company R&D, four research projects (Offense, no cap): Knuckle Dusters (+ the base damage a level), Quick Hands (time between punches x0.8 a level), Stunning Blows (0.5 s stun a level) and Heavy Hitter (1 m knockback a level). Without Company R&D, fists stay at their base. | on; 0.25 of a shovel; 0.5 of its swing | `Punching/EmptyHandPunch`, `Punching/PunchDamage`, `Punching/PunchTime`, `Punching/StunSecondsPerLevel`, `Punching/KnockbackMetresPerLevel` |
+| **Clearing a moon.** Once spawning is over and every monster that counts is dead: a tip for everyone, and a reward for the monsters cleared (since 0.4.17: danger points D 1, C 2, B 3, A 4, S 5 for each monster that counted, times the per-point value), delivered as silver bars ([Silver Bars](https://github.com/9-7-8/LC_SilverBars), a required mod since 0.4.23) by the store dropship at the next Company landing. Saved with the game. | 20 a point | `Reward/ClearRewardPerDangerPoint`; bars per drop: Silver Bars' `Delivery/PiecesPerDrop` |
 | **What counts.** Not on the never-count list, able to hurt a player (read from the monster's code), and killable (`canDie`, read live). | circuit bees and mask hornets never count | `Counting/NeverCount`, `Counting/AlwaysCount` |
+| **Traps are not monsters (0.4.20).** A mob that can't move at all (it only turns, shoots or reaches from where it was placed) is a trap: it never counts, has no danger tier, spawns outside the tiered pass (like tier F) and leaves no drop or body. Found from `"trap": true` in monsters.json or the monster table, or its AI class (`Traps.cs`). Since 0.4.22 also Cadaver Growths and assimilated growths (they spread, cleared with weed killer: the owner's call). | Vile Vending Machine, Spark Tower, Tour Bus, Cadaver Growths, Don't Touch Me, the Doctor's brain | `Counting/Traps`, `Counting/NotTraps` |
 | **`monsters` on the terminal.** Killed today, left, whether more can come, the clear, and any reward waiting. Listed on the OTHER page. | | |
 | **End-of-day screen.** "Monsters killed: 4 of 6", and MOON CLEARED. | on | `General/ShowOnEndOfDayScreen` |
 
@@ -81,7 +85,7 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   `SpawnAmount`, then put back (the moon's own curves never stay changed, so other mods' changes still count). From the
   last spawn hour on, inside planning is skipped; outside, daytime and weed spawns (`SpawnWeedEnemies`) after it.
 - `RoundManager.PlotOutEnemiesForNextHour` (postfix, last; `EarlyMonsters.cs`): after the game plans the first batch of the day
-  (`currentHour` 0): on `EarlyMonstersChance`, one monster of `EarlyTier` or below (the danger table's tiers) from the moon's inside
+  (`currentHour` 0): on `EarlyMonstersChance`, `EarlyMonstersEach` separate picks (one monster each, since 0.4.9) of `EarlyTier` or below (the danger table's tiers) from the moon's inside
   list, drawn by the moon's rarity; and each named `EarlyMonsters` monster on its own chance. Each one that still fits (spawning on,
   under `MaxCount`, power left, a free vent) is booked into a free vent the way `AssignRandomEnemyToVent` does it (power, diversity, `numberSpawned`,
   `SyncVentSpawnTimeClientRpc`, `enemySpawnTimes`), timed within the first in-game hour. The game's own early ones count.
@@ -93,7 +97,7 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.
 
-### Monster danger scores (work in progress; only early monsters and tier F use them)
+### Monster danger scores and spawns by tier
 - `StartOfRound.Start` (postfix, last; `Danger.cs`): every monster on any moon's inside, outside or daytime list is scored from
   its own code and written to `BepInEx/ExterminationCrew-monster-tiers.txt`, with the tier it would get and, per moon, the
   monsters above the moon's tier. Damage per hit: each call to a `PlayerControllerB.DamagePlayer…` method has its damage number
@@ -103,8 +107,32 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   EverythingCanDie Alternative's settings when it's installed (soft: its `[Mobs] NAME.Health` / `NAME.Unimmortal`), else the
   prefab's `enemyHP` and `canDie`. Score (since 0.4.1) = ln(1 + 100 / seconds to kill a player from 100 health × hits to kill it), the first hit after 1 s, then one per cooldown (0.4.0 used damage per second, which put one-hit killers with slow attacks, the Jester and the Ghost Girl, in tier D); unkillable = 3× the toughest killable;
   harmless = 0; unreadable damage = PowerLevel × the median score per PowerLevel. Tiers: as many as the moons' risk letters in
-  use (D, C, B, A, S; S+ and S++ are S; a moon with no letter is C), each tier an equal share of the dangerous monsters, in
+  use (D, C, B, A, S; S+ and S++ are S; since 0.4.8 a moon with no letter gets the lowest letter the other moons use, D in the pack, written on the moon so the terminal and the ship show it; since 0.4.9, with `Spawning/MoonLetters` = Spread, the game's moons keep their letters and modded moons are ranked by average scrap value for the day x (1 + half the interior size), their author's letter breaking ties, and given D, C, B, A, S in equal shares, with LethalLevelLoader's `LevelManager.AssignCalculatedRiskLevels` skipped (it scores moons by their monster lists, which would be circular); `Spawning/MoonLetterOverrides` pins moons by name), each tier an equal share of the dangerous monsters, in
   score order. Monsters that can't hurt anyone are tier F, left out of all of this.
+  Since 0.4.14 the default rule is `Spawning/MoonLetterRule` = Authored (a new key; the old `MoonLetters` line does nothing): the
+  game's moons and every modded moon with a real letter of its own keep it (a real letter: D, C, B or A with any + or -, S, SS or SSS
+  with any +, or E/F, which count as D; not empty, "Unknown" or a word), mapped to tiers the same way as the game's (S+ is S; the pluses
+  still make the top tier open earlier). A moon without one gets the letter whose lettered moons' median log(1 + scrap for the day) is
+  nearest its own (ties go to the lower letter). When a moon's own letter and its scrap disagree, its own letter wins; the log line
+  says so (`38 Crest A (its own letter; scrap 2950 says S)`). LethalLevelLoader's reassignment stays skipped (Authored and Spread).
+  Every moon's letter and its source is logged: `Moon letters (MoonLetterRule Authored): 41 Experimentation B (the game's own); ...`.
+  Spread and Keep are kept as they were. `MoonLetterOverrides` still pins moons after any rule.
+  The floor (0.4.16): no fighting moon is below D. Any letter below D (E, F or any later single letter but S), whichever rule or
+  override gave it, becomes `D-`: shown on the terminal, spawning as D, listed under D TIER; the log says `was F → D-`. The owner's
+  reason: below D a moon wouldn't spawn enough monsters to have enough scrap to be worth playing, and the moon risks being empty.
+  The Company and other moons with no fighting are left with their own letters (they have no tiers).
+  Minus moons (0.4.17; the owner: "a minus just has half as many d+ tier monsters? So it's easier to full clear, but you get less scrap
+  at the end"): on a moon whose letter ends in "-" (A-, and the D- floor moons), EC's own spawn pass, the one that picks monsters of tier
+  D and up, runs at half: its spawn curve × 0.5 and, for that pass only, the moon's inside or outside power cap halved (put back before
+  the tier F pass, so harmless monsters spawn as before). Logged once a day per side: `Minus moon: D+ monsters halved (… cap X → Y …)`.
+  The plus keeps its meaning (the top tier opens earlier in the day).
+  A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage), or is named in `Spawning/OneHitMonsters` (0.4.8,
+  default `BigMouth`: small bites, but fast enough to kill from full health), is raised to tier B if it scored lower.
+- Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
+  weights of monsters above the tier allowed now (put back after). The moon's own risk letter is the top (S+ and S++ are S). From 6 AM
+  the day unlocks the tiers in even steps, tier D first, so the top tier opens about 20:00 on an S moon (16:00 on S+, 13:00 on S++,
+  `LastSpawnHour` × 1, 0.75, 0.5); an eclipsed moon has all its tiers from landing. The clock is `TimeOfDay.normalizedTimeOfDay`.
+  Tier F and monsters with no rating are not touched. Each change of the allowed tier is logged ("Danger tiers, inside: up to tier C …").
 - No instant kills (0.4.2; `NoInstantKills.cs`): `PlayerControllerB.KillPlayer` (prefix, first) on the dying player's machine looks at the
   call stack (`Harmony.GetMethodFromStackframe`): if monster code made the call (any `EnemyAI` subclass or its nested coroutine/lambda
   types, or a component in a monster mod's assembly that isn't an item) and not `DamagePlayer`, it calls `DamagePlayer(100, same cause,
@@ -127,10 +155,19 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   database; writes `BepInEx/ec-damage-test.txt`. First run 2026-12-12, full pack ([table](test-logs/2026-12-12-damage-test/ec-damage-test.txt)):
   Hoarding bug, Thumper and Hygrodere match; the Urchin hit for 8-9 (database 10); the Bunker Spider hit for 35 (database 90, the
   game's own code: Arachnophilia's "Spider Damage" setting, default 35); Centipede and Baboon hawk didn't attack in 25 s.
+- Hit markers (0.4.6, queue 24c; `HitMarkers.cs`): our own code, drawn to the stylebook (terminal font, orange, 2-3 px square
+  lines). `EnemyAI.HitEnemyOnLocalClient` (prefix, low priority) on the hitter's machine shows the crosshair mark and plays a tick
+  made in code (`AudioClip.Create`, no sound file). The host's `Killable.Take` sends the hitter the health left (named message
+  `ExterminationCrew.HitBack`) for the damage line; `Hunt.Died` sends everyone the kill (`ExterminationCrew.KillLine`: name and
+  killer) for the kill line and the killer's red mark. When Hitmarker (`com.github.zehsteam.Hitmarker`) is installed and any hit
+  marker setting is on, its Harmony patches are removed at the main menu (`MenuManager.Start`, prefix), with a warning, as with
+  Everything Can Die Alternative. Tested 2026-12-12 ([test-logs/2026-12-12-hit-markers](test-logs/2026-12-12-hit-markers), `--ec-killpaytest`,
+  full pack with Hitmarker installed): Hitmarker turned off, mark and damage line shown, kill lines for a player, trap and monster kill,
+  all three dropping; an Urchin kill counted, its body full size (1.3 m) and grey.
 - Who killed it (0.4.5, Q77): the hitter's machine classifies each hit (`Hunt.HitBy`: the `playerWhoHit`, else an `EnemyAI`
   subclass on the call stack other than the victim = another monster, else a trap or explosion) and sends it with the hit; the host
-  keeps the last one per monster. A death pays unless the last hit (within 20 s) was another monster's and `Drops/MonsterKillsDrop` is
-  off (default). Tested 2026-12-12 ([test-logs/2026-12-12-kill-pay](test-logs/2026-12-12-kill-pay), `--ec-killpaytest`, a stand-in
+  keeps the last one per monster. Since 0.4.6 every death drops scrap and a body (her rule: kills never pay by themselves; all they do is drop
+  scrap and bodies to sell); `Drops/MonsterKilledByMonsterDrops` (on) can stop drops from monster-on-monster kills; despawns drop nothing. Tested 2026-12-12 ([test-logs/2026-12-12-kill-pay](test-logs/2026-12-12-kill-pay), `--ec-killpaytest`, a stand-in
   `FakeAttacker : EnemyAI` for a monster's hit): player and trap kills paid, the monster kill didn't. Since 0.4.5 a monster's own
   `enemyHP` starts at its health setting (postfix on `EnemyAI.Start`, last; put back a frame and a second later if another mod raised it)
   instead of 10000, so mods that read it (Hitmarker) work.
@@ -164,13 +201,75 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 ### Clearing and the reward
 - Cleared when: past the last spawn hour (the game's hour count), no vent still holds a monster, nothing that counts is
   alive, at least one was killed, and the ship is still landed. Crew-wide: who killed what doesn't matter.
+- The payout (0.4.17; the owner: "The full clear payout should also be directly related to how many and how dangerous monsters you had to
+  clear"): every monster that counted and was killed adds its tier + 1 points (D 1, C 2, B 3, A 4, S 5; its tier on the side it was on,
+  the other side's if none; 1 with no tier), and the reward is the sum × `Reward/ClearRewardPerDangerPoint` (20; a new key, the old
+  `ClearRewardPercent`, a share of the floor scrap, does nothing now). Examples at 20: a B moon cleared of 6 D, 5 C, 3 B = 25 points =
+  500 (0.4.16 paid the day's floor scrap at 100 %, which in the pack's logged runs was 90-1260 a day, mostly 250-750); the same moon as B- spawns half
+  the D+ monsters, about 12 points = 240; an S moon with 10 D, 10 C, 8 B, 6 A, 4 S = 98 points = 1960. Logged as
+  `Full clear: N monsters, danger sum S → payout P`. Kills still never pay by themselves; only the full clear adds this.
 - `ItemDropship.Update` (postfix): at the Company, with a reward waiting and no store order, the same timer the game uses
   for its own orders. `LandShipOnServer`, `OpenShipDoorsOnServer`, `ShipLeave` (postfixes): the reward goes aboard,
-  comes out as a few pieces of the reward items (about 150 each, at most 12), or waits for the next dropship.
-- `GameNetworkManager.SaveGame` (postfix, in orbit): the waiting reward is saved in the save file (`ExterminationCrew_Reward`).
-  `StartOfRound.ResetShip` (postfix): fired, it's gone.
+  comes out as scrap, or waits for the next dropship. Since 0.4.18 (the owner: "A delivery ship comes filled with random scrap that adds
+  up to whatever your full clear payout ends up being ... It should follow the chance table for scrap, just adding new scrap until it hits
+  the full clear payout"): each full clear is owed with the cleared moon's scrap table (`spawnableScrap` rarities, recorded at the clear,
+  saved by moon name under `ExterminationCrew_RewardMoons`); several clears before a Company visit come on one dropship. For each, pieces
+  are picked by the table's weights, each valued in its own range × the game's scrap multiplier, until the total is reached; the last
+  piece is trimmed so the sum is exact. No cap on the count: pieces are spread around the dropship's item spots. Credits with no moon
+  (`Api.AddReward`, an older save) use `Reward/RewardItems`. Logged per clear: `Full-clear delivery: P credits in N pieces (moon X's table)`.
+  Since 0.4.19 (the owner: "a pop up notification saying "Thank you for clearing (list of cleared moons)!" so they know why they're getting
+  random scrap"): when the delivery comes out, the host shows the game's own tip (`HUDManager.DisplayTip`, header "Full-clear reward") with
+  "Thank you for clearing Experimentation, Rend ×2 and Dine!" and sends the same text to every guest (named message `ExterminationCrew.Thanks`).
+  Credits with no moon add no names; with none at all there's no tip.
+  Since 0.4.22 (a 68-piece delivery froze the D24 pack for 2.3 s; the owner: "We can also do multiple scrap deliveries, if necessary. We'll
+  just need a message when they're done"): the plan (pieces and values) is made first, then at most `Reward/PiecesPerDrop` (20) pieces
+  come out per dropship run, 5 a frame within 8 ms (`Reward.Deliver`, run by `Ticker`); the rest goes back to `Pending`/`Owing` with its
+  moon's table, so the timer lands the dropship again (or the next Company visit does; `Pending` is saved). The thank-you comes with the
+  first drop; after the last, everyone gets the tip "Delivered: N pieces worth $P[, in D drops]." (5 s after a one-drop thank-you).
+  Values are final: 2 frames, 0.5 s and 2 s after each drop, any piece not worth what it was given is set again (`Values.Set`, synced)
+  and logged `Full-clear delivery: <item> was set to v but is worth X now; set to v again`.
+- **Since 0.4.23 all of the above is Silver Bars'** (the owner: "EC preventing other mods from changing scrap values is a problem. Let's
+  instead have EC create a new scrap item, silver bars", then "let's [put] silver bars into their own small mod and make them a dependency
+  of EC", and "a public method to get bars delivered to the company, so other mods don't have to handle that either"). The reward is
+  silver bars only, split largest first (3000 = 3 × $1,000), and EC never changes another mod's item values (0.4.22's re-check of the
+  pieces' values is gone). `Reward.Add` calls `SilverBars.Api.DeliverAtCompany(payout, "full clear", "Full-clear reward", "Thank you for
+  clearing X!")`; the moons in the thank-you are those cleared since the reward last all came (saved as `ExterminationCrew_ClearedMoons`).
+  Silver Bars keeps the queue in the save, sends the dropship, splits big rewards into drops of `Delivery/PiecesPerDrop` (20), shows the
+  thank-you on the first drop and "Delivered: N bars worth $P, in D drops." after the last. An older save's `ExterminationCrew_Reward` (and
+  `_RewardMoons`) is moved into Silver Bars' queue once, at load, and the old keys deleted. `Reward/RewardItems` is unused. The moon
+  scrap tables recorded at a clear (0.4.18) are no longer needed. `Api.RewardDelivered` is `SilverBars.Api.Delivered`. The delivery test is
+  Silver Bars' `--sb-delivery-test` now; EC's own tests check that a clear owes the right amount under "full clear" and that it is in Silver
+  Bars' save, and the Company test owes $400 and gets 4 × $100 bars.
 
 ### Everyone's screen
+- The moons page by tier (0.4.14, `Terminal/MoonListByTier`, on; `MoonList.cs`): the moons are listed under a heading per danger letter
+  (`D TIER =====`; S+ and A- go under S and A, no headings of their own). Since 0.4.15 the heading is the letter the moon shows; since
+  0.4.16 nothing is below D, so the headings are D, C, B, A, S, SS, SSS, easiest first, only the non-empty ones. A moon with no monsters
+  goes under its own letter, or under D if it has none or one below D. The Company is always on its own at the top (0.4.17, the owner):
+  the page's own Company line ("Buying at …"), a blank line, then the first heading; it's never in a tier group (skipped if a moon list
+  holds it). Easiest first, by scrap for the day inside a group, with a blank line between groups. The Company stays first, in the page's own
+  header. Each moon keeps its line's price/weather/difficulty preview. With LethalLevelLoader: a postfix on
+  `TerminalManager.GetMoonCatalogDisplayListings` replaces its listing only while its `Settings.levelPreviewSortType` and
+  `levelPreviewFilterType` are both `None` (its default), reading `currentMoonsCataloguePage.ExtendedLevels` (hidden routes left out, as
+  LethalLevelLoader does) and its own `GetExtendedLevelPreviewInfo` for each line; its footer stays (`SORT: NONE (BY TIER)`). Its
+  `sort`, `filter` and `preview` commands work as before: a sort or filter shows its own list, `sort none` comes back to the tiers.
+  Without it: a prefix on `Terminal.TextPostProcess` rewrites the `[planetTime]` lines of the vanilla page in tier order with the weather
+  the game would write. No keyword or route node is touched. Each player's own setting.
+  Last (0.4.21): a postfix on `Terminal.LoadNewNode` (priority last) looks at the screen after every mod has drawn it. If the current
+  node is the "moons" word's page, LethalLevelLoader's sort and filter are `None` and there are no headings, its `* Name ...` lines are
+  matched to moons by name and put under the headings (the Company line first, the header up to its rule line and the footer kept;
+  lines between the moons that aren't moons, such as another mod's group names, go; unmatched `* ` lines follow the tiers). DawnLib
+  0.9.27 needs this: its MonoMod hook on `Terminal.TextPostProcess` (`MoonRegistrationHandler.DynamicMoonCatalogue`) replaces the whole
+  moons page with its own, so neither LethalLevelLoader's catalogue (with our tiers) nor its sort footer reaches the screen.
+  Since 0.4.23 (`MoonList.Match`): DawnLib prints short names ("* Outpost", "* Asteroid (Foggy)", "* SecretLabs (Stormy)"), so a line that
+  isn't a moon's full name is matched by letters only (`MoonList.Key`: digits, number suffixes, spaces, dashes and case ignored), on the
+  longest start of the line before a "(" or "[": "Outpost 31", "Asteroid-13" and "Secret Labs" (and LethalLevelLoader's
+  NumberlessPlanetName) match. 0.4.21's moons test was 21/22 because these three fell into the block after S TIER; the test now matches the
+  same way.
+- Moons test (Debug only, `--ec-moons-test`, `SelfTest/MoonsTest.cs`, lines `ECM ...`): as host in orbit, checks the moon-letter and
+  monster-source lines were logged, types `moons` (headings in order, none empty, none below D, each moon once under its shown letter, moons that
+  were below D showing D- (with LethalLevelLoader's `preview difficulty`, put back after), the Company in the header), `sort price` / `sort none` (LethalLevelLoader's list, then the headings back), `route <moon>` for 3 moons then `deny`
+  (each confirm page is that moon's), and, if `BepInEx/plugins/ec-test/ecstats.json` exists, exactly one "ecstats.json skipped" warning for it.
 - `StartOfRound.Start` / `OnDestroy`: named messages (counts to everyone, a client asks once after joining).
 - `Terminal.ParsePlayerSentence` (postfix): `monsters`. `Terminal.TextPostProcess` (postfix): the OTHER page line.
 - `HUDManager.FillEndGameStats` (postfix): a copy of the screen's own scrap-total text, one line lower.
@@ -179,12 +278,123 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 ## Other mods
 
 - **Crew Expendable** (0.3.0 or later; soft dependency, found by reflection): `CrewExpendable.Api.SetCategoryWeight("Extermination Crew", "weapons", CrewExpendableWeapons)` at load and whenever the setting or `Enabled` changes; 1 clears it.
+- **Lethal Hands** (23.0.2; soft dependency, by reflection): empty-hand left click starts its own `LeftPunch`/`RightPunch`; a prefix on `EnemyAI.HitEnemyOnLocalClient` (first, before Lethal Hands) turns its punch marker (force -22) into whole damage and sends a normal hit; its punch times and damage fields are set every 0.25 s. Stun and knockback go puncher -> host -> everyone as a named message (`ExterminationCrew.Punch`); knockback moves the monster on its owner's game.
+- **Company R&D** (soft dependency, by reflection): `Api.AddLevels` (no cap) and `Api.SetSection(..., "offense")` for `ec_punch_damage`, `ec_punch_speed`, `ec_punch_stun`, `ec_punch_knockback`; `Api.GetLevel` is read crew-wide.
+- **Lategame Upgrades alone**: no punch upgrade, by the owner's choice (dropped 2026-12-12); fists stay at their base.
 
 ## Public API
 `ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `KilledToday`, `MonstersLeft`, `SpawningOver`,
-`MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`; host: `SetTier(name, tier)`,
+`MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`, `IsTrap(enemyType)` / `IsTrap(mob)`
+(0.4.20: can't move at all, so a trap, not a monster; other mods use it to treat it as one); host: `SetTier(name, tier)`,
 `AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `BodyLeft`, `MoonClearedEvent`,
 `RewardDelivered`. Best effort stability: documented, may change before 1.0.
+
+### The monster table: your monster's own numbers (0.4.14)
+A monster mod can give Extermination Crew its monsters' numbers by hand, instead of EC reading them from the code: health, damage,
+time between hits, whether it can hurt or die, a danger score or tier, the kill-drop tier, and the body's value, weight and hands.
+Two ways, both keyed by the game's `enemyName` (spaces and capitals don't matter; the scan name works too):
+
+**1. Ship an `ecstats.json`** anywhere in your package (`BepInEx/plugins/<YourMod>/ecstats.json`). EC finds every
+`BepInEx/plugins/**/ecstats.json` at launch and again at each lobby start (so late-loading mods are seen). No code, no dependency.
+A full example ([docs/ecstats.example.json](docs/ecstats.example.json)):
+
+```json
+{
+  "schema": 1,
+  "mod": "YourName-YourMonsterMod",
+  "notes": "Put this file anywhere in your package as ecstats.json. Extermination Crew finds every BepInEx/plugins/**/ecstats.json at launch.",
+  "monsters": [
+    {
+      "enemyName": "Gloomstalker",
+      "health": 8,
+      "canHurt": true,
+      "canDie": true,
+      "killsOutright": false,
+      "damage": 40,
+      "cooldown": 1.5,
+      "speed": 4.5,
+      "chaseSpeed": 8,
+      "score": 5.2,
+      "tier": "B",
+      "dropTier": 2,
+      "bodyValue": "120-160",
+      "bodyWeight": 70,
+      "twoHanded": true,
+      "notes": "Hides in vents; lunges from 6 m."
+    },
+    {
+      "enemyName": "Mossling",
+      "canHurt": false,
+      "bodyValue": "5-12",
+      "bodyWeight": 8
+    }
+  ]
+}
+```
+
+- `"schema": 1` is required (at the top). A file holds one monster (the entry's fields at the top level, beside `schema`) or a list
+  under `monsters`. Top-level `mod` and `notes` are for people.
+- Every field but `enemyName` is optional; one left out falls through to the next source. `name` works for `enemyName`, and the
+  information-only fields of `BepInEx/ExterminationCrew-monsters.json` (`mod`, `modVersion`, `aiClass`, `source`, `powerLevel`,
+  `maxCount`) are allowed, so an entry copied from that file (which EC writes at each launch) works as it is.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `enemyName` | text | the monster's `EnemyType.enemyName` (required) |
+| `health` | whole number ≥ 1 | hits with a shovel to kill it (it becomes the default of `Monster health/<name>`) |
+| `canHurt` | true/false | false = tier F: harmless, never counts towards clearing a moon, cheap body and drop |
+| `canDie` | true/false | its own "can die" (EC makes every monster killable anyway while `Monster health/EveryMonsterKillable` is on) |
+| `killsOutright` | true/false | a hit kills (counts as 100 damage; with `NoInstantKills`, its damage setting) |
+| `damage` | 1-100 | damage per hit to a player |
+| `cooldown` | seconds, 0.05-60 | time between its hits |
+| `speed`, `chaseSpeed` | m/s | information (in the tier table) |
+| `score` | 0-100 | danger score in place of the worked-out one; it ranks the monster among the others (vanilla runs about 1 for a Hoarding bug to 8 for a Jester; see `BepInEx/ExterminationCrew-monster-tiers.txt`) |
+| `tier` | "D", "C", "B", "A", "S" | pins the danger tier (S+ and S++ are S); taken down to the highest tier the pack's moons use. EC's rule that one-hit killers are tier B or higher still applies |
+| `dropTier` | 0-4 | the kill drop's tier (0 junk ... 4 treasure); also lifts a harmless monster's drop to that tier |
+| `bodyValue` | "least-most" or a number | the body's worth before the multipliers, as `Bodies/BodyValues` |
+| `bodyWeight` | pounds | the body's weight |
+| `twoHanded` | true/false | the body takes both hands |
+| `trap` | true/false | true = it can't move at all: a trap, not a monster (never counts, no tier, no drop or body); false = never a trap (0.4.20) |
+| `notes` | text | shown in the tier table |
+
+**2. Call the API** (soft dependency), before the first lobby:
+
+```csharp
+if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("nine78.exterminationcrew")) RegisterWithEc();
+
+[MethodImpl(MethodImplOptions.NoInlining)]   // so EC's types are only touched when it's installed
+static void RegisterWithEc() => ExterminationCrew.MonsterTable.Register("Gloomstalker", new ExterminationCrew.MonsterStats
+{
+    Health = 8, Damage = 40, Cooldown = 1.5f, Tier = "B", DropTier = 2, BodyMin = 120, BodyMax = 160, TwoHanded = true,
+});
+```
+
+`MonsterTable`: `Register(enemyName, stats)` (returns false, with a log line, on a bad value), `Unregister(enemyName)`,
+`TryGet(enemyName, out stats)` (API over ecstats.json, field by field), `SourceOf(enemyName)`, `Files` (the ecstats.json files read),
+`Version` (goes up at every change) and the event `Changed(enemyName)` ("" when the files were read again). `MonsterStats` has the
+fields above as nullable members (`Health`, `CanHurt`, `CanDie`, `KillsOutright`, `Damage`, `Cooldown`, `Speed`, `ChaseSpeed`,
+`Score`, `Tier`, `DropTier`, `BodyMin`/`BodyMax`, `BodyWeight`, `TwoHanded`, `Notes`); null = not given.
+
+**Which numbers win**, field by field, first found:
+1. the pack's own settings: a name the pack added to a `Drops - Tier N/Monsters` list, a `Bodies/BodyValues` or `BodyWeights` line
+   it added or changed, a name added to or taken out of `Bodies/TwoHandedBodies` or added to `Bodies/HarmlessMonsters`, a
+   `Monster health/<name>` value it changed, `Spawning/OneHitMonsters`. (Names left from EC's own defaults are EC's, not the pack's.)
+   A `Monster health/<name>` line still at the monster's old default (its own health, written before the hand-written one existed) is
+   moved to the hand-written health, with a log line.
+2. the API (`MonsterTable.Register`; `Api.SetTier` for the drop tier)
+3. ecstats.json (when two files name the same monster, the first by path wins, with a warning)
+4. EC's bundled `monsters.json` (its rule as before: all its numbers when the monster mod's version matches, else where the code reading failed)
+5. what EC reads from the monster's code; for drops and bodies, EC's own default lists
+6. the game's power level (the danger guess, the drop tier and the unlisted body values)
+
+The log says where each monster's numbers came from: `Monster table: <name> from ecstats.json (<folder>/ecstats.json): health, damage, ...`
+at launch, `Monster numbers by source: monsters.json 61; read from code 20; hand-written (API or ecstats.json) 2: ...` and one
+`Monster table: <name>: ...` line per hand-written monster at each lobby, and the tier table's last column.
+
+**A bad file** gets one warning naming the file and the field (`ecstats.json skipped: YourMod/ecstats.json: field "monsters[0].damage"
+must be a whole number from 1 to 100`) and is skipped whole; EC carries on. Unknown fields are errors too, so a typo doesn't pass
+quietly; a later schema will add fields under `"schema": 2`. Checked offline against the example and nine bad or odd files
+(missing or wrong schema, wrong type, unknown field, broken JSON, a list at the top, `S+`, a monsters.json copy).
 
 ## Testing
 See the table below. Every run: Modpack Builder's smoke test with the Core essentials and Blame Finder.
@@ -215,6 +425,7 @@ selling a body by hand haven't been tried. Not yet played by two people.
 | 2026-12-10 | 0.2.0 moon self-test with bodies ([log](test-logs/2026-12-10-bodies-solo/)) | Same | 78/78; Blame Finder: only LethalLevelLoader's known error and one game UI error, none from this mod; 0 reparent errors |
 | 2026-12-10 | 0.2.0 two players, LAN ([logs](test-logs/2026-12-10-bodies-lan/)) | Same, two copies | host 3/3, joiner 8/8 (the body in the monster's model, its name, hands and the host's value); 0 differences; 0 reparent errors |
 | 2026-12-12 | 0.4.0: early tier pick + Crew Expendable weapons, inside Crew Expendable's self-test | One player; Core essentials, Suit Tailor, Modpack Harmonizer 0.1.27, Blame Finder, Crew Expendable 0.3.0 (Debug) | Crew Expendable 83/83 with its weapons at x3 in the gear table (shovel 33 -> 99 tickets); `EarlyTier` D booked a Snare Flea at 50 s on Experimentation. Extermination Crew's own self-test wasn't run (its test profile is gone) |
+| 2026-12-12 | 0.4.7 punching ([log](test-logs/2026-12-12-punch/)) | One player; Core essentials, Blame Finder, Company R&D 0.18.1, Lethal Hands 23.0.2 | 11/11: real empty-hand left clicks punch; 4 punches take 1 health, 2 at Knuckle Dusters 1; Quick Hands x0.8; Stunning Blows stuns; Heavy Hitter pushes 1.00 m. The first runs found two bugs, fixed before release: double damage (Lethal Hands' own hit also ran) and a game crash on a stun or knockback punch (the host re-sent the effect to itself) |
 
 </details>
 

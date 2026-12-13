@@ -1,5 +1,83 @@
 # Changelog
 
+## 0.4.23
+- The full-clear reward now comes as silver bars from the new Silver Bars mod (required): $10,000, $1,000, $100, $10 and $1 bars, the largest that fit (3000 is three $1,000 bars). A bar always keeps its value, and Extermination Crew no longer touches any other item's value (0.4.22's re-check is gone). Big rewards still come in several drops with the thank-you first and a "Delivered" message at the end; the bars per drop are now Silver Bars' Delivery/PiecesPerDrop (EC's Reward/PiecesPerDrop is gone, Reward/RewardItems is unused). A reward an older version still owed is moved over once when the save loads.
+- The moons page with DawnLib: Outpost 31, Asteroid-13 and Secret Labs (which DawnLib shows as "Outpost", "Asteroid", "SecretLabs") are now under their tier headings instead of in a block after S TIER.
+
+## 0.4.22
+- A big full-clear reward comes in several dropship runs, at most 20 pieces each (new setting Reward/PiecesPerDrop), and the pieces come out a few at a time, so the game no longer freezes for seconds when a large reward lands. The dropship comes back for the rest while you're at the Company; whatever hasn't come when the ship leaves comes on the next visit, nothing is lost. The thank-you comes with the first drop, and when the last one is out everyone sees "Delivered: N pieces worth $P".
+- The reward's pieces keep exactly the values they were given (a pack's reward of 3000 lay on the ground worth 2905): any piece whose value changes after it lands gets its value back, and the log names it.
+- Cadaver Growths (and their assimilated growths) are traps, not monsters: they spread from where they are and are cleared with weed killer. Counting/NotTraps turns that off.
+
+## 0.4.21
+- The moons page shows its tier headings with DawnLib installed. DawnLib writes its own moons page over LethalLevelLoader's (and so over Extermination Crew's tiers, and over LethalLevelLoader's sort footer); now, once every mod has drawn the page, the moons on it are put under the D, C, B, A, S headings, the Company on its own first. LethalLevelLoader's sort and filter still show their own lists.
+
+## 0.4.20
+- Mobs that can't move at all are traps, not monsters: the Vile Vending Machine, Lethal Anomalies' Spark Tower and Tour Bus (and Don't Touch Me and the Doctor's brain, if a pack has them). A trap never counts towards clearing a moon, so it adds nothing to the reward, has no danger tier, spawns outside the tiered spawn pass (it takes no monster's place, like harmless monsters) and leaves no drop or body if killed. New settings Counting/Traps (more mobs to treat as traps) and Counting/NotTraps (mobs that are never traps). Monster mods can mark theirs with `"trap": true` in ecstats.json, and other mods can ask `ExterminationCrew.Api.IsTrap`.
+
+## 0.4.19
+- When the full-clear delivery comes out at the Company, everyone sees the game's tip "Thank you for clearing Experimentation!" (all the moons cleared since the last delivery: "Experimentation and Rend", "Experimentation, Rend ×2 and Dine"), so the crew knows why the scrap came.
+
+## 0.4.18
+- The full-clear reward comes as a dropship full of random scrap at the Company, picked by the cleared moon's own scrap chances, each piece worth what it normally is, added until it reaches the payout exactly (the last piece is trimmed). It may be a lot of pieces. Several clears before a Company visit come together. The log says "Full-clear delivery: P credits in N pieces (moon X's table)". Rewards added by other mods still come as Reward/RewardItems.
+
+## 0.4.17
+- The full-clear reward pays for the monsters you had to clear: each one that counted is worth points by its tier (D 1, C 2, B 3, A 4, S 5), and the reward is the sum times 20 credits (new setting Reward/ClearRewardPerDangerPoint; the old ClearRewardPercent, a share of the floor scrap, does nothing now). A B moon cleared of about 14 monsters pays about 500, near what a day's floor scrap paid before; S moons pay more. Still delivered as scrap at the Company; kills still never pay by themselves.
+- Minus moons (a letter ending in "-", including the D- floor moons) spawn half as many monsters of tier D and up: easier to clear, smaller reward. Harmless (tier F) monsters are unchanged. The log says "Minus moon: D+ monsters halved".
+- The Company is always on its own at the top of the moons list, above the first tier heading.
+
+## 0.4.16
+- No moon is below D any more: a moon whose letter is below D (E, F or lower, its maker's or any other) is set to D- (shown on the terminal, spawns as D, listed under D TIER). Below D a moon wouldn't spawn enough monsters, and so not enough scrap, to be worth playing. The log's moon table says "was F → D-". The Company and moons with no monsters keep their own letters.
+- The moons page's headings are D, C, B, A, S, SS, SSS (no E or F headings, which 0.4.15 had).
+
+## 0.4.15
+- The moons page's headings follow the letter each moon shows: a moon whose maker wrote E or F is listed under E TIER or F TIER (it still spawns like a D moon). Headings run F, E, D, C, B, A, S, SS, SSS, easiest first, and only those with moons show. A moon with no monsters goes under its own letter, or under F if it has none.
+
+## 0.4.14
+- Monster mods can give their monsters their own numbers: ship an `ecstats.json` (found anywhere under BepInEx/plugins) or call `ExterminationCrew.MonsterTable.Register`. Health, damage, time between hits, harmless or not, a danger score or tier, the drop tier, and the body's value, weight and hands. The pack's own settings still win; the log says where each monster's numbers came from. A bad file is skipped with one warning naming the file and field. Format and example on the GitHub page (docs/ecstats.example.json).
+- Modded moons keep the difficulty letter their makers gave them (new setting Spawning/MoonLetterRule, default Authored). Only a moon with no letter of its own gets one from its scrap value (the letter of the moons nearest it). Spread (0.4.9-0.4.13) and Keep are still there. The old Spawning/MoonLetters line does nothing now; the log lists every moon's letter and where it came from.
+- The terminal's moons page lists the moons by danger letter, easiest first, under a heading for each (F TIER, D TIER, ... S TIER; S+ and A- go under S and A). With LethalLevelLoader this is its default view: its sort and filter commands still show their own lists, and "sort none" comes back. New setting Terminal/MoonListByTier (on).
+
+## 0.4.13
+- Moon letters: a moon that leaves its scrap totals at 0 (38 Crest showed "scrap 0" and ranked D) is now judged by an estimate from its scrap count and scrap list (rarity-weighted average value, times the game's 0.4), so it lands where its scrap puts it.
+
+## 0.4.12
+- No daily limit on monsters: the cap per kind per day from 0.4.11 (Bodies/HarmlessFullPerDay, bodies and drops worth 1 after 3 kills) is gone. Every harmless monster's body is worth 4-10 and its drop 2-6, however many are killed. An old HarmlessFullPerDay line left in a settings file does nothing.
+
+## 0.4.11
+- Harmless monsters pay little: the body of a tier F monster (can't hurt a player), or of one named in the new Bodies/HarmlessMonsters (default Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees: everywhere or multiplying), is worth 4-10 (new Bodies/HarmlessBodyValues, no multipliers; was about 100 for an Urchin), and its drop 2-6 (new Drops/HarmlessDropValues).
+- A cap per kind per day: only the first 3 kills of each harmless kind each day give those values (new Bodies/HarmlessFullPerDay); after that their bodies and drops are worth 1, so monsters that multiply can't pay out. The log says when a kind reaches its cap.
+
+## 0.4.10
+- Kill drops are worth more: tier 0 now 15-30 credits (was 3-8), tier 1 30-50, tier 2 50-85, tier 3 85-140, tier 4 140-240. Settings files made by an earlier version keep their old numbers; change "Drops - Tier N" MinValue and MaxValue to get these.
+- Bodies can be stored and saved: Ship Inventory finds a stored body again, including one stored by another player or in an earlier session (before, it reported "no item could have been found" and the body was lost). DawnLib's save keeps bodies too (key exterminationcrew:monster_body; before, it skipped them with "doesn't have a DawnItemInfo"). A body keeps its value and its kind through both. Both are soft: nothing changes without those mods.
+- No "Floor scrap" line at the Company.
+
+## 0.4.9
+- Moon letters are Extermination Crew's (new setting Spawning/MoonLetters, default Spread): the game's own moons keep their letters, and modded moons are ranked from easiest (least scrap value for the day, smallest interior) to hardest and given D, C, B, A and S in equal shares. LethalLevelLoader's own reworking of modded moons' letters, which counted their monsters and so moved whenever the pack's mods changed, is skipped. The table is in the log ("Moon letters"). Pin any moon with Spawning/MoonLetterOverrides (for example Crystallum=S+). Keep = the old behaviour.
+- More to hunt from landing: each day, three separate picks of tier D monsters come out of the vents in the first hour (EarlyMonstersEach now 3, EarlyMonstersChance now 100), still within the moon's monster power and free vents.
+
+## 0.4.8
+- Spawns by danger tier (setting Spawning/DangerTiers, on): a moon only spawns monsters of its own risk tier and below, and the day unlocks the tiers in steps. At landing only tier D can come out; the moon's own tier opens near the last spawn hour (about 20:00 on S moons, 16:00 on S+, 13:00 on S++). An eclipsed moon has all its tiers from landing. Harmless monsters (tier F) spawn as usual.
+- No one-shot monsters in tiers D and C: a monster that can kill in one hit is tier B or higher. So is any monster named in the new setting Spawning/OneHitMonsters (default BigMouth, whose quick bites kill from full health).
+- Every moon has a danger level: a moon with no risk letter gets the lowest letter the other moons use (D in most packs), shown in the terminal and used for its tiers.
+
+## 0.4.7
+- Punching, with Lethal Hands installed: an empty hand and a left click always punches (left and right in turn), without squaring up first; J still squares up as before. A punch does a quarter of a shovel's damage (0.25 a hit, so 1 every 4 punches; 5 to a player) every 0.39 s, half a shovel's swing. Settings under "Punching".
+- Punches now count for Extermination Crew's monster health, hit markers and kill credit like any weapon (before, Lethal Hands' punches went around them).
+- With Company R&D: four research projects with no cap, under Offense: Knuckle Dusters (each level adds the base damage again), Quick Hands (time between punches x0.8 a level), Stunning Blows (a punch stuns for 0.5 s a level) and Heavy Hitter (a punch knocks the monster back 1 m a level). Without Company R&D, fists stay at their base. There's no Lategame Upgrades-only upgrade (dropped by the owner).
+- Fixed before release (found in the game test): a punch dealt its damage twice (Lethal Hands' own hit ran as well), and a punch
+  with Stunning Blows or Heavy Hitter crashed the game (the host kept sending the effect to itself).
+- Kill lines, the kill tick and the kill marker showed twice for the host (since 0.4.6); now once.
+
+## 0.4.6
+- Hit markers: a mark on the crosshair when your hit lands (red and larger on a kill), a short tick, a damage line with the health left, and kill lines saying who killed what (everyone's, only yours, or off). All in "Hit markers" settings, each player's own.
+- Every monster death drops scrap and a body again, whoever or whatever killed it; only a monster removed without a hit drops nothing. Kills never pay by themselves: you sell what they drop. The 0.4.5 setting is replaced by Drops/MonsterKilledByMonsterDrops (on), which a server can turn off.
+- A player a Forest Giant or Masked would have killed, but who got away (the monster stunned mid-grab), keeps the health they had; only the fall from being dropped can hurt.
+- Fixed: Urchins left a body too small to see (they shrink as they die). A body from a monster that shrank to under half its size now uses its full-size look. A monster that dies in its own code and removes itself within 5 s of a hit now counts as a kill. Dead Urchins are grey, so you can tell a body from a live one (setting Bodies/GreyBodies, any monster can be added).
+- GetLootForKills does the same job as Extermination Crew's drops, so when it's installed it is turned off, with a warning in the log (turn off Scrap/KillsDropScrap to keep it instead).
+- Hitmarker does the same job, so when it's installed Extermination Crew turns it off and says so in the log. Turn off everything under "Hit markers" to keep Hitmarker instead.
+
 ## 0.4.5
 - Who killed it: a kill pays (scrap and a body) when a player or a trap or explosion made the last hit. A monster killed by another monster pays only with the new setting Drops/MonsterKillsDrop (off by default); a monster removed without a hit never pays, as before. The log names the killer.
 - Fixed: kill messages from other mods (Hitmarker) never showed, because Extermination Crew held monsters' own health at 10000. A monster's own health now starts at its Extermination Crew setting, and a mod raising it right after spawn is put back.

@@ -1,0 +1,16 @@
+Monster | Hits in 25 s | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict
+CountryRoadCreature | 10 | 100 (kill) | 3-3 | 100 | 3 | matches
+T-rex | 0 | - | - | 100 | 4 | no hit seen (didn't attack in 25 s)
+BagpipeGhost | 0 | - | - | 100 | 2 | no hit seen (didn't attack in 25 s)
+EnforcerGhost | 3 | 100 | 0.93-2.95 | 100 | 2 | matches
+HarpGhost | 1 | 100 | - | 45 | 2 | damage differs
+VileVendingMachine | 9 | 100 | 2-3.5 | 100 | 1 | matches
+Siren Head | 9 | 19/100 | 0.83-5.23 | 100 | 1 | matches
+Locker | 3 | 100 | - | 100 | 1 | matches
+Men-stalker | 0 | - | - | 20 | 0.75 | no hit seen (didn't attack in 25 s)
+Mobile Turret | 53 | 5 | 0.22-1.75 | 5 | 0.21 | matches
+PjonkGoose | 0 | - | - | 75 | 1.5 | no hit seen (didn't attack in 25 s)
+SCP-323-1 | 18 | 10/12 | 1-1.02 | 10 | 1 | matches
+SCP-427-1 | 9 | 10/40 | 0.6-4.62 | 40 | 2 | matches
+scp1507 | 39 | 20 | 0.53-3.75 | 20 | 1 | matches
+scp1507Alpha | 2 | 20 | 20.17 | 20 | 1 | matches

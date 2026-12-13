@@ -1,0 +1,107 @@
+[Info   :Extermination Crew] Punching: empty-hand punches, with Company R&D research
+[Info   :Extermination Crew] EC FACT test = on
+[Info   :Extermination Crew] Extermination Crew 0.4.7 loaded
+[Info   :Extermination Crew] Every monster can be killed: 9 monster types the game marked "can't die" are now killable.
+[Info   :Extermination Crew] Centipede (CentipedeAI): can hurt players (CentipedeAI.DamagePlayerOnIntervals calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Monster database: 88 monsters (made with Extermination Crew 0.4.2).
+[Info   :Extermination Crew] Bunker Spider (SandSpiderAI): can hurt players (SandSpiderAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Hoarding bug (HoarderBugAI): can hurt players (HoarderBugAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Flowerman (FlowermanAI): can hurt players (<killAnimation>d__56.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Crawler (CrawlerAI): can hurt players (CrawlerAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Blob (BlobAI): can hurt players (BlobAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Girl (DressGirlAI): can hurt players (DressGirlAI.OnCollideWithPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Puffer (PufferAI): can hurt players (PufferAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Nutcracker (NutcrackerEnemyAI): can hurt players (NutcrackerEnemyAI.LegKickPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Stingray (StingrayAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] MouthDog (MouthDogAI): can hurt players (<KillPlayer>d__66.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] ForestGiant (ForestGiantAI): can hurt players (ForestGiantAI.AnimationEventA calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Earth Leviathan (SandWormAI): can hurt players (SandWormAI.EatPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] RadMech (RadMechAI): can hurt players (RadMechAI.SetExplosion calls Landmine.SpawnExplosion)
+[Info   :Extermination Crew] Red Locust Bees (RedLocustBees): can hurt players (RedLocustBees.BeeKillPlayerOnLocalClient calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Manticoil (DoublewingAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] Docile Locust Bees (DocileLocustBeesAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] Clay Surgeon (ClaySurgeonAI): can hurt players (ClaySurgeonAI.OnCollideWithPlayer calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Maneater (CaveDwellerAI): can hurt players (CaveDwellerAI.KillPlayerAnimationClientRpc calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Baboon hawk (BaboonBirdAI): can hurt players (BaboonBirdAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Tulip Snake (FlowerSnakeEnemy): can't hurt players, so it never counts
+[Info   :Extermination Crew] GiantKiwi (GiantKiwiAI): can hurt players (GiantKiwiAI.AnimationEventB calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Spring (SpringManAI): can hurt players (SpringManAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Feiopar (PumaAI): can hurt players (PumaAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Jester (JesterAI): can hurt players (<killPlayerAnimation>d__29.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Lasso (LassoManAI): can hurt players (LassoManAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Masked (MaskedPlayerEnemy): can hurt players (<killAnimation>d__119.MoveNext calls PlayerControllerB.KillPlayer)
+[Info   :Extermination Crew] Cadaver Growths (CadaverGrowthAI): can't hurt players, so it never counts
+[Info   :Extermination Crew] Butler (ButlerEnemyAI): can hurt players (ButlerEnemyAI.OnCollideWithPlayer calls PlayerControllerB.DamagePlayer)
+[Info   :Extermination Crew] Monster tiers: 29 monsters in 5 tiers; the table is in BepInEx/ExterminationCrew-monster-tiers.txt
+[Info   :Extermination Crew] Early monsters on 41 Experimentation: tier D or below: not today (chance 50%). First batch's spawn times:  s (an in-game hour is 60 s).
+[Info   :Extermination Crew] Early monsters on 41 Experimentation: tier D or below: not today (chance 50%). First batch's spawn times: 91 s (an in-game hour is 60 s).
+[Info   :Extermination Crew] Tier F, daytime at hour 2: 0 of 2 picks went ahead (F's share 0.84).
+[Info   :Extermination Crew] Floor scrap: 6 pieces worth 299 (0.5 of the usual amount); last monster spawn 10 PM
+[Info   :Extermination Crew] EC PASS Lethal Hands found
+[Info   :Extermination Crew] EC FACT base: 0.25 a hit, 0.39 s between punches, 5 to a player
+[Info   :Extermination Crew] EC PASS base punch: a quarter of a shovel, half its swing (0.25, 0.39)
+[Info   :Extermination Crew] EC FACT plain hit by the player: game's HitEnemy ran 1x, enemyHP 3 -> 2; then a hit by nobody: ran 1x, enemyHP -> 1, dead False
+[Info   :Extermination Crew] EC PASS a plain player hit runs the monster's own hit code once (1x)
+[Info   :Extermination Crew] EC FACT hit: f4591 Hoarding bug#-194592 force 1 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f4621 Hoarding bug#-194592 force 1 by -1 hp 2
+[Info   :Extermination Crew] Hoarding bug removed itself just after a hit: counted as a kill.
+[Info   :Extermination Crew] Killed: Hoarding bug by a trap or explosion (counts); 1 killed that count today
+[Info   :Extermination Crew] Hoarding bug (tier 1) dropped Egg beater worth 14
+[Info   :Extermination Crew] EC FACT cursor Locked, mouse True, bug hp 3
+[Info   :Extermination Crew] Hoarding bug left a body worth 60
+[Info   :Extermination Crew] EC PASS empty-hand left clicks punch (Lethal Hands) (4 clicks, health 3 -> 2)
+[Info   :Extermination Crew] EC FACT hit: f4786 Hoarding bug#-196046 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f4786 Hoarding bug#-196046 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f4895 Hoarding bug#-196046 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f4895 Hoarding bug#-196046 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5004 Hoarding bug#-196046 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5004 Hoarding bug#-196046 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5113 Hoarding bug#-196046 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5113 Hoarding bug#-196046 force 1 by 0 hp 3
+[Info   :Extermination Crew] Hoarding bug removed itself just after a hit: counted as a kill.
+[Info   :Extermination Crew] Killed: Hoarding bug by Player #0 (counts); 2 killed that count today
+[Info   :Extermination Crew] Hoarding bug (tier 1) dropped Egg beater worth 20
+[Info   :Extermination Crew] EC FACT picture = ec-1-punch.png
+[Info   :Extermination Crew] EC PASS four punch hits at base take 1 health (3 -> 2)
+[Info   :Extermination Crew] EC FACT hit: f5252 Hoarding bug#-197858 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5252 Hoarding bug#-197858 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5265 Hoarding bug#-197858 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5265 Hoarding bug#-197858 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5278 Hoarding bug#-197858 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5278 Hoarding bug#-197858 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5291 Hoarding bug#-197858 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5291 Hoarding bug#-197858 force 1 by 0 hp 3
+[Info   :Extermination Crew] Hoarding bug removed itself just after a hit: counted as a kill.
+[Info   :Extermination Crew] Killed: Hoarding bug by Player #0 (counts); 3 killed that count today
+[Info   :Extermination Crew] Hoarding bug (tier 1) dropped Big bolt worth 14
+[Info   :Extermination Crew] Hoarding bug left a body worth 85
+[Info   :Extermination Crew] EC PASS four punch research projects in Company R&D
+[Info   :Extermination Crew] EC FACT Knuckle Dusters 1, Quick Hands 1: 0.50 a hit, 0.312 s
+[Info   :Extermination Crew] EC PASS Knuckle Dusters 1 doubles damage, Quick Hands 1 x0.8 time
+[Info   :Extermination Crew] EC PASS two punch hits at Knuckle Dusters 1 take 1 health (3 -> 2)
+[Info   :Extermination Crew] EC FACT hit: f5437 Hoarding bug#-199296 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5437 Hoarding bug#-199296 force 0 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5449 Hoarding bug#-199296 force -22 by 0 hp 3
+[Info   :Extermination Crew] EC FACT hit: f5449 Hoarding bug#-199296 force 1 by 0 hp 3
+[Info   :Extermination Crew] EC FACT stun step: spawning
+[Info   :Extermination Crew] EC FACT stun step: spawned True
+[Info   :Extermination Crew] Hoarding bug removed itself just after a hit: counted as a kill.
+[Info   :Extermination Crew] Killed: Hoarding bug by Player #0 (counts); 4 killed that count today
+[Info   :Extermination Crew] Hoarding bug (tier 1) dropped Toy cube worth 23
+[Info   :Extermination Crew] Hoarding bug left a body worth 83
+[Info   :Extermination Crew] EC FACT stun step: setting the level
+[Info   :Extermination Crew] EC FACT stun step: level 1, 0.5 s
+[Info   :Extermination Crew] EC FACT stun step: punching
+[Info   :Extermination Crew] EC PASS Stunning Blows 1: a punch stuns (stun timer 0.44 the next frame (stun time x0.3))
+[Info   :Extermination Crew] Hoarding bug left a body worth 60
+[Info   :Extermination Crew] EC PASS Heavy Hitter 1: a punch knocks it back (moved 1.00 m, 1.00 m along the punch)
+[Info   :Extermination Crew] EC PASS levels back to 0: base damage again (0.25)
+[Info   :Extermination Crew] EC FACT punchtest done
+[Info   :Extermination Crew] Tier F, daytime at hour 4: 3 of 3 picks went ahead (F's share 1.00).
+[Info   :Extermination Crew] Manticoil left the moon (not a kill)
+[Info   :Extermination Crew] Manticoil left the moon (not a kill)
+[Info   :Extermination Crew] Tier F, daytime at hour 8: 3 of 3 picks went ahead (F's share 1.00).
+[Info   :Extermination Crew] Docile Locust Bees left the moon (not a kill)
+[Info   :Extermination Crew] Docile Locust Bees left the moon (not a kill)
+[Info   :Extermination Crew] Docile Locust Bees left the moon (not a kill)
+[Info   :Extermination Crew] Docile Locust Bees left the moon (not a kill)

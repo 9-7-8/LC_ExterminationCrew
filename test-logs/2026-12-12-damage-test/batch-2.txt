@@ -1,0 +1,16 @@
+Monster | Hits in 25 s | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict
+Masked | 1 | 100 | - | - | 0 | HURTS but the database says harmless
+MouthDog | 24 | 100 (kill) | 2.02-2.04 | 100 | 1 | matches
+Nutcracker | 35 | 100 (kill) | 1-1.1 | 100 | 1.2 | matches
+Puffer | 9 | 20 | 1-6.86 | 20 | 1 | matches
+RadMech | 0 | - | - | - | 0 | harmless, as the database says
+Red Locust Bees | 62 | 10 | 0.4-0.42 | 10 | 0.4 | matches
+Spring | 0 | - | - | 90 | 0.2 | no hit seen (didn't attack in 25 s)
+Tulip Snake | 0 | - | - | - | 1 | harmless, as the database says
+BigEyes | 477 | 100 (kill) | 0.02-0.02 | 100 | 1 | matches
+BigMouth | 96 | 5 | 0.24-0.28 | 5 | 0.25 | matches
+Aloe | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)
+Coil Crab | 0 | - | - | 100 | 1 | no hit seen (didn't attack in 25 s)
+Ogopogo | 0 | - | - | 5 | 0.5 | no hit seen (didn't attack in 25 s)
+Prototax | 0 | - | - | 20 | 1 | no hit seen (didn't attack in 25 s)
+Vermin | 0 | - | - | 5 | 0.5 | no hit seen (didn't attack in 25 s)

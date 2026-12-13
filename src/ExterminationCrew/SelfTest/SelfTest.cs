@@ -27,7 +27,7 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !Has("--ec-damagetest")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !Has("--ec-damagetest") && !Has("--ec-mhtest") && !Has("--ec-punchtest") && !Has("--ec-hoardbody")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
@@ -82,7 +82,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-damagetest") ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-hoardbody") ? HoardBody() : Has("--ec-punchtest") ? PunchTest() : Has("--ec-mhtest") ? MhTest() : Has("--ec-damagetest") ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -185,11 +185,17 @@ namespace ExterminationCrew
             }
 
             /// <summary>--ec-killpaytest (Q77): three Hoarding bugs killed by a player, by a trap (a hit with no player) and by another monster
-            /// (FakeAttacker below); the first two must pay, the third must not (MonsterKillsDrop off by default). Also: a monster's own health
+            /// (FakeAttacker below); all three must drop (MonsterKilledByMonsterDrops on by default). Also: a monster's own health
             /// starts at Extermination Crew's setting, not 10000 (so Hitmarker's kill messages work).</summary>
             IEnumerator KillPayTest()
             {
                 yield return new WaitForSeconds(3f);
+                bool firstHit = false;
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(HitMarkers.HitmarkerGuid))
+                {
+                    int left = Harmony.GetAllPatchedMethods().Count(m => { var pi = Harmony.GetPatchInfo(m); return pi != null && pi.Owners.Contains(HitMarkers.HitmarkerGuid); });
+                    Check(left == 0, "Hitmarker turned off", $"{left} methods still patched by it");
+                }
                 foreach (var how in new[] { "player", "trap", "monster" })
                 {
                     var e = Spawn("HoarderBugAI", 8f);
@@ -207,14 +213,62 @@ namespace ExterminationCrew
                             else FakeAttacker.Strike(e);
                         }
                         catch (Exception x) { Fact($"hit ({how}): {x.Message}"); }
+                        if (how == "player" && i == 0) firstHit = true;
+                        if (firstHit)
+                        {
+                            firstHit = false;
+                            yield return new WaitForSeconds(0.1f);
+                            Check(HitMarkers.View.Marked, "hit marker shows", $"marked {HitMarkers.View.Marked}");
+                            Check(HitMarkers.View.Texts.Any(t => t.Contains("LEFT")), "damage line shows", string.Join(" / ", HitMarkers.View.Texts));
+                            yield return Picture("hit-marker");
+                        }
                         yield return new WaitForSeconds(0.4f);
                     }
                     yield return new WaitForSeconds(1f);
                     var d = Hunt.LastDeath;
+                    var lines = HitMarkers.View.Texts.ToList();
+                    string want2 = how == "player" ? "YOU KILLED" : how == "trap" ? "BY A TRAP" : "BY ANOTHER MONSTER";
+                    Check(lines.Any(t => t.Contains(want2)), "kill line " + how, string.Join(" / ", lines));
+                    if (how == "player") yield return Picture("kill-line");
                     bool byOk = how == "player" ? d.By == (int)Me.playerClientId : how == "trap" ? d.By == Hunt.ByTrap : d.By == Hunt.ByMonster;
-                    bool payOk = how == "monster" ? !d.Pays : d.Pays;
-                    Check(d.Name != null && d.Recent && byOk && payOk, "kill pay " + how, $"died {(d.Name != null)}, by {d.By}, pays {d.Pays}");
+                    bool payOk = d.Drops;
+                    Check(d.Name != null && d.Recent && byOk && payOk, "kill pay " + how, $"died {(d.Name != null)}, by {d.By}, drops {d.Drops}");
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
+                }
+                // the Urchin (her report 2026-12-12: "urchins weren't dropping their dead body"): it shrinks as it dies, then removes itself
+                var ut = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && t.enemyName == "Urchin");
+                if (ut == null) Fact("no Urchin in this pack");
+                else
+                {
+                    EnemyAI u = null;
+                    var at = Me.transform.position + Me.transform.forward * 4f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 6f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
+                    try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, ut); if (r.TryGet(out var no)) u = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact("urchin spawn: " + x.Message); }
+                    if (u == null) Check(false, "urchin body", "couldn't spawn it");
+                    else
+                    {
+                        yield return new WaitForSeconds(1.5f);
+                        int kind = Kinds.Of(ut);
+                        var before = new HashSet<MonsterBody>(MonsterBody.All);
+                        Hunt.LastDeath = default;
+                        for (int i = 0; i < 20 && u != null && !u.isEnemyDead && Hunt.LastDeath.Name == null; i++)
+                        {
+                            try { u.HitEnemyOnLocalClient(1, Me.transform.forward, Me, true, -1); } catch (Exception x) { Fact("urchin hit: " + x.Message); }
+                            yield return new WaitForSeconds(0.4f);
+                        }
+                        Check(Hunt.LastDeath.Name != null && Hunt.LastDeath.Drops, "urchin kill counts", $"died {Hunt.LastDeath.Name != null}, drops {Hunt.LastDeath.Drops}");
+                        yield return new WaitForSeconds(Plugin.BodyDelay.Value + 3f);
+                        var body = MonsterBody.All.FirstOrDefault(x => x != null && !before.Contains(x) && x.Kind == kind);
+                        float size = 0f;
+                        if (body != null)
+                        {
+                            var rs = body.GetComponentsInChildren<MeshRenderer>();
+                            if (rs.Length > 0) { var bb = rs[0].bounds; foreach (var rr in rs) bb.Encapsulate(rr.bounds); size = Mathf.Max(bb.size.x, bb.size.y, bb.size.z); }
+                        }
+                        Check(body != null && size >= 0.3f, "urchin body", $"body {(body != null)}, size {size:0.00} m");
+                        if (body != null) { var ms = body.GetComponentsInChildren<MeshRenderer>().SelectMany(x => x.sharedMaterials).Where(m => m != null).ToList(); Check(ms.Count > 0 && ms.All(m => m.name == "EC dead grey"), "urchin body grey", string.Join(", ", ms.Select(m => m.name).Distinct())); }
+                        if (body != null) { Fact($"urchin body at {body.transform.position}, player at {Me.transform.position}, held {body.isHeld}, in ship {body.isInShipRoom}"); var bp = body.transform.position; Me.TeleportPlayer(bp + new Vector3(2f, 0.5f, 0f)); yield return new WaitForSeconds(0.5f); yield return LookAt(bp, bp + new Vector3(2f, 0f, 0f)); yield return Picture("urchin-body"); }
+                    }
                 }
                 Fact("killpaytest done");
             }
@@ -240,6 +294,9 @@ namespace ExterminationCrew
                     EnemyAI e = null;
                     try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et); if (r.TryGet(out var no)) e = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact($"spawn {n}: {x.Message}"); }
                     if (e == null) { Check(false, "damage " + n, "couldn't spawn it"); continue; }
+                    // nothing else may hit the player meanwhile: every other monster goes first (2026-12-12, batch 1 was spoiled by a leftover)
+                    foreach (var other in RoundManager.Instance.SpawnedEnemies.ToList()) { try { if (other != null && other != e && other.IsSpawned) other.NetworkObject.Despawn(true); } catch { } }
+                    yield return new WaitForSeconds(0.5f);
                     Me.health = 100; Me.criticallyInjured = false;
                     hits.Clear();
                     float end = Time.time + 25f;
@@ -254,6 +311,7 @@ namespace ExterminationCrew
                     var gaps = seen.Zip(seen.Skip(1), (a, b) => b.At - a.At).Where(g => g > 0.01f).ToList();
                     var rating = Danger.Ratings.FirstOrDefault(x => x.Type == et);
                     int dbDmg = rating?.Damage ?? 0; float dbCd = rating?.Cooldown ?? 0f;
+                    if (dbDmg == 0) { var db = MonsterDatabase.Find(et.enemyName, et.enemyPrefab.GetComponent<EnemyAI>()?.GetType().Assembly == typeof(EnemyAI).Assembly ? "the game" : et.enemyPrefab.GetComponent<EnemyAI>()?.GetType().Assembly.GetName().Name); if (db != null && db.canHurt) { dbDmg = db.damage; dbCd = db.cooldown; } }
                     string verdict;
                     if (seen.Count == 0) verdict = dbDmg > 0 ? "no hit seen (didn't attack in 25 s)" : "harmless, as the database says";
                     else if (dbDmg == 0) verdict = "HURTS but the database says harmless";
@@ -268,6 +326,230 @@ namespace ExterminationCrew
                 File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ec-damage-test.txt"), report.ToString());
                 Fact("damage table:\n" + report);
                 Fact("damagetest done");
+            }
+
+            /// <summary>--ec-mhtest: Modpack Harmonizer 0.1.30's two parts, seen from Extermination Crew. (1) "Weapons name who fired them":
+            /// an Easter egg thrown by the player goes off by a Hoarding bug; the kill must name the player, not a trap. (2) "SCP-999: items
+            /// DawnLib doesn't know": the player holds an Extermination Crew body (made at run time) next to SCP-999 for 10 s; SCP-999 must
+            /// throw no error.</summary>
+            /// <summary>--ec-punchtest (0.4.7, needs Lethal Hands; Company R&amp;D for the research part): (1) a real empty-hand left click
+            /// (a mouse press queued in the Input System) next to a stunned Hoarding bug makes Lethal Hands punch it; four punches at the base
+            /// quarter damage take 1 health. (2) The punch hit itself (force -22): four hits take 1. (3) With Company R&amp;D: the four projects
+            /// exist, Knuckle Dusters 1 makes two hits take 1, Stunning Blows 1 stuns, and the levels go back to 0 after.</summary>
+            internal static readonly List<string> punchHits = new List<string>();
+            static void LogHit(EnemyAI __instance, int force, PlayerControllerB playerWhoHit) =>
+                punchHits.Add($"f{Time.frameCount} {__instance?.enemyType?.enemyName}#{__instance?.GetInstanceID()} force {force} by {(playerWhoHit != null ? (int)playerWhoHit.playerClientId : -1)} hp {__instance?.enemyHP}");
+
+            /// <summary>--ec-hoardbody: a Hoarding bug next to an Extermination Crew body (an item made at run time) for 30 s, with a
+            /// marker every 2 s, to see whether a Hoarding bug taking a body brings the game down (punch test crashes, 2026-12-12).
+            /// --ec-hoardbody-scrap: the same next to its dropped scrap only (the body is removed first).</summary>
+            IEnumerator HoardBody()
+            {
+                yield return new WaitForSeconds(3f);
+                var a = Spawn("HoarderBugAI", 4f);
+                yield return new WaitForSeconds(1.5f);
+                if (a == null) { Check(false, "hoard body: bug", "none"); yield break; }
+                for (int i = 0; i < 10 && !a.isEnemyDead; i++) { a.HitEnemyOnLocalClient(1, Me.transform.forward, Me, false, -1); yield return new WaitForSeconds(0.3f); }
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 2f);
+                var body = MonsterBody.All.FirstOrDefault(x => x != null);
+                Fact($"hoard body: body {(body != null ? body.itemProperties?.itemName : "none")} at {(body != null ? body.transform.position : Vector3.zero)}");
+                if (Has("--ec-hoardbody-scrap") && body != null) { body.NetworkObject.Despawn(true); body = null; Fact("hoard body: body removed, scrap only"); }
+                var b = Spawn("HoarderBugAI", 4f);
+                Fact($"hoard body: second bug {(b != null)}");
+                for (int t = 0; t < 15; t++)
+                {
+                    yield return new WaitForSeconds(2f);
+                    var hb = b as HoarderBugAI;
+                    Fact($"hoard body: {2 * (t + 1)} s, target {(hb != null && hb.targetItem != null ? hb.targetItem.itemProperties?.itemName : "-")}, holding {(hb != null && hb.heldItem != null ? hb.heldItem.itemGrabbableObject?.itemProperties?.itemName : "-")}");
+                }
+                Check(true, "hoard body: the game is still running after 30 s", "");
+                Fact("hoardbody done");
+            }
+
+            IEnumerator PunchTest()
+            {
+                yield return new WaitForSeconds(3f);
+                new Harmony("ec.selftest.punchlog").Patch(AccessTools.Method(typeof(EnemyAI), nameof(EnemyAI.HitEnemyOnLocalClient)),
+                    prefix: new HarmonyMethod(typeof(SelfTest).GetNestedTypes(AccessTools.all).First(t => t.GetMethod("LogHit", AccessTools.all) != null), "LogHit") { priority = Priority.First + 1 });
+                Check(Punching.Hands, "Lethal Hands found", "");
+                if (Has("--ec-punch-stunonly"))
+                {
+                    // the Stunning Blows step alone (the full run crashed the game right after setting this level, 2026-12-12)
+                    var sapi = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == "CompanyRnD")?.GetType("CompanyRnD.Api");
+                    var sset = sapi?.GetMethod("SetLevel", new[] { typeof(string), typeof(int) });
+                    var sb = Spawn("HoarderBugAI", 3f);
+                    Fact($"stun only: bug {(sb != null)}");
+                    yield return new WaitForSeconds(1.5f);
+                    var sid = Has("--ec-punch-control") ? Punching.DamageId : Punching.StunId; Fact("stun only: setting " + sid); sset.Invoke(null, new object[] { sid, 1 });
+                    Fact($"stun only: level {Punching.Level(Punching.StunId)}");
+                    for (int t = 0; t < 5; t++) { yield return new WaitForSeconds(1f); Fact($"stun only: {t + 1} s after the level"); }
+                    if (sb != null) { sb.HitEnemyOnLocalClient(-22, Me.transform.forward, Me, false, -1); Fact("stun only: punched"); yield return new WaitForSeconds(0.3f); }
+                    Check(sb != null && sb.stunNormalizedTimer > 0f, "Stunning Blows 1: a punch stuns", $"stun timer {sb?.stunNormalizedTimer}");
+                    sset.Invoke(null, new object[] { sid, 0 });
+                    for (int t = 0; t < 5; t++) { yield return new WaitForSeconds(1f); Fact($"stun only: {t + 1} s after the reset"); }
+                    Fact("punchtest done");
+                    yield break;
+                }
+                Fact($"base: {Punching.EnemyDamage:0.00} a hit, {Punching.Seconds:0.00} s between punches, {Punching.PlayerDamage} to a player");
+                Check(Mathf.Abs(Punching.EnemyDamage - 0.25f) < 0.001f && Mathf.Abs(Punching.Seconds - 0.39f) < 0.01f, "base punch: a quarter of a shovel, half its swing", $"{Punching.EnemyDamage}, {Punching.Seconds}");
+                // (0) a plain force-1 hit (a shovel's), not a punch: how many times does the game's own HitEnemy run, and what's left?
+                {
+                    var b0 = Spawn("HoarderBugAI", 3f);
+                    yield return new WaitForSeconds(1.5f);
+                    if (b0 != null)
+                    {
+                        int runs = 0;
+                        Application.LogCallback count = (msg, st, ty) => { if (msg == "HC") runs++; };
+                        Application.logMessageReceived += count;
+                        int h0 = b0.enemyHP;
+                        b0.HitEnemyOnLocalClient(1, Me.transform.forward, Me, false, -1);
+                        yield return new WaitForSeconds(0.5f);
+                        int afterMe = b0.enemyHP, runsMe = runs;
+                        b0.HitEnemyOnLocalClient(1, Me.transform.forward, null, false, -1);
+                        yield return new WaitForSeconds(0.5f);
+                        Application.logMessageReceived -= count;
+                        Fact($"plain hit by the player: game's HitEnemy ran {runsMe}x, enemyHP {h0} -> {afterMe}; then a hit by nobody: ran {runs - runsMe}x, enemyHP -> {(b0 != null ? b0.enemyHP : -99)}, dead {b0 == null || b0.isEnemyDead}");
+                        Check(runsMe == 1, "a plain player hit runs the monster's own hit code once", $"{runsMe}x");
+                        foreach (var h in punchHits) Fact("hit: " + h);
+                        punchHits.Clear();
+                        Gone(b0);
+                    }
+                }
+                var bug = Spawn("HoarderBugAI", 3f);
+                if (bug == null) { Check(false, "punch test bug", "no bug"); yield break; }
+                yield return new WaitForSeconds(1.5f);
+                bug.SetEnemyStunned(true, 30f, null);
+                // (1) real clicks
+                int hp0 = bug.enemyHP, clicks = 0;
+                var mouse = UnityEngine.InputSystem.Mouse.current;
+                Fact($"cursor {Cursor.lockState}, mouse {(mouse != null)}, bug hp {hp0}");
+                for (int i = 0; i < 6 && mouse != null && bug != null && !bug.isEnemyDead && bug.enemyHP == hp0; i++)
+                {
+                    yield return LookAt(bug.transform.position + Vector3.up * 0.4f, Me.transform.position);
+                    Me.transform.position = bug.transform.position + (Me.transform.position - bug.transform.position).normalized * 1.1f;
+                    var to = bug.transform.position + Vector3.up * 0.4f - Me.gameplayCamera.transform.position;
+                    Me.transform.rotation = Quaternion.LookRotation(new Vector3(to.x, 0f, to.z));
+                    UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, true));
+                    yield return null; yield return null;
+                    UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, false));
+                    clicks++;
+                    yield return new WaitForSeconds(0.9f);
+                    bug.SetEnemyStunned(true, 30f, null);
+                }
+                Check(bug != null && bug.enemyHP < hp0, "empty-hand left clicks punch (Lethal Hands)", $"{clicks} clicks, health {hp0} -> {bug?.enemyHP}");
+                foreach (var h in punchHits) Fact("hit: " + h);
+                punchHits.Clear();
+                Gone(bug);
+                bug = Spawn("HoarderBugAI", 3f);
+                yield return new WaitForSeconds(1.5f);
+                bug.SetEnemyStunned(true, 30f, null);
+                yield return Picture("punch");
+                // (2) the punch hit itself
+                int hp1 = bug.enemyHP;
+                for (int i = 0; i < 4; i++) { bug.HitEnemyOnLocalClient(-22, Me.transform.forward, Me, false, -1); yield return new WaitForSeconds(0.2f); }
+                Check(bug.enemyHP == hp1 - 1, "four punch hits at base take 1 health", $"{hp1} -> {bug.enemyHP}");
+                foreach (var h in punchHits) Fact("hit: " + h);
+                punchHits.Clear();
+                Gone(bug);
+                bug = Spawn("HoarderBugAI", 3f);
+                yield return new WaitForSeconds(1.5f);
+                // (3) Company R&D research
+                var api = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "CompanyRnD")?.GetType("CompanyRnD.Api");
+                if (api == null) { Fact("no Company R&D: research part skipped"); Fact("punchtest done"); yield break; }
+                var has = api.GetMethod("HasProject"); var set = api.GetMethod("SetLevel", new[] { typeof(string), typeof(int) });
+                var ids = new[] { Punching.DamageId, Punching.SpeedId, Punching.StunId, Punching.KnockId };
+                Check(ids.All(id => (bool)has.Invoke(null, new object[] { id })), "four punch research projects in Company R&D", string.Join(", ", ids.Where(id => !(bool)has.Invoke(null, new object[] { id }))));
+                set.Invoke(null, new object[] { Punching.DamageId, 1 }); set.Invoke(null, new object[] { Punching.SpeedId, 1 });
+                yield return new WaitForSeconds(1f);
+                Fact($"Knuckle Dusters 1, Quick Hands 1: {Punching.EnemyDamage:0.00} a hit, {Punching.Seconds:0.000} s");
+                Check(Mathf.Abs(Punching.EnemyDamage - 0.5f) < 0.001f && Mathf.Abs(Punching.Seconds - 0.39f * 0.8f) < 0.01f, "Knuckle Dusters 1 doubles damage, Quick Hands 1 x0.8 time", "");
+                int hp2 = bug.enemyHP;
+                for (int i = 0; i < 2 && !bug.isEnemyDead; i++) { bug.HitEnemyOnLocalClient(-22, Me.transform.forward, Me, false, -1); yield return new WaitForSeconds(0.2f); }
+                Check(!bug.isEnemyDead && bug.enemyHP == hp2 - 1, "two punch hits at Knuckle Dusters 1 take 1 health", $"{hp2} -> {bug.enemyHP}");
+                foreach (var h in punchHits) Fact("hit: " + h);
+                punchHits.Clear();
+                Gone(bug);
+                Fact("stun step: spawning");
+                var bug2 = Spawn("HoarderBugAI", 3f);
+                Fact($"stun step: spawned {bug2 != null}");
+                yield return new WaitForSeconds(1.5f);
+                Fact("stun step: setting the level");
+                set.Invoke(null, new object[] { Punching.StunId, 1 });
+                Fact($"stun step: level {Punching.Level(Punching.StunId)}, {Punching.StunSeconds} s");
+                yield return new WaitForSeconds(1f);
+                Fact("stun step: punching");
+                float stunAt = -1f;
+                if (bug2 != null) { bug2.HitEnemyOnLocalClient(-22, Me.transform.forward, Me, false, -1); yield return null; stunAt = bug2.stunNormalizedTimer; }
+                Check(bug2 != null && stunAt > 0f, "Stunning Blows 1: a punch stuns", $"stun timer {stunAt:0.00} the next frame (stun time x{bug2?.enemyType?.stunTimeMultiplier})");
+                // Heavy Hitter 1: the punch pushes it about 1 m along the punch
+                set.Invoke(null, new object[] { Punching.StunId, 0 });
+                set.Invoke(null, new object[] { Punching.KnockId, 1 });
+                yield return new WaitForSeconds(1f);
+                if (bug2 != null && !bug2.isEnemyDead)
+                {
+                    var before = bug2.transform.position;
+                    var dir = bug2.transform.position - Me.transform.position; dir.y = 0f;
+                    bug2.SetEnemyStunned(true, 3f, null);   // holds its own walking still, so only the push moves it
+                    yield return null;
+                    before = bug2.transform.position;
+                    bug2.HitEnemyOnLocalClient(-22, dir.normalized, Me, false, -1);
+                    yield return new WaitForSeconds(0.6f);
+                    var moved = bug2.transform.position - before; moved.y = 0f;
+                    Check(Vector3.Dot(moved, dir.normalized) > 0.5f, "Heavy Hitter 1: a punch knocks it back", $"moved {moved.magnitude:0.00} m, {Vector3.Dot(moved, dir.normalized):0.00} m along the punch");
+                }
+                foreach (var id in ids) set.Invoke(null, new object[] { id, 0 });
+                yield return new WaitForSeconds(1f);
+                Check(Mathf.Abs(Punching.EnemyDamage - 0.25f) < 0.001f, "levels back to 0: base damage again", $"{Punching.EnemyDamage}");
+                Fact("punchtest done");
+            }
+
+            static void Gone(EnemyAI e) { try { if (e != null && e.IsSpawned) e.thisNetworkObject.Despawn(true); } catch (Exception x) { Fact("despawn: " + x.Message); } }
+
+            IEnumerator MhTest()
+            {
+                yield return new WaitForSeconds(3f);
+                // (1) the Easter egg
+                var bug = Spawn("HoarderBugAI", 5f);
+                var egg = StartOfRound.Instance.allItemsList.itemsList.FirstOrDefault(i => i != null && i.itemName == "Easter egg");
+                if (bug == null || egg == null) Check(false, "egg names the thrower", $"bug {bug != null}, egg {egg != null}");
+                else
+                {
+                    yield return new WaitForSeconds(1.5f);
+                    var go = UnityEngine.Object.Instantiate(egg.spawnPrefab, bug.transform.position + Vector3.up * 0.3f, Quaternion.identity, RoundManager.Instance.spawnedScrapContainer);
+                    var g = go.GetComponent<StunGrenadeItem>();
+                    g.NetworkObject.Spawn();
+                    yield return new WaitForSeconds(0.5f);
+                    g.transform.position = bug.transform.position + Vector3.up * 0.3f;
+                    g.playerThrownBy = Me; g.chanceToExplode = 100f; g.pinPulled = true;
+                    Hunt.LastDeath = default;
+                    try { g.ExplodeStunGrenade(false); } catch (Exception x) { Fact("egg: " + x.Message); }
+                    yield return new WaitForSeconds(2f);
+                    var d = Hunt.LastDeath;
+                    Check(d.Name != null && d.By == (int)Me.playerClientId, "egg names the thrower", $"died {d.Name != null}, by {d.By}");
+                }
+                // (2) SCP-999 and a body in hand
+                yield return new WaitForSeconds(Plugin.BodyDelay.Value + 1f);
+                var body = MonsterBody.All.FirstOrDefault(x => x != null && !x.isHeld);
+                var st = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && t.enemyName == "SCP-999");
+                if (body == null || st == null) { Check(false, "SCP-999 no error", $"body {body != null}, SCP-999 {st != null}"); }
+                else
+                {
+                    EnemyAI scp = null;
+                    var at = Me.transform.position + Me.transform.forward * 2f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 6f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
+                    try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, st); if (r.TryGet(out var no)) scp = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact("SCP-999 spawn: " + x.Message); }
+                    yield return new WaitForSeconds(2f);
+                    Me.currentlyHeldObjectServer = body; body.playerHeldBy = Me; body.isHeld = true;
+                    int errors = 0;
+                    Application.LogCallback count = (msg, stack, type) => { if ((type == LogType.Exception || type == LogType.Error) && ((msg ?? "") + (stack ?? "")).Contains("SetFeedTrigger")) errors++; };
+                    Application.logMessageReceived += count;
+                    float end = Time.time + 10f;
+                    while (Time.time < end) { if (scp != null && Vector3.Distance(scp.transform.position, Me.transform.position) > 3f) Me.TeleportPlayer(scp.transform.position + Vector3.forward * 1.5f); yield return new WaitForSeconds(0.5f); }
+                    Application.logMessageReceived -= count;
+                    Me.currentlyHeldObjectServer = null; body.playerHeldBy = null; body.isHeld = false;
+                    Check(scp != null && errors == 0, "SCP-999 no error", $"SCP-999 {scp != null}, SetFeedTrigger errors {errors} in 10 s");
+                }
+                Fact("mhtest done");
             }
 
             internal IEnumerator Picture(string name)
@@ -546,7 +828,8 @@ namespace ExterminationCrew
                 }
                 yield return new WaitForSeconds(1f);
                 Check(Hunt.Now.Cleared, "the moon is cleared when every counted monster is dead", $"left {Hunt.Now.Left}, killed {Hunt.Now.Killed}");
-                Check(Hunt.Now.Reward == Hunt.FloorValue && Reward.Pending == pending0 + Hunt.FloorValue, "the reward is the floor scrap's worth again", $"reward {Hunt.Now.Reward}, floor {Hunt.FloorValue}, waiting {Reward.Pending}");
+                int want = Reward.Payout(Hunt.DangerSum, Plugin.ClearRewardPerPoint.Value);   // 0.4.17: danger points x the per-point value
+                Check(Hunt.Now.Reward == want && Reward.Pending == pending0 + want, "the reward is the danger sum times the per-point value", $"reward {Hunt.Now.Reward}, danger sum {Hunt.DangerSum} x {Plugin.ClearRewardPerPoint.Value} = {want}, waiting {Reward.Pending}");
                 var tip = HUDManager.Instance.tipsPanelHeader != null ? HUDManager.Instance.tipsPanelHeader.text : "";
                 Check(tip.Contains("cleared"), "everyone sees a tip", tip);
                 yield return Picture("cleared-tip");
@@ -594,11 +877,10 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(4f);
                 GameNetworkManager.Instance.SaveGame();
                 yield return new WaitForSeconds(1f);
-                int saved = ES3.Load("ExterminationCrew_Reward", GameNetworkManager.Instance.currentSaveFileName, -1);
-                Check(saved == Reward.Pending && saved > 0, "the waiting reward is in the save", $"saved {saved}, waiting {Reward.Pending}");
-                Reward.Pending = 0;
-                Reward.Load();
-                Check(Reward.Pending == saved, "and read back from it", Reward.Pending.ToString());
+                // 0.4.23: owed in Silver Bars' queue, saved under its key
+                string saved = ES3.KeyExists("SilverBars_Owed", GameNetworkManager.Instance.currentSaveFileName) ? ES3.Load("SilverBars_Owed", GameNetworkManager.Instance.currentSaveFileName, "") : "";
+                Check(Reward.Pending > 0 && saved.Contains(Reward.Reason), "the waiting reward is in Silver Bars' save", $"owed {Reward.Pending}, saved \"{saved.Replace('\u001f', '|').Replace('\u001e', ';')}\"");
+                Check(!ES3.KeyExists("ExterminationCrew_Reward", GameNetworkManager.Instance.currentSaveFileName), "nothing under the old key");
                 Fact($"done: passed {passes}, failed {fails}");
                 Write();
             }
@@ -669,7 +951,7 @@ namespace ExterminationCrew
             IEnumerator Company()
             {
                 yield return new WaitForSeconds(3f);
-                Reward.Pending = 400;
+                SilverBars.Api.DeliverAtCompany(400, Reward.Reason, Reward.Header, null);
                 Fact("a $400 reward is waiting; the dropship should come within about 20 seconds");
                 var ship = Object.FindObjectOfType<ItemDropship>();
                 Check(ship != null, "the Company has a dropship");
@@ -682,8 +964,8 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(3f);
                 var came = Object.FindObjectsOfType<GrabbableObject>().Where(g => !before.Contains(g)).ToList();
                 Fact("delivered: " + string.Join(", ", came.Select(g => $"{g.itemProperties.itemName} {g.scrapValue}")));
-                Check(came.Count == Reward.Split(400).Count && came.Sum(g => g.scrapValue) == 400, "it brings scrap worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)}");
-                Check(came.All(g => Names.Split(Plugin.RewardItems.Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName))), "all from the reward list");
+                Check(came.Count == 4 && came.Sum(g => g.scrapValue) == 400, "it brings bars worth the reward", $"{came.Count} pieces worth {came.Sum(g => g.scrapValue)} (4 x $100 expected)");
+                Check(came.All(SilverBars.Api.IsSilverBar), "all silver bars");
                 Check(Reward.Pending == 0, "nothing waits any more", Reward.Pending.ToString());
                 if (came.Count > 0)
                 {

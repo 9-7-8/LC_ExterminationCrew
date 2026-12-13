@@ -38,7 +38,7 @@ namespace ExterminationCrew
             if (rm?.currentLevel == null || TimeOfDay.Instance == null) return false;
             if (LastHour(rm.currentLevel) >= 24) return false;
             if (CurrentHour < LastIndex) return false;
-            return rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.IsF(v.enemyType));   // tier F keeps spawning
+            return rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.Untiered(v.enemyType));   // tier F and traps keep spawning
         }
 
         static float Shift
@@ -77,7 +77,7 @@ namespace ExterminationCrew
             var s = new Saved();
             if (!Changing) return s;
             var l = RoundManager.Instance.currentLevel;
-            float shift = Shift, amount = Plugin.SpawnAmount.Value;
+            float shift = Shift, amount = Plugin.SpawnAmount.Value * (Minus(l) ? MinusShare : 1f);
             if (shift <= 0f && Mathf.Approximately(amount, 1f)) return s;
             s.Swapped = true;
             s.Inside = l.enemySpawnChanceThroughoutDay; s.Outside = l.outsideEnemySpawnChanceThroughDay; s.Daytime = l.daytimeEnemySpawnChanceThroughDay;
@@ -122,9 +122,57 @@ namespace ExterminationCrew
             var list = ListOf(k);
             if (list == null) return back;
             foreach (var s in list)
-                if (s?.enemyType != null && s.rarity != 0 && Danger.IsF(s.enemyType) != keepF) { back.Add((s, s.rarity)); s.rarity = 0; }
+                if (s?.enemyType != null && s.rarity != 0 && Danger.Untiered(s.enemyType) != keepF) { back.Add((s, s.rarity)); s.rarity = 0; }
             return back;
         }
+        // ---------------- danger tiers by moon and time of day (QUEUE 13 step 2, 2026-12-12) ----------------
+        // Her design 2026-12-11 night: a moon spawns monsters of its risk tier and below; from landing to the last spawn hour the day
+        // unlocks the tiers in even steps, so "even the dangerous moons start out only really spawning hoarding bugs"; S+ and S++ reach
+        // their top tier sooner ("the plus just means how early in the day these moons max out"); eclipsed = 10 PM from landing.
+        // Tier F (harmless) is not touched here. Monsters with no rating (added after launch) are left alone.
+
+        /// <summary>The highest tier that may spawn now on this side, or int.MaxValue for no limit.</summary>
+        internal static int AllowedTier(out string why)
+        {
+            why = "";
+            var l = RoundManager.Instance?.currentLevel;
+            int mt = Danger.MoonTier(l);
+            if (!Plugin.TiersByTime.Value || mt < 0 || Danger.ByType.Count == 0) return int.MaxValue;
+            if (l.currentWeather == LevelWeatherType.Eclipsed) { why = "eclipsed: all of the moon's tiers"; return mt; }
+            string risk = l.riskLevel ?? "";
+            int plus = risk.Count(c => c == '+');
+            float reach = Mathf.Max(1f, LastIndex * (plus >= 2 ? 0.5f : plus == 1 ? 0.75f : 1f));   // hours after 6 AM when the top tier opens
+            var tod = TimeOfDay.Instance;
+            float h = tod != null ? tod.normalizedTimeOfDay * (tod.numberOfHours > 0 ? tod.numberOfHours : 18) : CurrentHour;
+            int a = Mathf.Clamp(Mathf.FloorToInt((h + 0.5f) * (mt + 1) / (reach + 1f)), 0, mt);
+            why = $"{Names.Clock(6 + Mathf.FloorToInt(h))}, moon {risk.Trim()} (top tier {Danger.Letters[mt]} from {Names.Clock(6 + Mathf.CeilToInt(reach))})";
+            return a;
+        }
+
+        /// <summary>Sets to 0 the weights of monsters above the tier allowed now; adds them to what to put back.</summary>
+        static void HideAbove(Kind k, System.Collections.Generic.List<(SpawnableEnemyWithRarity s, int r)> back)
+        {
+            int allowed = AllowedTier(out string why);
+            if (allowed == int.MaxValue) return;
+            int side = k == Kind.Inside ? 0 : 1;
+            var list = ListOf(k);
+            if (list == null) return;
+            var held = new System.Collections.Generic.List<string>();
+            foreach (var s in list)
+            {
+                if (s?.enemyType == null || s.rarity == 0 || Danger.Untiered(s.enemyType)) continue;
+                if (!Danger.ByType.TryGetValue(s.enemyType, out var r) || r.Tier[side] < 0 || r.Tier[side] <= allowed) continue;
+                back.Add((s, s.rarity)); s.rarity = 0; held.Add(s.enemyType.enemyName);
+            }
+            string key = $"{k}|{allowed}|{RoundManager.Instance.currentLevel.PlanetName}";
+            if (key != lastSaid)
+            {
+                lastSaid = key;
+                Plugin.Log.LogInfo($"Danger tiers, {k.ToString().ToLowerInvariant()}: up to tier {Danger.Letter(allowed)} at {why}; held back: {(held.Count > 0 ? string.Join(", ", held.Distinct()) : "none")}.");
+            }
+        }
+        static string lastSaid;
+
         static void Unhide(System.Collections.Generic.List<(SpawnableEnemyWithRarity s, int r)> back)
         {
             if (back != null) foreach (var (s, r) in back) s.rarity = r;
@@ -141,12 +189,44 @@ namespace ExterminationCrew
             {
                 if (s?.enemyType == null || s.rarity <= 0) continue;
                 float w = s.rarity * (s.enemyType.probabilityCurve != null ? Mathf.Max(0f, s.enemyType.probabilityCurve.Evaluate(t)) : 1f);
-                all += w; if (Danger.IsF(s.enemyType)) f += w;
+                all += w; if (Danger.Untiered(s.enemyType)) f += w;
             }
             return all > 0f ? f / all : 0f;
         }
 
-        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; }
+        // ---------------- minus moons (0.4.17) ----------------
+        // Her words (2026-12-13): "we've established what plusses mean for EC, but we also need to establish minuses: I think it would work if
+        // a minus just has half as many d+ tier monsters? So it's easier to full clear, but you get less scrap at the end". A moon whose letter
+        // ends in "-" (A-, D- and the D- floor moons) runs our pass, the one that picks only monsters of tier D and up, at half: its spawn curve
+        // times 0.5, and the moon's power cap halved for that pass only (put back before the tier F pass, so harmless monsters are unchanged).
+        // The plus sign stays as it was: how early in the day the top tier opens (AllowedTier).
+        const float MinusShare = 0.5f;
+        internal static bool Minus(SelectableLevel l) => l != null && (l.riskLevel ?? "").Trim().EndsWith("-");
+        static string minusSaid;
+
+        static void HalveCap(Kind k, ref State st)
+        {
+            var rm = RoundManager.Instance;
+            if (!Minus(rm.currentLevel) || (k != Kind.Inside && k != Kind.Outside)) return;
+            st.CapKind = k; st.Cap = k == Kind.Inside ? rm.currentMaxInsidePower : rm.currentMaxOutsidePower;
+            float half = Mathf.Max(1f, Mathf.Round(st.Cap * MinusShare));
+            if (k == Kind.Inside) rm.currentMaxInsidePower = half; else rm.currentMaxOutsidePower = half;
+            st.CapSet = true;
+            string key = $"{StartOfRound.Instance?.randomMapSeed}|{rm.currentLevel.PlanetName}|{k}";
+            if (key != minusSaid)
+            {
+                minusSaid = key;
+                Plugin.Log.LogInfo($"Minus moon: D+ monsters halved ({rm.currentLevel.PlanetName} {rm.currentLevel.riskLevel.Trim()}, {k.ToString().ToLowerInvariant()}: cap {st.Cap:0} → {half:0}, spawn curve x{MinusShare:0.#}); tier F unchanged.");
+            }
+        }
+
+        static void PutCapBack(State st)
+        {
+            if (!st.CapSet || RoundManager.Instance == null) return;
+            if (st.CapKind == Kind.Inside) RoundManager.Instance.currentMaxInsidePower = st.Cap; else RoundManager.Instance.currentMaxOutsidePower = st.Cap;
+        }
+
+        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; public bool CapSet; public Kind CapKind; public float Cap; }
 
         static bool Before(Kind k, bool past, out State st)
         {
@@ -154,16 +234,19 @@ namespace ExterminationCrew
             if (!Changing) return true;
             if (FPass == k) { st.Back = Hide(k, true); return true; }   // the F pass: the moon's own curve, only tier F
             st.Back = Hide(k, false);
+            HideAbove(k, st.Back);
             if (past) { if (k == Kind.Inside) RoundManager.Instance.enemySpawnTimes.Clear(); return false; }
             if (k != Kind.Weed) st.Curves = Swap(k == Kind.Inside, k == Kind.Outside, k == Kind.Daytime);
+            HalveCap(k, ref st);
             return true;
         }
 
         static void After(Kind k, State st, System.Action again)
         {
             Restore(st.Curves);
+            PutCapBack(st);
             Unhide(st.Back);
-            if (!Changing || FPass != null || Danger.Harmless.Count == 0) return;
+            if (!Changing || FPass != null || (Danger.Harmless.Count == 0 && !Danger.Ratings.Any(x => x.Trap))) return;
             var rm = RoundManager.Instance;
             float share = ShareOfF(k);
             if (share <= 0f) return;
@@ -244,6 +327,7 @@ namespace ExterminationCrew
         static void ScrapValued(RoundManager __instance, int[] allScrapValue)
         {
             if (!Hunt.IsServer || Hunt.FloorValue > 0 || allScrapValue == null || allScrapValue.Length == 0) return;
+            if (__instance.currentLevel != null && __instance.currentLevel.levelID == 3) return;   // the Company: its one prop isn't floor scrap
             Hunt.FloorValue = allScrapValue.Sum();
             Plugin.Log.LogInfo($"Floor scrap: {allScrapValue.Length} pieces worth {Hunt.FloorValue} ({Plugin.FloorScrap.Value:0.##} of the usual amount); last monster spawn {Names.Clock(LastHour(__instance.currentLevel))}");
         }
