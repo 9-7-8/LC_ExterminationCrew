@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9
+- Moon letters are Extermination Crew's (new setting Spawning/MoonLetters, default Spread): the game's own moons keep their letters, and modded moons are ranked from easiest (least scrap value for the day, smallest interior) to hardest and given D, C, B, A and S in equal shares. LethalLevelLoader's own reworking of modded moons' letters, which counted their monsters and so moved whenever the pack's mods changed, is skipped. The table is in the log ("Moon letters"). Pin any moon with Spawning/MoonLetterOverrides (for example Crystallum=S+). Keep = the old behaviour.
+- More to hunt from landing: each day, three separate picks of tier D monsters come out of the vents in the first hour (EarlyMonstersEach now 3, EarlyMonstersChance now 100), still within the moon's monster power and free vents.
+
 ## 0.4.8
 - Spawns by danger tier (setting Spawning/DangerTiers, on): a moon only spawns monsters of its own risk tier and below, and the day unlocks the tiers in steps. At landing only tier D can come out; the moon's own tier opens near the last spawn hour (about 20:00 on S moons, 16:00 on S+, 13:00 on S++). An eclipsed moon has all its tiers from landing. Harmless monsters (tier F) spawn as usual.
 - No one-shot monsters in tiers D and C: a monster that can kill in one hit is tier B or higher. So is any monster named in the new setting Spawning/OneHitMonsters (default BigMouth, whose quick bites kill from full health).

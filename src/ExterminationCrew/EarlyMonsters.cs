@@ -46,9 +46,23 @@ namespace ExterminationCrew
                     else if (rng.Next(100) >= Plugin.EarlyMonstersChance.Value) said.Add($"tier {Danger.Letters[top]} or below: not today (chance {Plugin.EarlyMonstersChance.Value}%)");
                     else
                     {
-                        int roll = rng.Next(pool.Sum(x => x.spawn.rarity));
-                        var pick = pool.First(x => (roll -= x.spawn.rarity) < 0).spawn.enemyType.enemyName;
-                        picks.Add(pick);
+                        // her ask 2026-12-12 (D23): "we need more monsters to start spawning earlier, cause right now there's not much to do right
+                        // away. Not scray monsters": EarlyMonstersEach separate picks by the moon's weights, one monster each, so a few different ones
+                        var tierAdded = new List<string>(); string stop = null;
+                        for (int n = 0; n < Plugin.EarlyMonstersEach.Value; n++)
+                        {
+                            int roll = rng.Next(pool.Sum(x => x.spawn.rarity));
+                            var spawn = pool.First(x => (roll -= x.spawn.rarity) < 0).spawn;
+                            int index = rm.currentLevel.Enemies.IndexOf(spawn);
+                            if (!Book(rm, index, spawn.enemyType, rng, hourLength, out stop))
+                            {
+                                pool.RemoveAll(x => x.spawn == spawn);   // at its limit or similar: try the others
+                                if (pool.Count == 0 || stop.StartsWith("not enough power") || stop == "no free vent") break;
+                                n--; continue;
+                            }
+                            tierAdded.Add(spawn.enemyType.enemyName); booked = true;
+                        }
+                        said.Add($"tier {Danger.Letters[top]} or below: {(tierAdded.Count > 0 ? string.Join(", ", tierAdded) : "none")} added{(stop != null ? $" (stopped: {stop})" : "")}");
                     }
                 }
                 foreach (string name in Names())

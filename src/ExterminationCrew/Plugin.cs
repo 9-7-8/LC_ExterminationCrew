@@ -16,16 +16,17 @@ namespace ExterminationCrew
     [BepInDependency(CrewExpendableWeapons.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Punching.HandsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Punching.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("imabatby.lethallevelloader", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.8";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.9";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay, TiersByTime;
         internal static ConfigEntry<int> LastSpawnHour, ClearRewardPercent;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
-        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters;
+        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters, MoonLetters, MoonLetterOverrides;
         internal static ConfigEntry<int> EarlyMonstersEach, EarlyMonstersChance;
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
@@ -82,16 +83,21 @@ namespace ExterminationCrew
 
             TiersByTime = Config.Bind("Spawning", "DangerTiers", true,
                 "Monsters spawn by danger tier (the table is in BepInEx/ExterminationCrew-monster-tiers.txt): a moon only spawns monsters of its own risk tier and below, and the day unlocks the tiers in steps, only tier D at landing and the moon's own tier near the last spawn hour. S+ and S++ moons reach their top tier earlier in the day; an eclipsed moon has all its tiers from landing. A monster that can kill in one hit is tier B or higher. Harmless monsters (tier F) spawn as usual. Off = the moon's own lists all day. The host's setting counts.");
+            MoonLetters = Config.Bind("Spawning", "MoonLetters", "Spread", new ConfigDescription(
+                "Moon danger letters (they set which monster tiers a moon spawns). Spread: the game's own moons keep their letters, and every modded moon is ranked from easiest (least scrap value for the day, smallest interior) to hardest and given D, C, B, A and S in equal shares; LethalLevelLoader's own reworking of modded moons' letters is skipped. Keep: each moon's letter as it loads. The table is in the log (\"Moon letters\"). Everyone's game works it out the same way; the host's setting counts.",
+                new AcceptableValueList<string>("Spread", "Keep")));
+            MoonLetterOverrides = Config.Bind("Spawning", "MoonLetterOverrides", "",
+                "Pin moons to a letter, after Spread or Keep: Name=Letter pairs separated by commas, the moon's name with or without its number (for example: Crystallum=S+, 7 Dine=A). Letters D, C, B, A, S, S+ or S++ (the pluses make the top tier open earlier in the day). Empty = none.");
             OneHitMonsters = Config.Bind("Spawning", "OneHitMonsters", "BigMouth",
                 "Monsters (by name, separated by commas) that count as killing in one hit even though their own hits are smaller, so they are tier B or higher. Monsters that kill outright or deal 100 damage in a hit are always counted, with no need to list them. The host's setting counts.");
             EarlyTier = Config.Bind("Spawning", "EarlyTier", "D",
                 "Inside monsters of this danger tier and below (D, C, B, A or S; the tier table is in BepInEx/ExterminationCrew-monster-tiers.txt) can come out of the vents as soon as the day starts, so there may be something to hunt from the first hour. On each day, with EarlyMonstersChance, the moon's own inside list picks from them by its own weights. Empty = none. The host's setting counts.");
             EarlyMonsterNames = Config.Bind("Spawning", "EarlyMonsters", "",
                 "Named inside monsters that can also come out as soon as the day starts, each on its own chance (names as the game or the bestiary calls them, separated by commas). Only on moons that have them inside, and they count against the moon's monster power and their own limit like any spawn. Empty (default) = none.");
-            EarlyMonstersEach = Config.Bind("Spawning", "EarlyMonstersEach", 1, new ConfigDescription(
-                "How many come out early when the chance comes up: from the tier pick, and of each named monster (the game's own early ones count towards this). 0 = none.",
-                new AcceptableValueRange<int>(0, 5)));
-            EarlyMonstersChance = Config.Bind("Spawning", "EarlyMonstersChance", 50, new ConfigDescription(
+            EarlyMonstersEach = Config.Bind("Spawning", "EarlyMonstersEach", 3, new ConfigDescription(
+                "How many come out early when the chance comes up: that many separate picks from EarlyTier (each one monster, by the moon's weights), and that many of each named monster (the game's own early ones count towards those). They still need the moon's monster power and a free vent. 0 = none.",
+                new AcceptableValueRange<int>(0, 10)));
+            EarlyMonstersChance = Config.Bind("Spawning", "EarlyMonstersChance", 100, new ConfigDescription(
                 "The chance each day that an early monster comes (percent): once for the tier pick, and once for each named monster.",
                 new AcceptableValueRange<int>(0, 100)));
 
@@ -164,7 +170,7 @@ namespace ExterminationCrew
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
-                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
+                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetters", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPercent",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
@@ -182,6 +188,7 @@ namespace ExterminationCrew
             harmony.PatchAll(typeof(Spawning));
             harmony.PatchAll(typeof(EarlyMonsters));
             harmony.PatchAll(typeof(Danger));
+            Danger.SkipLll(harmony);
             harmony.PatchAll(typeof(Killable));
             harmony.PatchAll(typeof(NoInstantKills));
             harmony.PatchAll(typeof(Reward));

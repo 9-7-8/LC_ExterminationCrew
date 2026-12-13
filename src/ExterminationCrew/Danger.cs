@@ -323,31 +323,91 @@ namespace ExterminationCrew
         }
 
         /// <summary>The tier from the moon's own risk letter, or -1 if it has none we know.</summary>
-        static int OwnTier(SelectableLevel l)
-        {
-            string risk = (l.riskLevel ?? "").Trim().ToUpperInvariant();
-            if (risk.StartsWith("S")) return Array.IndexOf(Letters, "S");
-            return Array.IndexOf(Letters, risk.Length > 0 ? risk.Substring(0, 1) : "");
-        }
+        static int OwnTier(SelectableLevel l) => OwnTierOf(l.riskLevel);
 
         /// <summary>The lowest tier any lettered moon uses (D if none has a letter).</summary>
         internal static int LowestInUse;
 
-        /// <summary>Every fighting moon with no risk letter gets the lowest letter in use, so the terminal and the ship's monitor show it
-        /// (her ask 2026-12-12, D22 play night: "all moons should have their danger levels listed").</summary>
+        /// <summary>The game's own moons (number left off), which keep their own letters.</summary>
+        internal static readonly HashSet<string> VanillaMoons = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "Experimentation", "Assurance", "Vow", "Gordion", "March", "Adamance", "Rend", "Dine", "Offense", "Titan", "Artifice", "Embrion", "Liquidation" };
+
+        internal static string Bare(string planet) => System.Text.RegularExpressions.Regex.Replace(planet ?? "", @"^\s*\d+\s*", "").Trim();
+
+        /// <summary>How big a moon's day is, from things that don't depend on its monsters (her note 2026-12-12: using the monster lists
+        /// would be a circular dependency, since the tiers come from the letters): its average scrap value for the day, times
+        /// (1 + half its interior size), and its own author's letter to break ties.</summary>
+        static float Ease(SelectableLevel l) => (l.minTotalScrapValue + l.maxTotalScrapValue) * 0.5f * (1f + 0.5f * Mathf.Max(0f, l.factorySizeMultiplier));
+
+        /// <summary>Moon letters (her answer 2026-12-12, D23 night): "Have extermination crew distribute the moons evenly, keeping vanilla moons
+        /// pinned to their vanilla values, and then trying to distribute modded moons, starting with easier levels first. It should probably
+        /// stop LethalLeveLoader from doing the calculations? Cause otherwise we end up with ciruclar dependency for mood danger value".
+        /// With Spawning/MoonLetters = Spread (default): the game's moons keep their letters; every other moon with fighting is ranked by
+        /// <see cref="Ease"/> (lowest first) and given D, C, B, A, S in equal shares; Spawning/MoonLetterOverrides pins any moon by name.
+        /// LethalLevelLoader's own reassignment of modded moons' letters (AssignCalculatedRiskLevels) is skipped, see <see cref="SkipLll"/>.
+        /// Keep = each moon's letter as it loads (LethalLevelLoader's if it changed it). Either way a moon still with no letter gets the
+        /// lowest letter in use.</summary>
         internal static void LabelMoons(StartOfRound sor)
         {
-            var own = sor.levels.Where(x => x != null && x.spawnEnemiesAndScrap).Select(OwnTier).Where(x => x >= 0).ToList();
+            var fighting = sor.levels.Where(x => x != null && x.spawnEnemiesAndScrap).ToList();
+            var table = new List<string>();
+            if (string.Equals((Plugin.MoonLetters.Value ?? "").Trim(), "Spread", StringComparison.OrdinalIgnoreCase))
+            {
+                var modded = fighting.Where(l => !VanillaMoons.Contains(Bare(l.PlanetName))).ToList();
+                var authored = modded.ToDictionary(l => l, l => { if (!Original.TryGetValue(l, out var o)) Original[l] = o = l.riskLevel ?? ""; return o; });
+                var ranked = modded.OrderBy(Ease).ThenBy(l => { int t = OwnTierOf(authored[l]); return t < 0 ? 99 : t; }).ThenBy(l => l.PlanetName).ToList();
+                for (int i = 0; i < ranked.Count; i++)
+                {
+                    var l = ranked[i];
+                    l.riskLevel = Letters[Math.Min(Letters.Length - 1, i * Letters.Length / ranked.Count)];
+                    table.Add($"{l.PlanetName} {l.riskLevel} (scrap {Ease(l):0}, its own letter {(authored[l].Length > 0 ? authored[l] : "none")})");
+                }
+            }
+            foreach (var kv in Names.Split(Plugin.MoonLetterOverrides.Value))
+            {
+                int eq = kv.IndexOf('=');
+                if (eq <= 0) continue;
+                string name = kv.Substring(0, eq).Trim(), letter = kv.Substring(eq + 1).Trim().ToUpperInvariant();
+                var l = fighting.FirstOrDefault(x => string.Equals(Bare(x.PlanetName), Bare(name), StringComparison.OrdinalIgnoreCase) || string.Equals(x.PlanetName, name, StringComparison.OrdinalIgnoreCase));
+                if (l == null || OwnTierOf(letter) < 0) { Plugin.Log.LogWarning($"MoonLetterOverrides: \"{kv}\" doesn't name a moon here and a letter D, C, B, A or S (S+ and S++ allowed)."); continue; }
+                l.riskLevel = letter;
+                table.Add($"{l.PlanetName} {letter} (MoonLetterOverrides)");
+            }
+            var own = fighting.Select(OwnTier).Where(x => x >= 0).ToList();
             LowestInUse = own.Count > 0 ? own.Min() : 0;
             var named = new List<string>();
-            foreach (var l in sor.levels)
-                if (l != null && l.spawnEnemiesAndScrap && OwnTier(l) < 0)
+            foreach (var l in fighting)
+                if (OwnTier(l) < 0)
                 {
                     named.Add($"{l.PlanetName} ({(string.IsNullOrWhiteSpace(l.riskLevel) ? "none" : l.riskLevel.Trim())})");
                     l.riskLevel = Letters[LowestInUse];
                 }
+            if (table.Count > 0) Plugin.Log.LogInfo($"Moon letters (the game's moons keep theirs): {string.Join("; ", table)}");
             if (named.Count > 0) Plugin.Log.LogInfo($"Moons with no danger level, now {Letters[LowestInUse]}: {string.Join(", ", named)}");
         }
+
+        /// <summary>Each moon's letter as it first loaded, so a second lobby doesn't rank by our own letters.</summary>
+        static readonly Dictionary<SelectableLevel, string> Original = new Dictionary<SelectableLevel, string>();
+
+        static int OwnTierOf(string risk)
+        {
+            risk = (risk ?? "").Trim().ToUpperInvariant();
+            if (risk.StartsWith("S")) return Array.IndexOf(Letters, "S");
+            return Array.IndexOf(Letters, risk.Length > 0 ? risk.Substring(0, 1) : "");
+        }
+
+        /// <summary>LethalLevelLoader (soft) gives every modded moon a letter from its own difficulty sum each time a lobby loads, which uses
+        /// the moon's monster lists. With MoonLetters = Spread that step is skipped, so the letters are ours alone.</summary>
+        internal static void SkipLll(Harmony harmony)
+        {
+            var t = AccessTools.TypeByName("LethalLevelLoader.LevelManager");
+            var m = t != null ? AccessTools.Method(t, "AssignCalculatedRiskLevels") : null;
+            if (m == null) return;
+            harmony.Patch(m, prefix: new HarmonyMethod(typeof(Danger), nameof(LllPrefix)));
+            Plugin.Log.LogInfo("LethalLevelLoader found: its own letters for modded moons are skipped while Spawning/MoonLetters is Spread.");
+        }
+
+        static bool LllPrefix() => !string.Equals((Plugin.MoonLetters.Value ?? "").Trim(), "Spread", StringComparison.OrdinalIgnoreCase);
 
         internal static List<Rating> Ratings = new List<Rating>();
         internal static Dictionary<EnemyType, Rating> ByType = new Dictionary<EnemyType, Rating>();
