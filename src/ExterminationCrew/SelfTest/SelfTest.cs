@@ -21,19 +21,20 @@ namespace ExterminationCrew
     {
         static string[] Args => Environment.GetCommandLineArgs();
         static bool Has(string a) => Args.Contains(a);
+        static bool DmgTest => Has("--ec-damagetest") || Args.Any(a => a.StartsWith("--ec-damagetest-only="));
         static int passes, fails, pictures;
         static bool guard;
         static Runner runner;
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !Has("--ec-damagetest") && !Has("--ec-mhtest") && !Has("--ec-punchtest") && !Has("--ec-hoardbody")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !DmgTest && !Has("--ec-mhtest") && !Has("--ec-punchtest") && !Has("--ec-hoardbody")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(Armor)) { priority = Priority.Last });
-            if (Has("--ec-damagetest"))
+            if (DmgTest)
             {
                 // the recorder runs before every other prefix (the no-hurt guard included), so each hit is seen even though the player takes none
                 h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(RecordDamage)) { priority = Priority.First + 100 });
@@ -82,7 +83,7 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-hoardbody") ? HoardBody() : Has("--ec-punchtest") ? PunchTest() : Has("--ec-mhtest") ? MhTest() : Has("--ec-damagetest") ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-hoardbody") ? HoardBody() : Has("--ec-punchtest") ? PunchTest() : Has("--ec-mhtest") ? MhTest() : DmgTest ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -276,12 +277,17 @@ namespace ExterminationCrew
             /// <summary>--ec-damagetest (her ask 2026-12-12: "write some kind of test that creates a fake monster and tests its damage"): each
             /// listed monster (--ec-dmg=Name,Name; _ for a space; default a mix with the Urchin) is spawned 2 m in front of the player, who
             /// can't be hurt, and every hit it lands in 25 s is recorded (damage, time between hits), then compared with the monster database.
+            /// A monster in DamageTriggers' table (the ones that didn't attack on their own, queue item 26.4) gets its trigger and 60 s.
+            /// --ec-damagetest-only=all|seen|player|timed|contact|Name,Name runs just those (needs no --ec-damagetest).
             /// Writes BepInEx/ec-damage-test.txt.</summary>
             IEnumerator DamageTest()
             {
                 string arg = Args.FirstOrDefault(a => a.StartsWith("--ec-dmg="));
-                var names = arg != null ? arg.Substring(9).Split(',') : new[] { "Urchin", "Hoarding bug", "Centipede", "Bunker Spider", "Crawler", "Baboon hawk", "Blob" };
-                var report = new System.Text.StringBuilder("Monster | Hits in 25 s | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict\n");
+                string only = Args.FirstOrDefault(a => a.StartsWith("--ec-damagetest-only="));
+                var names = only != null ? DamageTriggers.Pick(only.Substring("--ec-damagetest-only=".Length)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+                    : arg != null ? arg.Substring(9).Split(',') : new[] { "Urchin", "Hoarding bug", "Centipede", "Bunker Spider", "Crawler", "Baboon hawk", "Blob" };
+                var report = new System.Text.StringBuilder("Monster | Hits | Damage per hit (seen) | Seconds between hits (seen) | Database damage | Database every (s) | Verdict | Group | Trigger | Seconds | Can't be triggered because\n");
+                bool wasInside = Me.isInsideFactory;
                 yield return new WaitForSeconds(3f);
                 foreach (var raw in names)
                 {
@@ -289,7 +295,9 @@ namespace ExterminationCrew
                     if (n.Length == 0) continue;
                     var et = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyPrefab != null && string.Equals(t.enemyName, n, StringComparison.OrdinalIgnoreCase));
                     if (et == null) { Check(false, "damage " + n, "no such monster loaded"); continue; }
-                    var at = Me.transform.position + Me.transform.forward * 2f;
+                    DamageTriggers.Table.TryGetValue(n, out var tr);
+                    var problems = new List<string>();
+                    var at = Me.transform.position + Me.transform.forward * (tr?.Distance ?? 2f);
                     if (UnityEngine.AI.NavMesh.SamplePosition(at, out var nh, 4f, UnityEngine.AI.NavMesh.AllAreas)) at = nh.position;
                     EnemyAI e = null;
                     try { var r = RoundManager.Instance.SpawnEnemyGameObject(at, 0f, -1, et); if (r.TryGet(out var no)) e = no.GetComponent<EnemyAI>(); } catch (Exception x) { Fact($"spawn {n}: {x.Message}"); }
@@ -297,15 +305,42 @@ namespace ExterminationCrew
                     // nothing else may hit the player meanwhile: every other monster goes first (2026-12-12, batch 1 was spoiled by a leftover)
                     foreach (var other in RoundManager.Instance.SpawnedEnemies.ToList()) { try { if (other != null && other != e && other.IsSpawned) other.NetworkObject.Despawn(true); } catch { } }
                     yield return new WaitForSeconds(0.5f);
-                    Me.health = 100; Me.criticallyInjured = false;
+                    Me.health = tr != null && tr.Health > 0 ? tr.Health : 100; Me.criticallyInjured = false;
+                    if (tr != null) Me.isInsideFactory = !e.isOutside;   // the standard touch check wants the player on the monster's side
                     hits.Clear();
-                    float end = Time.time + 25f;
-                    while (Time.time < end && e != null && !e.isEnemyDead)
+                    float secs = tr != null ? 60f : 25f, start = Time.time, end = start + secs, nextCall = start + 1f, nextNoise = start, nextState = start + 0.5f, nextTouch = start;
+                    bool hit2 = false, killed = false;
+                    if (tr != null && tr.Hit) { try { e.HitEnemy(1, Me, true, -1); } catch (Exception x) { problems.Add("hit: " + x.Message); } }
+                    while (Time.time < end && e != null && (!e.isEnemyDead || killed))
                     {
-                        // keep it on the player: a monster that wanders off can't be measured
-                        if (Vector3.Distance(e.transform.position, Me.transform.position) > 6f) { try { e.SetDestinationToPosition(Me.transform.position); } catch { } }
+                        if (tr == null || !tr.Contact)
+                        {
+                            // keep it on the player: a monster that wanders off can't be measured
+                            if (tr == null && Vector3.Distance(e.transform.position, Me.transform.position) > 6f) { try { e.SetDestinationToPosition(Me.transform.position); } catch { } }
+                        }
+                        if (tr != null && !e.isEnemyDead)
+                        {
+                            if (tr.Health > 0) Me.health = tr.Health;
+                            if (tr.Target) { e.targetPlayer = Me; e.movingTowardsTargetPlayer = true; }
+                            foreach (var s in tr.Sets) { var err = DamageTriggers.Set(e, s, Me); if (err != null && !problems.Contains(err)) problems.Add(err); }
+                            if (tr.State >= 0 && Time.time >= nextState && e.currentBehaviourStateIndex != tr.State)
+                            {
+                                // forced again (every 5 s) if its own code drops back out of the attack state before a hit
+                                try { e.SwitchToBehaviourState(tr.State); } catch (Exception x) { var err = "state: " + x.Message; if (!problems.Contains(err)) problems.Add(err); }
+                                nextState = Time.time + 5f;
+                            }
+                            if (Time.time >= nextCall) { foreach (var c in tr.Calls) { var err = DamageTriggers.Call(e, c, Me); if (err != null && !problems.Contains(err)) problems.Add(err); } nextCall = Time.time + 15f; }
+                            if (tr.Noise && Time.time >= nextNoise) { RoundManager.Instance.PlayAudibleNoise(Me.transform.position, 40f, 1f, 0, false, 0); nextNoise = Time.time + 2f; }
+                            if (tr.Contact && Time.time >= nextTouch) { DamageTriggers.Touch(Me, e); nextTouch = Time.time + 0.5f; }
+                            if (tr.LookAt) DamageTriggers.Face(Me, e, true);
+                            else if (tr.LookAway) DamageTriggers.Face(Me, e, false);
+                            if (tr.Hit && !hit2 && hits.Count == 0 && Time.time - start > 30f) { hit2 = true; try { e.HitEnemy(1, Me, true, -1); } catch { } }
+                            if (tr.Kill && !killed && Time.time - start > 5f) { killed = true; try { e.KillEnemyOnOwnerClient(false); } catch (Exception x) { problems.Add("kill: " + x.Message); } }
+                        }
                         yield return new WaitForSeconds(0.25f);
                     }
+                    if (tr != null) { Me.isInsideFactory = wasInside; Me.health = 100; }
+                    foreach (var pr in problems) Fact($"damage trigger {n}: {pr}");
                     var seen = hits.ToList();
                     var dmgs = seen.Select(x => x.Damage).Distinct().OrderBy(x => x).ToList();
                     var gaps = seen.Zip(seen.Skip(1), (a, b) => b.At - a.At).Where(g => g > 0.01f).ToList();
@@ -313,12 +348,12 @@ namespace ExterminationCrew
                     int dbDmg = rating?.Damage ?? 0; float dbCd = rating?.Cooldown ?? 0f;
                     if (dbDmg == 0) { var db = MonsterDatabase.Find(et.enemyName, et.enemyPrefab.GetComponent<EnemyAI>()?.GetType().Assembly == typeof(EnemyAI).Assembly ? "the game" : et.enemyPrefab.GetComponent<EnemyAI>()?.GetType().Assembly.GetName().Name); if (db != null && db.canHurt) { dbDmg = db.damage; dbCd = db.cooldown; } }
                     string verdict;
-                    if (seen.Count == 0) verdict = dbDmg > 0 ? "no hit seen (didn't attack in 25 s)" : "harmless, as the database says";
+                    if (seen.Count == 0) verdict = dbDmg > 0 ? $"no hit seen (didn't attack in {secs:0} s)" : "harmless, as the database says";
                     else if (dbDmg == 0) verdict = "HURTS but the database says harmless";
                     else if (!dmgs.Contains(Math.Min(100, dbDmg)) && dmgs.Max() != Math.Min(100, dbDmg)) verdict = "damage differs";
                     else verdict = "matches";
                     string inv(float f) => f.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-                    report.AppendLine($"{et.enemyName} | {seen.Count} | {(dmgs.Count > 0 ? string.Join("/", dmgs) : "-")}{(seen.Any(x => x.Kill) ? " (kill)" : "")} | {(gaps.Count > 0 ? inv(gaps.Min()) + (gaps.Count > 1 ? "-" + inv(gaps.Max()) : "") : "-")} | {(dbDmg > 0 ? dbDmg.ToString() : "-")} | {inv(dbCd)} | {verdict}");
+                    report.AppendLine($"{et.enemyName} | {seen.Count} | {(dmgs.Count > 0 ? string.Join("/", dmgs) : "-")}{(seen.Any(x => x.Kill) ? " (kill)" : "")} | {(gaps.Count > 0 ? inv(gaps.Min()) + (gaps.Count > 1 ? "-" + inv(gaps.Max()) : "") : "-")} | {(dbDmg > 0 ? dbDmg.ToString() : "-")} | {inv(dbCd)} | {verdict} | {tr?.Group ?? "-"} | {tr?.Note ?? "-"}{(problems.Count > 0 ? " [" + string.Join("; ", problems) + "]" : "")} | {secs:0} | {(seen.Count == 0 && tr != null ? tr.NoWay ?? "not known: the trigger ran (see Facts) but it didn't attack" : "-")}");
                     Check(seen.Count == 0 || dbDmg > 0, "damage " + et.enemyName, $"{seen.Count} hits, damage {string.Join("/", dmgs)}, database {dbDmg}; {verdict}");
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
                     yield return new WaitForSeconds(1.5f);
