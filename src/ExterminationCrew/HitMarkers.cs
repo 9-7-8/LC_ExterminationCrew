@@ -112,7 +112,7 @@ namespace ExterminationCrew
             using (var w = new FastBufferWriter(256, Allocator.Temp))
             {
                 w.WriteValueSafe(name); w.WriteValueSafe(who);
-                nm.CustomMessagingManager.SendNamedMessageToAll(KillMsg, w);
+                Hunt.ToClients(KillMsg, w);   // not to the host itself: it has just shown the line above (to all, the host saw it twice)
             }
         }
 

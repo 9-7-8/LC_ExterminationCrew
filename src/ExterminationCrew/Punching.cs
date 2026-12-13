@@ -219,7 +219,7 @@ namespace ExterminationCrew
         }
 
         // ---------- a punch lands, on the puncher's game: whole damage, then the game's normal hit ----------
-        static bool PunchHit(EnemyAI __instance, int force, Vector3 hitDirection, PlayerControllerB playerWhoHit, bool playHitSFX, int hitID)
+        static bool PunchHit(EnemyAI __instance, ref int force, Vector3 hitDirection, PlayerControllerB playerWhoHit, bool playHitSFX, int hitID)
         {
             if (force != -22 || !Hands || __instance == null) return true;
             try
@@ -228,6 +228,9 @@ namespace ExterminationCrew
                 float stun = StunSeconds, knock = KnockMetres;
                 if ((stun > 0f || knock > 0f) && !__instance.isEnemyDead && playerWhoHit != null)
                     SendEffect(__instance, (int)playerWhoHit.playerClientId, stun, knock, hitDirection);
+                // Lethal Hands' own prefix on this method runs after ours even though we skip the original, and would deal its
+                // own quarter damage as well (double damage, found in the game test 2026-12-12): clear its marker so it lets the hit be
+                force = 0;
                 __instance.HitEnemyOnLocalClient(dmg, hitDirection, playerWhoHit, playHitSFX, hitID);
                 return false;
             }
@@ -264,7 +267,9 @@ namespace ExterminationCrew
             }
         }
 
-        static void Relay(FastBufferWriter w) => NetworkManager.Singleton.CustomMessagingManager.SendNamedMessageToAll(EffectMsg, w);
+        // to every other player, never the host itself: the host got its own message back, relayed it again, and so on until the
+        // game crashed (a Stunning Blows punch in the game test, 2026-12-12)
+        static void Relay(FastBufferWriter w) => Hunt.ToClients(EffectMsg, w);
 
         static void Got(ulong sender, FastBufferReader r)
         {

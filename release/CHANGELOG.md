@@ -4,6 +4,9 @@
 - Punching, with Lethal Hands installed: an empty hand and a left click always punches (left and right in turn), without squaring up first; J still squares up as before. A punch does a quarter of a shovel's damage (0.25 a hit, so 1 every 4 punches; 5 to a player) every 0.39 s, half a shovel's swing. Settings under "Punching".
 - Punches now count for Extermination Crew's monster health, hit markers and kill credit like any weapon (before, Lethal Hands' punches went around them).
 - With Company R&D: four research projects with no cap, under Offense: Knuckle Dusters (each level adds the base damage again), Quick Hands (time between punches x0.8 a level), Stunning Blows (a punch stuns for 0.5 s a level) and Heavy Hitter (a punch knocks the monster back 1 m a level). Without Company R&D, fists stay at their base. There's no Lategame Upgrades-only upgrade (dropped by the owner).
+- Fixed before release (found in the game test): a punch dealt its damage twice (Lethal Hands' own hit ran as well), and a punch
+  with Stunning Blows or Heavy Hitter crashed the game (the host kept sending the effect to itself).
+- Kill lines, the kill tick and the kill marker showed twice for the host (since 0.4.6); now once.
 
 ## 0.4.6
 - Hit markers: a mark on the crosshair when your hit lands (red and larger on a kill), a short tick, a damage line with the health left, and kill lines saying who killed what (everyone's, only yours, or off). All in "Hit markers" settings, each player's own.

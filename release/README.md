@@ -48,6 +48,7 @@ Tested with automated in-game self-tests, alone and with two copies of the game 
 | 2026-12-09 | Two players, LAN (Experimentation) | Same, two copies of the game | 12/12: the joiner sees the host's count, the drop with its value and scan, the terminal page and the end-of-day line |
 | 2026-12-10 | 0.2.0 moon self-test with bodies | Same | 78/78 |
 | 2026-12-10 | 0.2.0 two players, LAN | Same, two copies | host 3/3, joiner 8/8: the same body with the host's value |
+| 2026-12-12 | 0.4.7 punching | One player; Core essentials, Blame Finder, Company R&D 0.18.1, Lethal Hands | 11/11: empty-hand clicks punch, damage, speed, stun and knockback research all work |
 
 </details>
 
