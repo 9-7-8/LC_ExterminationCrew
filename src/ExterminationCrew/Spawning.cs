@@ -293,6 +293,7 @@ namespace ExterminationCrew
         static void ScrapValued(RoundManager __instance, int[] allScrapValue)
         {
             if (!Hunt.IsServer || Hunt.FloorValue > 0 || allScrapValue == null || allScrapValue.Length == 0) return;
+            if (__instance.currentLevel != null && __instance.currentLevel.levelID == 3) return;   // the Company: its one prop isn't floor scrap
             Hunt.FloorValue = allScrapValue.Sum();
             Plugin.Log.LogInfo($"Floor scrap: {allScrapValue.Length} pieces worth {Hunt.FloorValue} ({Plugin.FloorScrap.Value:0.##} of the usual amount); last monster spawn {Names.Clock(LastHour(__instance.currentLevel))}");
         }

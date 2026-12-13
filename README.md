@@ -13,8 +13,8 @@ Everyone in the lobby needs it (LobbyCompatibility knows). The host runs the hun
 
 | Part | Default | Settings |
 |---|---|---|
-| **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 5 / 20 / 50 / 95 / 175 credits | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
-| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Saved with the ship. | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
+| **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 22 / 40 / 68 / 112 / 190 credits (since 0.4.10) | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
+| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Saved with the ship, and since 0.4.10 by DawnLib's save and in Ship Inventory (both soft). | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new monsters after it; the day's spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |

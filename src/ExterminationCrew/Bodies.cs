@@ -463,10 +463,11 @@ namespace ExterminationCrew
             var two = list.FirstOrDefault(i => i != null && i.itemName == "V-type engine");
             if (two != null) { BaseItem.itemIcon = two.itemIcon; BaseItem.grabSFX = two.grabSFX; BaseItem.dropSFX = two.dropSFX; BaseItem.pocketSFX = two.pocketSFX; }
             kindItems.Clear();
+            Storage.Reset();
         }
 
         /// <summary>The Item for a kind of body: its own name, weight and hands.</summary>
-        static Item ItemFor(EnemyType type)
+        internal static Item ItemFor(EnemyType type)
         {
             int kind = Kinds.Of(type);
             if (kindItems.TryGetValue(kind, out var it)) return it;
@@ -484,6 +485,7 @@ namespace ExterminationCrew
                 it.grabSFX = like.grabSFX; it.dropSFX = like.dropSFX; it.pocketSFX = like.pocketSFX;
             }
             if (!two) it.positionOffset = new Vector3(0f, 0.05f, 0.15f);
+            Storage.Tag(it);
             kindItems[kind] = it;
             return it;
         }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.10
+- Kill drops are worth more: tier 0 now 15-30 credits (was 3-8), tier 1 30-50, tier 2 50-85, tier 3 85-140, tier 4 140-240. Settings files made by an earlier version keep their old numbers; change "Drops - Tier N" MinValue and MaxValue to get these.
+- Bodies can be stored and saved: Ship Inventory finds a stored body again, including one stored by another player or in an earlier session (before, it reported "no item could have been found" and the body was lost). DawnLib's save keeps bodies too (key exterminationcrew:monster_body; before, it skipped them with "doesn't have a DawnItemInfo"). A body keeps its value and its kind through both. Both are soft: nothing changes without those mods.
+- No "Floor scrap" line at the Company.
+
 ## 0.4.9
 - Moon letters are Extermination Crew's (new setting Spawning/MoonLetters, default Spread): the game's own moons keep their letters, and modded moons are ranked from easiest (least scrap value for the day, smallest interior) to hardest and given D, C, B, A and S in equal shares. LethalLevelLoader's own reworking of modded moons' letters, which counted their monsters and so moved whenever the pack's mods changed, is skipped. The table is in the log ("Moon letters"). Pin any moon with Spawning/MoonLetterOverrides (for example Crystallum=S+). Keep = the old behaviour.
 - More to hunt from landing: each day, three separate picks of tier D monsters come out of the vents in the first hour (EarlyMonstersEach now 3, EarlyMonstersChance now 100), still within the moon's monster power and free vents.

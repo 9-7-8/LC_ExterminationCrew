@@ -17,9 +17,11 @@ namespace ExterminationCrew
     [BepInDependency(Punching.HandsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Punching.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("imabatby.lethallevelloader", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Storage.DawnGuid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.9";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.10";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -57,7 +59,7 @@ namespace ExterminationCrew
             "Gold bar, Golden cup, Fancy lamp",
         };
         // about 5, 20, 50, 95 and 175 credits a kill, as in Question 34
-        static readonly int[] DefaultMin = { 3, 12, 35, 70, 130 }, DefaultMax = { 8, 28, 65, 120, 220 };
+        static readonly int[] DefaultMin = { 15, 30, 50, 85, 140 }, DefaultMax = { 30, 50, 85, 140, 240 };
 
         void Awake()
         {
@@ -167,6 +169,7 @@ namespace ExterminationCrew
             HitMarkers.Bind(Config);
             Punching.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
+            Storage.RegisterWithDawn();
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
@@ -195,6 +198,7 @@ namespace ExterminationCrew
             harmony.PatchAll(typeof(TerminalCommand));
             harmony.PatchAll(typeof(EndOfDay));
             harmony.PatchAll(typeof(Bodies));
+            Storage.PatchShipInventory(harmony);
             var go = new GameObject("ExterminationCrew") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
             go.AddComponent<Ticker>();
