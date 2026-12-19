@@ -86,7 +86,7 @@ namespace ExterminationCrew
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void AtLobby()
         {
-            lastHit.Clear(); spawnedAt.Clear(); monsterMods.Clear(); doomed.Clear(); grabFreeUntil.Clear();
+            lastHit.Clear(); spawnedAt.Clear(); monsterMods.Clear(); copyTypes.Clear(); doomed.Clear(); grabFreeUntil.Clear();
             hostOn = null; hostDamage = null; hostCooldown = null; hostGrace = null; graceUntil = -1f;
             var game = typeof(EnemyAI).Assembly;
             foreach (var r in Danger.Ratings)
@@ -159,6 +159,53 @@ namespace ExterminationCrew
             return false;
         }
 
+        static readonly System.Text.RegularExpressions.Regex Copy = new System.Text.RegularExpressions.Regex(@"([\w.+/`$<>]+?)::([\w.<>|]+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+        static readonly Dictionary<string, Type> copyTypes = new Dictionary<string, Type>();
+
+        /// <summary>The type whose code this frame is, and the method's name. A method another mod patches runs as a copy with no type of its
+        /// own ("DMD&lt;DressGirlAI::OnCollideWithPlayer&gt;"); when Harmony can't say what it's a copy of, the type is read from that name.
+        /// (0.4.33: with Coroner installed the Ghost Girl's touch is such a copy, so she still killed outright.)</summary>
+        static Type Owner(StackFrame f, out string name)
+        {
+            MethodBase m = null;
+            try { m = Harmony.GetMethodFromStackframe(f); } catch { }
+            if (m?.DeclaringType == null) try { m = f.GetMethod(); } catch { }
+            name = m?.Name;
+            if (m?.DeclaringType != null) return m.DeclaringType;
+            string full = name;
+            if (full == null || full.IndexOf("::", StringComparison.Ordinal) < 0)
+                try { full = internalName?.Invoke(f, null) as string; } catch { }
+            if (string.IsNullOrEmpty(full)) return null;
+            int lt = full.IndexOf("DMD<", StringComparison.Ordinal);
+            var hit = Copy.Match(lt >= 0 ? full.Substring(lt + 4) : full);
+            if (!hit.Success) return null;
+            name = hit.Groups[2].Value.TrimEnd('>');
+            string type = hit.Groups[1].Value.Replace('/', '+');
+            if (copyTypes.TryGetValue(type, out var known)) return known;
+            var t = TypeFinder.Find(type);
+            if (t == null && type.IndexOf('.') < 0)   // Harmony can leave the namespace out
+            {
+                if (type == nameof(PlayerControllerB)) t = typeof(PlayerControllerB);
+                else foreach (var a in monsterMods)
+                {
+                    try { t = a.GetTypes().FirstOrDefault(x => x.Name == type); } catch (ReflectionTypeLoadException e) { t = e.Types.FirstOrDefault(x => x != null && x.Name == type); }
+                    if (t != null) break;
+                }
+            }
+            return copyTypes[type] = t;
+        }
+        static readonly MethodInfo internalName = typeof(StackFrame).GetMethod("GetInternalMethodName", BindingFlags.Instance | BindingFlags.NonPublic);
+
+#if DEBUG
+        /// <summary>Debug builds: what was on the stack when a death was let through with no monster found.</summary>
+        static void SayStack()
+        {
+            var names = new List<string>();
+            foreach (var f in (new StackTrace(2, false).GetFrames() ?? new StackFrame[0]).Take(12)) { var t = Owner(f, out string n); names.Add($"{t?.FullName ?? "?"}.{n ?? "?"}"); }
+            Plugin.Log.LogInfo("No instant kills: no monster found for this death; frames: " + string.Join(" < ", names));
+        }
+#endif
+
         /// <summary>The monster type whose code made this call, or null (not a monster, or already damage). fromDamage: called from inside
         /// DamagePlayer itself, whose own frame is skipped.</summary>
         static Type Monster(bool fromDamage = false)
@@ -167,11 +214,9 @@ namespace ExterminationCrew
             bool skipped = !fromDamage;
             foreach (var f in new StackTrace(2, false).GetFrames() ?? new StackFrame[0])
             {
-                MethodBase m;
-                try { m = Harmony.GetMethodFromStackframe(f); } catch { m = f.GetMethod(); }
-                var t = m?.DeclaringType;
+                var t = Owner(f, out string name);
                 if (t == null) continue;
-                if (t == typeof(PlayerControllerB) && m.Name == nameof(PlayerControllerB.DamagePlayer)) { if (!skipped) { skipped = true; continue; } return null; }
+                if (t == typeof(PlayerControllerB) && name == nameof(PlayerControllerB.DamagePlayer)) { if (!skipped) { skipped = true; continue; } return null; }
                 for (var o = t; o != null; o = o.DeclaringType)                       // coroutines and lambdas are nested types
                 {
                     if (typeof(EnemyAI).IsAssignableFrom(o)) return o;
@@ -193,7 +238,13 @@ namespace ExterminationCrew
             {
                 if (!Active || __instance == null || !__instance.IsOwner || __instance.isPlayerDead || !__instance.AllowPlayerDeath()) return true;
                 var who = Monster();
-                if (who == null) return true;
+                if (who == null)
+                {
+#if DEBUG
+                    SayStack();
+#endif
+                    return true;
+                }
                 if (InGrace) { if (!graceSaid) { graceSaid = true; Plugin.Log.LogInfo($"{who.Name}'s kill on {__instance.playerUsername} did nothing (grace)."); } return false; }
                 string key = who.FullName + "|" + __instance.playerClientId;
                 if (lastHit.TryGetValue(key, out float at) && Time.realtimeSinceStartup - at < 1f) return false;

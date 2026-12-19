@@ -154,6 +154,18 @@ namespace ExterminationCrew
 
             /// <summary>--ec-nokilltest (queue 24): with a stand-in for armor (half damage), a Jester's and a Bracken's kill must take 50
             /// health and leave the player alive and free; Forest Giant and Masked grabs must take 50 and let go, with a cooldown; then, without armor, a giant's grab must kill with its full animation.</summary>
+            /// <summary>Half of 100 damage, less what other mods take off (Company R&D's Plating: 42 instead of 50).</summary>
+            static bool Halved(int health) => 100 - health <= 50 && 100 - health >= 25;
+
+            /// <summary>Dead from the step before (a failure): alive again, so it doesn't hide the next steps.</summary>
+            static IEnumerator AliveAgain()
+            {
+                if (!Me.isPlayerDead) yield break;
+                StartOfRound.Instance.ReviveDeadPlayers();
+                yield return new WaitForSeconds(2f);
+                Fact("revived for the next step: " + !Me.isPlayerDead);
+            }
+
             IEnumerator NoKillTest()
             {
                 yield return new WaitForSeconds(3f);
@@ -161,6 +173,7 @@ namespace ExterminationCrew
                 int me = (int)Me.playerClientId;
                 foreach (var cls in new[] { "JesterAI", "FlowermanAI" })   // the Bracken holds the player, so letting go is tested too
                 {
+                    yield return AliveAgain();
                     var e = Spawn(cls, 25f);
                     if (e == null) { Check(false, "no instant kill " + cls, "couldn't spawn it"); continue; }
                     yield return new WaitForSeconds(1.5f);
@@ -170,21 +183,35 @@ namespace ExterminationCrew
                     try { AccessTools.Method(e.GetType(), cls == "FlowermanAI" ? "KillPlayerAnimationClientRpc" : "KillPlayerClientRpc").Invoke(e, new object[] { me }); } catch (Exception x) { Fact($"{cls} ({e.GetType().FullName}) kill call: {x.InnerException ?? x}"); }
                     yield return new WaitForSeconds(4f);
                     armor = false; Me.isInsideFactory = wasInside;
-                    Check(!Me.isPlayerDead && Me.health == 50 && Me.inAnimationWithEnemy == null && !Me.inSpecialInteractAnimation, "no instant kill " + cls,
+                    Check(!Me.isPlayerDead && Halved(Me.health) && Me.inAnimationWithEnemy == null && !Me.inSpecialInteractAnimation, "no instant kill " + cls,
                         $"dead {Me.isPlayerDead}, health {Me.health}, held {(Me.inAnimationWithEnemy != null)}, in animation {Me.inSpecialInteractAnimation}");
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
                     yield return new WaitForSeconds(1f);
                 }
                 // 0.4.30 (queue item 44): the Kidnapper Fox and the Ghost Girl, through their own touch code; the survivor is let go and has a grace
                 {
+                    yield return AliveAgain();
+                    // the fox leaves at once on a moon with no vain shrouds, so some grow first
+                    var mold = FindObjectOfType<MoldSpreadManager>();
+                    if (mold != null && !mold.GetWeeds()) { try
+                        {
+                            // away from the ship (the game ignores weeds within 28 m of it); the moon's own growth has already finished, so it's told it hasn't
+                            var ship = StartOfRound.Instance.shipLandingPosition.position;
+                            var at = RoundManager.Instance.outsideAINodes.Where(n => n != null).OrderBy(n => Mathf.Abs(Vector3.Distance(n.transform.position, ship) - 60f)).First().transform.position;
+                            Traverse.Create(mold).Field("finishedGeneratingMold").SetValue(false);
+                            mold.GenerateMold(at + Vector3.up, 10);
+                        } catch (Exception x) { Fact("weeds: " + x.Message); } yield return new WaitForSeconds(1f); }
                     var fox = Spawn("BushWolfEnemy", 6f) as BushWolfEnemy;
-                    if (fox == null) Check(false, "no instant kill BushWolfEnemy", "couldn't spawn it");
+                    if (fox != null) yield return new WaitForSeconds(2f);
+                    if (fox == null || !fox.IsSpawned || fox.isEnemyDead) Fact("SKIPPED no instant kill BushWolfEnemy: it left (no weeds on this moon)");
                     else
                     {
-                        yield return new WaitForSeconds(2f);
                         Me.health = 100; Me.criticallyInjured = false; armor = true;
                         try
                         {
+                            // beside the player, reeling them in (it starts at its nest, far off, with no target)
+                            fox.agent.enabled = false; fox.transform.position = Me.transform.position + Me.transform.forward * 1.5f; fox.serverPosition = fox.transform.position;
+                            fox.targetPlayer = Me; fox.SwitchToBehaviourStateOnLocalClient(2);
                             AccessTools.Field(typeof(BushWolfEnemy), "foundSpawningPoint").SetValue(fox, true);
                             AccessTools.Field(typeof(BushWolfEnemy), "currentHidingSpot").SetValue(fox, fox.transform.position);
                             AccessTools.Field(typeof(BushWolfEnemy), "lastHitByPlayer").SetValue(fox, Me);
@@ -198,11 +225,12 @@ namespace ExterminationCrew
                         bool graced = Me.health == after;
                         yield return new WaitForSeconds(2f);
                         armor = false;
-                        Check(!Me.isPlayerDead && after == 50 && graced && !Me.inSpecialInteractAnimation && !Me.inShockingMinigame && fox.draggingPlayer == null, "no instant kill BushWolfEnemy (let go, grace)",
+                        Check(!Me.isPlayerDead && Halved(after) && graced && !Me.inSpecialInteractAnimation && !Me.inShockingMinigame && fox.draggingPlayer == null, "no instant kill BushWolfEnemy (let go, grace)",
                             $"dead {Me.isPlayerDead}, health after the bite {after}, a second bite at once did nothing {graced}, in animation {Me.inSpecialInteractAnimation}, reeled {Me.inShockingMinigame}, fox holds {(fox.draggingPlayer != null)}");
                         try { if (fox.IsSpawned) fox.NetworkObject.Despawn(true); } catch { }
                         yield return new WaitForSeconds(4f);   // past the grace
                     }
+                    yield return AliveAgain();
                     var girl = Spawn("DressGirlAI", 4f) as DressGirlAI;
                     if (girl == null) Check(false, "no instant kill DressGirlAI", "couldn't spawn it");
                     else
@@ -220,7 +248,7 @@ namespace ExterminationCrew
                         int after = Me.health;
                         yield return new WaitForSeconds(1f);
                         armor = false;
-                        Check(!Me.isPlayerDead && after == 50 && girl.currentBehaviourStateIndex == 0, "no instant kill DressGirlAI (stops chasing)",
+                        Check(!Me.isPlayerDead && Halved(after) && girl.currentBehaviourStateIndex == 0, "no instant kill DressGirlAI (stops chasing)",
                             $"dead {Me.isPlayerDead}, health {after}, her state {girl.currentBehaviourStateIndex} (0 = not chasing)");
                         try { if (girl.IsSpawned) girl.NetworkObject.Despawn(true); } catch { }
                         yield return new WaitForSeconds(4f);
@@ -229,6 +257,7 @@ namespace ExterminationCrew
                 // grabs (24b): with armor the hand's damage only, then it lets go and can't grab again for the cooldown
                 foreach (var cls in new[] { "ForestGiantAI", "MaskedPlayerEnemy" })
                 {
+                    yield return AliveAgain();
                     var e = Spawn(cls, 25f);
                     if (e == null) { Check(false, "grab " + cls, "couldn't spawn it"); continue; }
                     yield return new WaitForSeconds(2f);
@@ -241,14 +270,15 @@ namespace ExterminationCrew
                     yield return new WaitForSeconds(3f);
                     armor = false;
                     bool again = NoInstantKills.Touch(e);
-                    Check(touched && !Me.isPlayerDead && Me.health == 50 && Me.inAnimationWithEnemy == null && !Me.inSpecialInteractAnimation && !again, "grab " + cls,
+                    Check(touched && !Me.isPlayerDead && Halved(Me.health) && Me.inAnimationWithEnemy == null && !Me.inSpecialInteractAnimation && !again, "grab " + cls,
                         $"dead {Me.isPlayerDead}, health {Me.health}, held {(Me.inAnimationWithEnemy != null)}, in animation {Me.inSpecialInteractAnimation}, can grab again at once {again}");
                     Me.isInsideFactory = wasInside;
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
                     yield return new WaitForSeconds(1f);
                 }
                 // no armor: the giant's grab kills, with its full animation
-                Me.health = 100; Me.criticallyInjured = false;
+                yield return AliveAgain();
+                Me.health = 50; Me.criticallyInjured = false;   // not full health: other mods' protection (Company R&D's Plating) could leave them standing
                 var g = Spawn("ForestGiantAI", 25f);
                 yield return new WaitForSeconds(2f);
                 if (g == null) Check(false, "unprotected giant grab kills", "couldn't spawn it");

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.33
+- No true one-shots: the Ghost Girl could still kill a player outright when another mod (Coroner, for one) patches her touch. She now does InstantKillDamage like every other monster, and so does any monster whose attack another mod patches.
+
 ## 0.4.32
 - Loads faster in big packs. Looking up other mods' types no longer searches every type of every loaded mod each time.
 
