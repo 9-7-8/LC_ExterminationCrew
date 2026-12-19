@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.31";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.32";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;

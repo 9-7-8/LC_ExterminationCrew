@@ -497,7 +497,7 @@ namespace ExterminationCrew
         /// the moon's monster lists. With MoonLetterRule = Authored or Spread that step is skipped, so the letters are ours alone.</summary>
         internal static void SkipLll(Harmony harmony)
         {
-            var t = AccessTools.TypeByName("LethalLevelLoader.LevelManager");
+            var t = TypeFinder.Find("LethalLevelLoader.LevelManager");
             var m = t != null ? AccessTools.Method(t, "AssignCalculatedRiskLevels") : null;
             if (m == null) return;
             harmony.Patch(m, prefix: new HarmonyMethod(typeof(Danger), nameof(LllPrefix)));

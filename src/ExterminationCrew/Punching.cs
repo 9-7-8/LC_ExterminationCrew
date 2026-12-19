@@ -92,7 +92,7 @@ namespace ExterminationCrew
                     Plugin.Log.LogWarning($"Lethal Hands {info.Metadata.Version} isn't the version punching was written for (23.0.2): punches stay as Lethal Hands has them");
                     return;
                 }
-                playAnim = AccessTools.TypeByName("EmotesAPI.CustomEmotesAPI")?.GetMethod("PlayAnimation", new[] { typeof(string), typeof(int) });
+                playAnim = TypeFinder.Find("EmotesAPI.CustomEmotesAPI")?.GetMethod("PlayAnimation", new[] { typeof(string), typeof(int) });
 
                 harmony.Patch(AccessTools.Method(typeof(EnemyAI), nameof(EnemyAI.HitEnemyOnLocalClient)),
                     prefix: new HarmonyMethod(typeof(Punching), nameof(PunchHit)) { priority = Priority.First, before = new[] { HandsGuid } });

@@ -28,11 +28,11 @@ namespace ExterminationCrew
         {
             try
             {
-                var lib = AccessTools.TypeByName("Dawn.DawnLib");
-                var infoT = AccessTools.TypeByName("Dawn.DawnItemInfo");
-                var builderT = AccessTools.TypeByName("Dawn.ItemInfoBuilder");
-                var keyOpen = AccessTools.TypeByName("Dawn.NamespacedKey`1");
-                var objT = AccessTools.TypeByName("Dawn.Interfaces.IDawnObject");
+                var lib = TypeFinder.Find("Dawn.DawnLib");
+                var infoT = TypeFinder.Find("Dawn.DawnItemInfo");
+                var builderT = TypeFinder.Find("Dawn.ItemInfoBuilder");
+                var keyOpen = TypeFinder.Find("Dawn.NamespacedKey`1");
+                var objT = TypeFinder.Find("Dawn.Interfaces.IDawnObject");
                 if (lib == null || infoT == null || builderT == null || keyOpen == null || objT == null) return;
                 var keyT = keyOpen.MakeGenericType(infoT);
                 var from = keyT.GetMethod("From", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string), typeof(string) }, null);
@@ -62,7 +62,7 @@ namespace ExterminationCrew
         // ---------------- Ship Inventory ----------------
         internal static void PatchShipInventory(Harmony harmony)
         {
-            var t = AccessTools.TypeByName(SiuType);
+            var t = TypeFinder.Find(SiuType);
             if (t == null) return;
             siuGetId = AccessTools.Method(t, "GetID", new[] { typeof(Item) });
             var getItem = AccessTools.Method(t, "GetItem", new[] { typeof(string) });

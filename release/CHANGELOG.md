@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.32
+- Loads faster in big packs. Looking up other mods' types no longer searches every type of every loaded mod each time.
+
 ## 0.4.31
 - A monster's dropped scrap now weighs a share of the monster's own body weight instead of following its worth (new settings Drops/DropWeightFollowsMonster, on, and Drops/DropWeightShare, 0.25): an Urchin's drop weighs about 1 lb, a Hoarding bug's 12.5 lb, a Thumper's 21 lb. Drops/DropWeightFollowsWorth is no longer used.
 ## 0.4.30

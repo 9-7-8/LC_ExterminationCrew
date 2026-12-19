@@ -120,7 +120,7 @@ namespace ExterminationCrew
                 var sor = StartOfRound.Instance;
                 var gnm = GameNetworkManager.Instance;
                 Fact($"start: save {gnm.currentSaveFileName}, landed before {sawLanding}");
-                bool dawn = AccessTools.TypeByName("Dawn.DawnLib") != null;
+                bool dawn = TypeFinder.Find("Dawn.DawnLib") != null;
                 var siu = Siu.Find();
                 Fact($"DawnLib {(dawn ? "loaded: it saves the ship's items" : "not loaded: the game's own ship save")}; Ship Inventory {(siu != null ? "loaded" : "not loaded")}");
 
@@ -248,7 +248,7 @@ namespace ExterminationCrew
         /// <summary>DawnLib, by reflection (it is soft).</summary>
         static class Dawn
         {
-            static Type Networker => AccessTools.TypeByName("Dawn.Internal.DawnNetworker");
+            static Type Networker => TypeFinder.Find("Dawn.Internal.DawnNetworker");
 
             static object Fresh()
             {
@@ -287,10 +287,10 @@ namespace ExterminationCrew
             {
                 var s = new Siu
                 {
-                    inv = AccessTools.TypeByName("ShipInventoryUpdated.Scripts.Inventory"),
-                    data = AccessTools.TypeByName("ShipInventoryUpdated.Objects.ItemData"),
-                    ident = AccessTools.TypeByName("ShipInventoryUpdated.Helpers.API.ItemIdentifier"),
-                    chute = AccessTools.TypeByName("ShipInventoryUpdated.Scripts.ChuteRetrieve"),
+                    inv = TypeFinder.Find("ShipInventoryUpdated.Scripts.Inventory"),
+                    data = TypeFinder.Find("ShipInventoryUpdated.Objects.ItemData"),
+                    ident = TypeFinder.Find("ShipInventoryUpdated.Helpers.API.ItemIdentifier"),
+                    chute = TypeFinder.Find("ShipInventoryUpdated.Scripts.ChuteRetrieve"),
                 };
                 if (s.inv == null || s.data == null) return null;
                 if (Object.FindObjectOfType(s.inv) == null) { Fact("Ship Inventory is loaded but its inventory isn't in the game"); return null; }

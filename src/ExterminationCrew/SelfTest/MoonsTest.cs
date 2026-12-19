@@ -99,7 +99,7 @@ namespace ExterminationCrew
         static List<(string name, SelectableLevel level, bool locked)> Expected(Terminal t, out bool lll)
         {
             var list = new List<(string, SelectableLevel, bool)>();
-            var tm = AccessTools.TypeByName("LethalLevelLoader.TerminalManager");
+            var tm = TypeFinder.Find("LethalLevelLoader.TerminalManager");
             lll = tm != null;
             var page = tm != null ? AccessTools.Property(tm, "currentMoonsCataloguePage")?.GetValue(null) : null;
             if (page != null && AccessTools.Property(page.GetType(), "ExtendedLevels")?.GetValue(page) is IEnumerable levels)
@@ -192,7 +192,7 @@ namespace ExterminationCrew
                 string page = Keep("moons", Type(t, "moons"));
                 var lines = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
                 var expected = Expected(t, out bool lll);
-                bool dawn = AccessTools.TypeByName("Dawn.MoonRegistrationHandler") != null;
+                bool dawn = TypeFinder.Find("Dawn.MoonRegistrationHandler") != null;
                 Fact($"moons_page = {lines.Count} lines, LethalLevelLoader {(lll ? "yes" : "no")}, DawnLib {(dawn ? "yes (it writes its own moons page)" : "no")}, {expected.Count} moons expected; page node {t.currentNode?.name}, the \"moons\" word's node {MoonList.MoonsNode(t)?.name}");
                 int firstHeading = lines.FindIndex(l => HeadingLine.IsMatch(l.Trim()));
                 var heads = lines.Select((l, i) => (l: l.Trim(), i)).Where(x => HeadingLine.IsMatch(x.l)).ToList();
@@ -262,7 +262,7 @@ namespace ExterminationCrew
                     if (lll)
                     {
                         // what a player sees: LethalLevelLoader's difficulty preview prints each moon's letter; put back after
-                        string was = AccessTools.Field(AccessTools.TypeByName("LethalLevelLoader.Settings"), "levelPreviewInfoType")?.GetValue(null)?.ToString() ?? "Weather";
+                        string was = AccessTools.Field(TypeFinder.Find("LethalLevelLoader.Settings"), "levelPreviewInfoType")?.GetValue(null)?.ToString() ?? "Weather";
                         string diff = Keep("preview difficulty", Type(t, "preview difficulty"));
                         var missing = floored.Where(e => !diff.Split('\n').Any(l => l.Trim().StartsWith("* " + e.name + " ") && l.Contains("(D-)"))).Select(e => e.name).ToList();
                         Check(missing.Count == 0, "floored_moons_show_d_minus", missing.Count == 0 ? "\"(D-)\" on the page for each" : "no (D-) for: " + string.Join(", ", missing));

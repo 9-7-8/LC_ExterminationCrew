@@ -33,11 +33,11 @@ namespace ExterminationCrew
 
         internal static void Patch(Harmony harmony)
         {
-            lllTerminal = AccessTools.TypeByName("LethalLevelLoader.TerminalManager");
-            lllSettings = AccessTools.TypeByName("LethalLevelLoader.Settings");
+            lllTerminal = TypeFinder.Find("LethalLevelLoader.TerminalManager");
+            lllSettings = TypeFinder.Find("LethalLevelLoader.Settings");
             var m = lllTerminal != null ? AccessTools.Method(lllTerminal, "GetMoonCatalogDisplayListings") : null;
             harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.LoadNewNode)), postfix: new HarmonyMethod(typeof(MoonList), nameof(OnScreen)) { priority = Priority.Last });
-            if (AccessTools.TypeByName("Dawn.MoonRegistrationHandler") != null)
+            if (TypeFinder.Find("Dawn.MoonRegistrationHandler") != null)
                 Plugin.Log.LogInfo("Moons page: DawnLib writes its own moons page (over LethalLevelLoader's); its moon lines are put under the tier headings after it.");
             if (m != null && lllSettings != null)
             {
