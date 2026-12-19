@@ -24,7 +24,11 @@ namespace ExterminationCrew
             "Blob = 75-120, Puffer = 85-105, Manticoil = 10-15, RadMech = 250-300, Tulip Snake = 25-40, Clay Surgeon = 150-200, Bush Wolf = 125-150, " +
             "Maneater = 120-145, Stingray = 45-60, Cadaver Bloom = 115-130, Feiopar = 145-160";
         internal const string DefaultModdedValues = "1 = 75-100, 2 = 125-150, 3 = 175-200";
+        // 0.4.27: Urchin = 1 (the owner, 2026-12-18: "urchin bodies should weigh WAY less, like nearly nothing"; it was 35, the unlisted default)
         internal const string DefaultWeights = "Centipede = 35, Hoarding bug = 50, Bunker Spider = 69, Crawler = 85, Nutcracker = 90, Flowerman = 80, " +
+            "Baboon hawk = 105, MouthDog = 130, Spring = 100, Girl = 7, ForestGiant = 90, Jester = 100, Blob = 55, Puffer = 75, Manticoil = 12, " +
+            "RadMech = 65, Tulip Snake = 7, Clay Surgeon = 80, Bush Wolf = 35, Maneater = 35, Stingray = 35, Cadaver Bloom = 26, Feiopar = 47, Urchin = 1";
+        internal const string OldDefaultWeights = "Centipede = 35, Hoarding bug = 50, Bunker Spider = 69, Crawler = 85, Nutcracker = 90, Flowerman = 80, " +
             "Baboon hawk = 105, MouthDog = 130, Spring = 100, Girl = 7, ForestGiant = 90, Jester = 100, Blob = 55, Puffer = 75, Manticoil = 12, " +
             "RadMech = 65, Tulip Snake = 7, Clay Surgeon = 80, Bush Wolf = 35, Maneater = 35, Stingray = 35, Cadaver Bloom = 26, Feiopar = 47";
         internal const string DefaultModdedWeights = "1 = 35, 2 = 55, 3 = 90";

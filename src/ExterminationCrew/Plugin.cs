@@ -1,3 +1,4 @@
+using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -23,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.26";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.27";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -42,6 +43,17 @@ namespace ExterminationCrew
         internal static ConfigEntry<float> BodyMultiplier, BodyDelay, BodyMaxSize, CrewWeapons;
 
         internal static bool On => Enabled == null || Enabled.Value;
+
+        /// <summary>A setting whose value is exactly an older version's default (spaces aside) was never chosen by the pack: it takes this
+        /// version's default, so a changed default reaches old settings files (the owner's rule: old cfgs pick up new defaults).</summary>
+        static void NewDefault(ConfigEntry<string> e, params string[] olds)
+        {
+            string Flat(string x) => new string((x ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray()).ToLowerInvariant();
+            string now = Flat(e.Value);
+            if (now == Flat(e.DefaultValue as string) || !olds.Any(o => Flat(o) == now)) return;
+            e.Value = (string)e.DefaultValue;
+            Log.LogInfo($"Settings: {e.Definition.Section}/{e.Definition.Key} was an older version's default; now this version's: {e.Value}");
+        }
 
         // The Friends Pack drop table she approved (Question 34, 2026-12-08), by the monsters' own names
         // (friends-pack/getlootforkills-draft-2026-12-05.cfgblock): five tiers by how dangerous a monster is.
@@ -172,7 +184,8 @@ namespace ExterminationCrew
                 "Danger ratings (1, 2, 3) whose unlisted monsters' bodies take both hands, e.g. \"3\" or \"2, 3\".");
             HarmlessBodyValues = Config.Bind(B, "HarmlessBodyValues", "4-10",
                 "What the body of a harmless monster is worth (tier F: can't hurt a player, plus HarmlessMonsters), instead of BodyValues and without the multipliers: least-most.");
-            HarmlessExtra = Config.Bind(B, "HarmlessMonsters", "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees",
+            // 0.4.27: + Horse (Surfaced's: its launch can hurt a little, so it was priced as an unlisted monster, bodies 88-119)
+            HarmlessExtra = Config.Bind(B, "HarmlessMonsters", "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees, Horse",
                 "Monsters priced as harmless (bodies and drops) even if they can hurt a little, because they're everywhere or multiply. Names, comma-separated.");
             BodyMultiplier = Config.Bind(B, "ValueMultiplier", 1f, new ConfigDescription(
                 "Every body's worth is multiplied by this. 1 = as in BodyValues.", new AcceptableValueRange<float>(0f, 10f)));
@@ -190,6 +203,9 @@ namespace ExterminationCrew
                 "With Crew Expendable (0.3.0 or later): how much more often its dead crews carry a weapon (shovel, stun grenade, zap gun, shotgun, knife), so a facility usually has at least one to find even when the crew can't buy any. 1 = as Crew Expendable has it. 3 (the default) gives at least one weapon in about 9 of 10 facilities whose bodies carry 6 pieces of gear. Only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
             MoonListByTier = Config.Bind("Terminal", "MoonListByTier", true,
                 "The terminal's moons page lists the moons by the danger letter they show, easiest first (D, C, B, A, S, SS, SSS; no moon is below D; pluses and minuses go under the plain letter), under a heading for each (\"D TIER =====\"), with the Company first. With LethalLevelLoader this is only its default view: its own sort and filter commands still show their own lists. Off = the page as the game or LethalLevelLoader makes it. Your own setting.");
+            // a list whose value is still an older version's default (never changed by the pack) takes the new default (0.4.27)
+            NewDefault(HarmlessExtra, "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees");
+            NewDefault(BodyWeights, Bodies.OldDefaultWeights);
             Killable.Bind(Config);
             NoInstantKills.Bind(Config);
             Eclipse.Bind(Config);

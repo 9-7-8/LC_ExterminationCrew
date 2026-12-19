@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.27
+- Surfaced's Horse is priced as harmless (body 4-10, drop 2-6; it was paying 88-119 a body): added to Bodies/HarmlessMonsters.
+- Urchin bodies weigh 1 lb (Bodies/BodyWeights "Urchin = 1"; they were 35 lb, the default for unlisted monsters).
+- Settings files from older versions pick these up by themselves: a list still exactly at an older version's default takes the new one (the log says so). A list you changed is left alone: add ", Horse" or ", Urchin = 1" yourself.
 ## 0.4.26
 - Eclipsed moons: every monster the day would bring, inside, outside and daytime, is already out when you land. They come a few per frame while the ship lands (new settings Spawning/EclipseAllAtLanding, on, and Spawning/EclipseSpawnsPerFrame, 3), by the same rules the day would use: the moon's monster power, each monster's own limit, the spawn hours and danger tiers. Nothing spawns near the ship or the main entrance, and nothing more spawns that day, so an eclipsed moon can be cleared as soon as they're all dead.
 ## 0.4.25
