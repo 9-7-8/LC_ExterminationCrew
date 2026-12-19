@@ -135,7 +135,7 @@ namespace ExterminationCrew
 
         // ---------------- the carried-weight sums ----------------
         static readonly string[] Methods = { "BeginGrabObject", "GrabObjectClientRpc", "DespawnHeldObjectOnClient", "SetObjectAsNoLongerHeld", "PlaceGrabbableObject", "DestroyItemInSlot" };
-        internal static int swapped;
+        internal static int swapped, swappedAtStart;   // swapped goes up again when another mod patches one of these methods later (our change is applied anew)
 
         internal static void Patch(Harmony harmony)
         {
@@ -154,6 +154,7 @@ namespace ExterminationCrew
                 try { harmony.Patch(m, transpiler: t); }
                 catch (System.Exception e) { Plugin.Log.LogError($"Worth-scaled weight: couldn't patch {m.Name}: {e.Message}"); }
             }
+            swappedAtStart = swapped;
             Plugin.Log.LogInfo($"Worth-scaled weight: {swapped} carried-weight sums in {targets.Count} methods read a piece's own weight (the game has 7)");
         }
 

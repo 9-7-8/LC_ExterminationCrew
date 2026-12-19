@@ -802,7 +802,7 @@ namespace ExterminationCrew
                 Check(Spawning.LastHour(rm.currentLevel) == 19, "a moon's own last spawn hour beats the default", Plugin.MoonSpawnHours.Value);
                 Plugin.MoonSpawnHours.Value = was;
                 // 0.4.28: worth-scaled weight of monster drops
-                Check(DropWeight.swapped == 7, "all 7 carried-weight sums read a piece's own weight", DropWeight.swapped.ToString());
+                Check(DropWeight.swappedAtStart == 7, "all 7 carried-weight sums read a piece's own weight", DropWeight.swappedAtStart.ToString());
                 // 0.4.31: body-share weight
                 {
                     var urchin = Resources.FindObjectsOfTypeAll<EnemyType>().FirstOrDefault(t => t != null && t.enemyName == "Urchin");
@@ -969,10 +969,12 @@ namespace ExterminationCrew
 
                 // ---- the last spawn hour: nothing new is planned from 10 PM ----
                 int hourWas = rm.currentHour;
+                var bookedBefore = rm.allEnemyVents.Where(v => v.occupied).ToList();
                 int occupiedBefore = rm.allEnemyVents.Count(v => v.occupied);
                 rm.currentHour = 22 - 6;
                 rm.PlotOutEnemiesForNextHour();
-                Check(rm.enemySpawnTimes.Count == 0 && rm.allEnemyVents.Count(v => v.occupied) == occupiedBefore, "no inside monsters are planned from 10 PM", $"{rm.enemySpawnTimes.Count} times, vents {occupiedBefore} → {rm.allEnemyVents.Count(v => v.occupied)}");
+                // tier F (harmless) keeps the moon's own timing, and its slots that pass empty still leave a time
+                Check(!rm.allEnemyVents.Any(v => v.occupied && v.enemyType != null && !bookedBefore.Contains(v) && !Danger.Harmless.Contains(v.enemyType)), "no inside monsters are planned from 10 PM", $"{rm.enemySpawnTimes.Count} times, vents {occupiedBefore} → {rm.allEnemyVents.Count(v => v.occupied)}");
                 int outsideBefore = rm.SpawnedEnemies.Count;
                 rm.currentHour = 22 - 6 + 1;
                 rm.SpawnEnemiesOutside(); rm.SpawnDaytimeEnemiesOutside();
