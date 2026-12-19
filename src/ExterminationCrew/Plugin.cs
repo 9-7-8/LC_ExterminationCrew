@@ -23,14 +23,14 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.24";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.25";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static ConfigEntry<bool> Enabled, Drops, ShowEndOfDay, TiersByTime;
-        internal static ConfigEntry<int> LastSpawnHour, ClearRewardPerPoint;
+        internal static ConfigEntry<int> LastSpawnHour, InsideLastSpawnHour, ClearRewardPerPoint;
         internal static ConfigEntry<float> FloorScrap, SpawnAmount;
-        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters, MoonLetterRule, MoonLetterOverrides, TrapList, NotTrapList;
+        internal static ConfigEntry<string> GreyBodies, MoonSpawnHours, InsideMoonSpawnHours, Blacklist, AlwaysCount, NoDrop, RewardItems, EarlyMonsterNames, EarlyTier, OneHitMonsters, MoonLetterRule, MoonLetterOverrides, TrapList, NotTrapList;
         internal static ConfigEntry<int> EarlyMonstersEach, EarlyMonstersChance;
         internal static readonly ConfigEntry<string>[] TierMonsters = new ConfigEntry<string>[5], TierItems = new ConfigEntry<string>[5];
         internal static readonly ConfigEntry<int>[] TierMin = new ConfigEntry<int>[5], TierMax = new ConfigEntry<int>[5];
@@ -79,10 +79,16 @@ namespace ExterminationCrew
             Drops = Config.Bind("Scrap", "KillsDropScrap", true, "Every monster killed drops one piece of vanilla scrap, worth more the more dangerous the monster (tiers below).");
 
             LastSpawnHour = Config.Bind("Spawning", "LastSpawnHour", 22, new ConfigDescription(
-                "The last hour of the day monsters spawn (24-hour clock: 22 = 10 PM), so every moon has a set number of monsters to kill. The day's spawns are moved earlier to match: with 22 they come two hours sooner than usual. 24 = the game's own (spawns until midnight, and a moon can't be cleared). The host's setting counts.",
+                "The last hour of the day outside monsters spawn (24-hour clock: 22 = 10 PM), so every moon has a set number of monsters to kill. The day's outside spawns are moved earlier to match: with 22 they come two hours sooner than usual. 24 = the game's own (spawns until midnight, and a moon can't be cleared). Inside monsters have their own hour (InsideLastSpawnHour). The host's setting counts.",
                 new AcceptableValueRange<int>(8, 24)));
             MoonSpawnHours = Config.Bind("Spawning", "LastSpawnHourPerMoon", "",
                 "LastSpawnHour for single moons, which beats the one above. Moon name = hour, separated by commas, e.g. \"Experimentation = 20, Titan = 23\".");
+            // 0.4.25 (the owner, 2026-12-18: "we need to move it up so that by 4pm, every interior monster has spawned (controlled by config)")
+            InsideLastSpawnHour = Config.Bind("Spawning", "InsideLastSpawnHour", 16, new ConfigDescription(
+                "Every inside monster of the day has come out of the vents by this hour (24-hour clock: 16 = 4 PM). The whole day's inside monsters still come, in fewer, bigger waves: the game's own count for the day is kept, only squeezed into the shorter time (the moon's monster power, each monster's own limit and the free vents still cap it, as in the game). Inside danger tiers unlock towards this hour. Outside monsters keep LastSpawnHour. 24 = the game's own inside timing. The host's setting counts.",
+                new AcceptableValueRange<int>(8, 24)));
+            InsideMoonSpawnHours = Config.Bind("Spawning", "InsideLastSpawnHourPerMoon", "",
+                "InsideLastSpawnHour for single moons, which beats the one above. Moon name = hour, separated by commas, e.g. \"Experimentation = 14, Titan = 18\".");
             SpawnAmount = Config.Bind("Spawning", "SpawnAmount", 1f, new ConfigDescription(
                 "How many monsters spawn, as a share of the game's own amount (1 = the game's own, 2 = about twice as many). The host's setting counts.",
                 new AcceptableValueRange<float>(0.25f, 4f)));
@@ -195,7 +201,7 @@ namespace ExterminationCrew
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Counting/Traps", "Counting/NotTraps", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
-                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
+                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/InsideLastSpawnHour", "Spawning/InsideLastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",

@@ -18,7 +18,8 @@ Hard dependency since 0.4.23: [Silver Bars](https://github.com/9-7-8/LC_SilverBa
 | **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 22 / 40 / 68 / 112 / 190 credits (since 0.4.10) | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
 | **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Harmless monsters (tier F and `Bodies/HarmlessMonsters`) are worth 4-10, their drops 2-6, every kill (since 0.4.11; no daily limit since 0.4.12). Saved with the ship, and since 0.4.10 by DawnLib's save and in Ship Inventory (both soft). | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
-| **Last spawn hour.** No new monsters after it; the day's spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
+| **Last spawn hour.** No new outside monsters after it; the day's outside spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
+| **Inside monsters by 4 PM** (0.4.25). Every inside monster of the day is out of the vents by this hour, in fewer, bigger waves that keep the game's expected count for the day; inside danger tiers unlock towards it. | 4 PM | `Spawning/InsideLastSpawnHour`, `Spawning/InsideLastSpawnHourPerMoon` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |
 | **Early monsters.** On each day, with a chance, inside monsters of the lowest danger tier (D) come out of the vents in the first in-game hour, each picked separately by the moon's own weights, so there is something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 3, 100%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
 | **More weapons on Crew Expendable's bodies.** With Crew Expendable 0.3.0 or later, its dead crews carry weapons this many times as often, through its public API, so a facility usually has one to find. | x3 | `Other mods/CrewExpendableWeapons` |
@@ -82,8 +83,19 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 ### Spawning
 - `RoundManager.PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` (prefix + postfix): while
   the game plans an hour, the moon's spawn curve is swapped for a copy read `24 − LastSpawnHour` hours ahead and times
-  `SpawnAmount`, then put back (the moon's own curves never stay changed, so other mods' changes still count). From the
-  last spawn hour on, inside planning is skipped; outside, daytime and weed spawns (`SpawnWeedEnemies`) after it.
+  `SpawnAmount`, then put back (the moon's own curves never stay changed, so other mods' changes still count). After the
+  last spawn hour, outside, daytime and weed spawns (`SpawnWeedEnemies`) are skipped.
+- Inside (0.4.25, `Spawning.Squeezed`): every inside wave is out by `InsideLastSpawnHour` (default 16 = 4 PM, per moon
+  `InsideLastSpawnHourPerMoon`): a wave planned at batch hour h comes out by h + 2, so planning stops once h + 2 passes the hour
+  (5 waves at 0, 2, 4, 6, 8 for 4 PM instead of the game's 9 up to hour 16). Moving the curve earlier would lose the first waves'
+  monsters, so instead the game's 9 waves are shared out over ours (game wave v goes to our wave v·K/N) and, while a wave is planned,
+  the inside curve is swapped for one whose value at our wave's hour gives an expected wave size (the game's own roll in
+  `PlotOutEnemiesForNextHour`, averaged: `round(lerp(c − 1 + |days to deadline − 3|/1.6 − range, c − 1 + range))` kept between
+  `minEnemiesToSpawn` and 20) equal to the sum of the game's waves it carries. The day's expected inside count stays the game's (in an
+  offline check of three curve shapes, within 1%; moving the curve instead lost up to 40% at 4 PM); the moon's power cap, each
+  monster's `MaxCount` and the free vents cap it as they cap the game's. Log: "Inside spawns by 4 PM: 5 waves carry the game's 9;
+  expected inside monsters today X (the game's own timing: Y)" at the first wave, and "Inside spawns: last wave planned ... N inside
+  monsters booked today" at the last. Not changed: the per-monster time-of-day curves (`probabilityCurve`), read at the real batch hour.
 - `RoundManager.PlotOutEnemiesForNextHour` (postfix, last; `EarlyMonsters.cs`): after the game plans the first batch of the day
   (`currentHour` 0): on `EarlyMonstersChance`, `EarlyMonstersEach` separate picks (one monster each, since 0.4.9) of `EarlyTier` or below (the danger table's tiers) from the moon's inside
   list, drawn by the moon's rarity; and each named `EarlyMonsters` monster on its own chance. Each one that still fits (spawning on,
@@ -132,6 +144,8 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   weights of monsters above the tier allowed now (put back after). The moon's own risk letter is the top (S+ and S++ are S). From 6 AM
   the day unlocks the tiers in even steps, tier D first, so the top tier opens about 20:00 on an S moon (16:00 on S+, 13:00 on S++,
   `LastSpawnHour` × 1, 0.75, 0.5); an eclipsed moon has all its tiers from landing. The clock is `TimeOfDay.normalizedTimeOfDay`.
+  Inside (0.4.25) goes by the wave being planned (`currentHour`) instead, with the top tier opening at the last wave before
+  `InsideLastSpawnHour` (hour 8, 2 PM, for 4 PM; × 0.75 and 0.5 for S+ and S++).
   Tier F and monsters with no rating are not touched. Each change of the allowed tier is logged ("Danger tiers, inside: up to tier C …").
 - No instant kills (0.4.2; `NoInstantKills.cs`): `PlayerControllerB.KillPlayer` (prefix, first) on the dying player's machine looks at the
   call stack (`Harmony.GetMethodFromStackframe`): if monster code made the call (any `EnemyAI` subclass or its nested coroutine/lambda

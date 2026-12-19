@@ -692,6 +692,14 @@ namespace ExterminationCrew
                 Plugin.MoonSpawnHours.Value = $"Titan = 23, {StartOfRound.Instance.currentLevel.PlanetName} = 19";
                 Check(Spawning.LastHour(rm.currentLevel) == 19, "a moon's own last spawn hour beats the default", Plugin.MoonSpawnHours.Value);
                 Plugin.MoonSpawnHours.Value = was;
+                // 0.4.25: inside monsters all out by 4 PM, with the game's count for the day
+                Check(Spawning.InsideLastHour(rm.currentLevel) == 16, "inside monsters are all out by 4 PM by default", Spawning.InsideLastHour(rm.currentLevel).ToString());
+                Check(Spawning.LastHour(rm.currentLevel) == 22, "the moon's last spawn hour is still the outside one (10 PM)");
+                foreach (int insideIndex in new[] { 10, 9, 16 })
+                {
+                    Spawning.Squeezed(curve, 1f, insideIndex, 18, 2, 0f, rm.currentLevel.spawnProbabilityRange, 0, false, out float game, out float ours, out int waves, out int gameWaves);
+                    Check(Mathf.Abs(ours - game) <= Mathf.Max(0.2f, game * 0.03f), $"inside by {Names.Clock(6 + insideIndex)}: {waves} waves keep the game's expected count", $"{ours:0.00} vs {game:0.00} in {gameWaves} waves");
+                }
 
                 // ---- kills ----
                 yield return new WaitForSeconds(1f);

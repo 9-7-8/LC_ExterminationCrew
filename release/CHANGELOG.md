@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.4.25
+- Inside monsters are all out by 4 PM (new setting Spawning/InsideLastSpawnHour, 16; per moon Spawning/InsideLastSpawnHourPerMoon). The day's inside monsters come in fewer, bigger waves, so the facility has as many monsters as before, only sooner; outside monsters still spawn until 10 PM (LastSpawnHour). Inside danger tiers unlock towards 4 PM, the top tier with the last wave. The log says how many inside monsters to expect and how many were booked.
 ## 0.4.24
 - The monster database knows 75 more monsters (163 in all), from the most downloaded monster mods updated for v81 and Modpack Builder's monster sections: their damage, health and speed show on the terminal's monster pages and count toward danger. The numbers come from each mod's code and have not been measured in game yet.
 
