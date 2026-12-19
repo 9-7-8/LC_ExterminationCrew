@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using GameNetcodeStuff;
@@ -11,7 +12,10 @@ namespace ExterminationCrew
     /// that in the game, so this reads the monster's own code once per kind: any call that damages or kills a player
     /// (<see cref="PlayerControllerB"/>'s Damage…/Kill… methods) or sets off an explosion. It looks in the monster's
     /// class, the classes it inherits from up to <see cref="EnemyAI"/>, their nested classes (coroutines, lambdas), and
-    /// for a modded monster the helper methods it calls in its own mod, two calls deep.</summary>
+    /// for a modded monster the helper methods it calls in its own mod, two calls deep.
+    /// The verdicts are kept in BepInEx/cache/ExterminationCrew-harm.txt (0.4.34): reading 160 monsters' code took about 10 s of the
+    /// freeze while hosting, every session. A verdict is used again only for the very same builds of the monster's mod, the mods its
+    /// class inherits from, the game and this mod.</summary>
     internal static class Harm
     {
         static readonly Dictionary<Type, bool> known = new Dictionary<Type, bool>();
@@ -21,10 +25,55 @@ namespace ExterminationCrew
         {
             var t = e.GetType();
             if (known.TryGetValue(t, out bool yes)) return yes;
-            try { yes = Scan(t, out string why); Plugin.Log.LogInfo($"{e.enemyType?.enemyName} ({t.Name}): {(yes ? "can hurt players (" + why + ")" : "can't hurt players, so it never counts")}"); }
+            string key = Key(t);
+            if (key != null && Saved.TryGetValue(key, out yes)) { known[t] = yes; return yes; }
+            try { yes = Scan(t, out string why); Save(key, yes); Plugin.Log.LogInfo($"{e.enemyType?.enemyName} ({t.Name}): {(yes ? "can hurt players (" + why + ")" : "can't hurt players, so it never counts")}"); }
             catch (Exception x) { yes = true; Plugin.Log.LogWarning($"Couldn't read {t.Name}'s code ({x.Message}); it counts as able to hurt players"); }
             known[t] = yes;
             return yes;
+        }
+
+        static string CacheFile => Path.Combine(BepInEx.Paths.CachePath, "ExterminationCrew-harm.txt");
+        static Dictionary<string, bool> saved;
+        static Dictionary<string, bool> Saved
+        {
+            get
+            {
+                if (saved != null) return saved;
+                saved = new Dictionary<string, bool>();
+                try
+                {
+                    if (File.Exists(CacheFile))
+                        foreach (var line in File.ReadAllLines(CacheFile))
+                            if (line.Length > 2 && line[1] == ' ' && (line[0] == '1' || line[0] == '0')) saved[line.Substring(2)] = line[0] == '1';
+                    if (saved.Count > 5000) { File.Delete(CacheFile); saved.Clear(); }   // years of old versions
+                    if (saved.Count > 0) Plugin.Log.LogInfo($"Which monsters can hurt players: {saved.Count} answers remembered from earlier sessions (BepInEx/cache).");
+                }
+                catch (Exception x) { Plugin.Log.LogWarning("The remembered answers couldn't be read, so every monster's code is read again: " + x.Message); }
+                return saved;
+            }
+        }
+
+        /// <summary>The class and the builds its verdict rests on, or null when they can't be told (then it isn't kept).</summary>
+        static string Key(Type t)
+        {
+            try
+            {
+                var builds = new List<string>();
+                for (var c = t; c != null && c != typeof(EnemyAI); c = c.BaseType) builds.Add(c.Assembly.ManifestModule.ModuleVersionId.ToString("N"));
+                builds.Add(typeof(EnemyAI).Assembly.ManifestModule.ModuleVersionId.ToString("N"));
+                builds.Add(typeof(Harm).Assembly.ManifestModule.ModuleVersionId.ToString("N"));
+                return t.FullName + "|" + string.Join("|", builds.Distinct());
+            }
+            catch { return null; }
+        }
+
+        static void Save(string key, bool yes)
+        {
+            if (key == null) return;
+            Saved[key] = yes;
+            try { Directory.CreateDirectory(BepInEx.Paths.CachePath); File.AppendAllText(CacheFile, (yes ? "1 " : "0 ") + key + "\n"); }
+            catch { /* only a cache: next session reads the code again */ }
         }
 
         static bool Hurts(MethodBase m)
