@@ -27,7 +27,8 @@ to the Company.
 - **Every monster can die.** Each one gets health you can set (modded monsters too), so a shovel, a knife or a shotgun can
   bring down even a Jester or a Forest Giant. No other mod needed (it turns EverythingCanDie Alternative off if you have it).
 - **No more instant deaths.** Monsters that kill in one hit deal 100 damage instead, so armour and health upgrades count. A Forest
-  Giant or a Masked grabs you, hurts you and lets go; the full kill plays only when the damage would really kill you.
+  Giant or a Masked grabs you, hurts you and lets go; the full kill plays only when the damage would really kill you. Survive
+  a Kidnapper Fox, a Bracken or the Ghost Girl and they let go, with a moment's grace to get away. The host decides for everyone.
 - **Hits you can feel.** A hit marker on your crosshair, red on the killing blow, a little tick, the damage you did and the health
   it has left, and a line saying who killed what. (Replaces the Hitmarker mod, which it turns off if you have it.)
 - **Every kill drops.** Whatever killed it (you, a trap, a mine, even another monster), a dead monster leaves scrap and its body to sell.

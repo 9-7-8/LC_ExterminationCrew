@@ -28,12 +28,21 @@ namespace ExterminationCrew
     /// it would kill, the player is held at 0 health and the full animation plays and kills them as the game does; if not, the monster lets go
     /// on every machine 0.8 s later, and it can't grab that player again for GrabCooldown seconds. A doomed player who is rescued (the giant is
     /// stunned mid-grab) keeps the health they had before the grab, and takes only the fall when dropped (her answer 2026-12-12, Q98: "If the
-    /// giant is stunned before it eats you, you take no damage other than the fall damage of being dropped").</summary>
+    /// giant is stunned before it eats you, you take no damage other than the fall damage of being dropped").
+    /// 0.4.30 (queue item 44, her words 2026-12-18: "no monster should truly one-shot. All monsters, modded or vanilla, which "one-shot"
+    /// should instead deal 100 damage"): the host's settings count and reach everyone (message ExterminationCrew.KillRules); a survivor
+    /// gets a short grace (Monster damage/KillGraceSeconds, 3 s) in which no monster's code can hurt or kill them; and the monster lets go
+    /// at once on every machine: a Kidnapper Fox stops reeling in and drops its kill animation, a Bracken ends its kill animation, the
+    /// Ghost Girl stops chasing, any other monster that holds the player cancels its special animation with them. Not changed: falls,
+    /// quicksand, drowning, the Company's monster, traps and items (none of them is a monster's code).</summary>
     [HarmonyPatch]
     internal static class NoInstantKills
     {
-        const string SurvivedMsg = "ExterminationCrew.Survived", LetGoMsg = "ExterminationCrew.LetGo", LetGoAllMsg = "ExterminationCrew.LetGoAll";
-        internal static ConfigEntry<float> GrabCooldown;
+        const string SurvivedMsg = "ExterminationCrew.Survived", LetGoMsg = "ExterminationCrew.LetGo", LetGoAllMsg = "ExterminationCrew.LetGoAll", RulesMsg = "ExterminationCrew.KillRules";
+        internal static ConfigEntry<float> GrabCooldown, Grace;
+        // the host's settings, as it sent them (0.4.30); null until they arrive, then the host's count on a guest's machine
+        static bool? hostOn; static int? hostDamage; static float? hostCooldown, hostGrace;
+        static float graceUntil = -1f; static bool graceSaid;
         static bool holdDeath, wouldDie;
         static readonly HashSet<ulong> doomed = new HashSet<ulong>();                   // players (client id) a grab will finish
         static readonly Dictionary<ulong, float> grabFreeUntil = new Dictionary<ulong, float>();   // monster NetworkObjectId -> time (local player)
@@ -41,8 +50,11 @@ namespace ExterminationCrew
         internal static ConfigEntry<bool> On;
         internal static ConfigEntry<int> KillDamage;
 
-        internal static bool Active => Plugin.On && On != null && On.Value;
-        internal static int Damage => KillDamage?.Value ?? 100;
+        static bool Guest => NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient && !NetworkManager.Singleton.IsServer;
+        internal static bool Active => Plugin.On && On != null && (Guest && hostOn.HasValue ? hostOn.Value : On.Value);
+        internal static int Damage => Guest && hostDamage.HasValue ? hostDamage.Value : KillDamage?.Value ?? 100;
+        static float Cooldown => Guest && hostCooldown.HasValue ? hostCooldown.Value : GrabCooldown?.Value ?? 5f;
+        static float GraceTime => Guest && hostGrace.HasValue ? hostGrace.Value : Grace?.Value ?? 3f;
 
         static bool inner;                       // DamagePlayer is running for us: its own KillPlayer goes through
         static bool spawnBodyWas; static Vector3 offsetWas; static bool dropWas;
@@ -53,11 +65,21 @@ namespace ExterminationCrew
         internal static void Bind(ConfigFile cfg)
         {
             On = cfg.Bind("Monster damage", "NoInstantKills", true, new ConfigDescription(
-                "A monster that would kill a player outright (Jester, Forest Giant, Bracken, modded monsters...) does damage instead, so armor and other damage reduction count. A player with no protection still dies. Each player's own setting counts for them."));
+                "A monster that would kill a player outright (Jester, Forest Giant, Bracken, Kidnapper Fox, Ghost Girl, modded monsters...) does damage instead (InstantKillDamage), so armor, extra health and other damage reduction count, and lets go of a player who survives. A player with no protection at full health (100) still dies to 100 damage. Falls, quicksand, drowning, traps and the Company's monster are unchanged. The host's setting counts for everyone."));
             KillDamage = cfg.Bind("Monster damage", "InstantKillDamage", 100, new ConfigDescription(
-                "The damage a would-be instant kill does (100 = a full-health player with no protection).", new AcceptableValueRange<int>(1, 1000)));
+                "The damage a would-be instant kill does (100 = a full-health player with no protection). The host's setting counts.", new AcceptableValueRange<int>(1, 1000)));
             GrabCooldown = cfg.Bind("Monster damage", "GrabCooldown", 5f, new ConfigDescription(
-                "Seconds before a Forest Giant or Masked that grabbed a player without killing them can grab that player again.", new AcceptableValueRange<float>(0f, 60f)));
+                "Seconds before a Forest Giant or Masked that grabbed a player without killing them can grab that player again. The host's setting counts.", new AcceptableValueRange<float>(0f, 60f)));
+            // 0.4.30: a new key
+            Grace = cfg.Bind("Monster damage", "KillGraceSeconds", 3f, new ConfigDescription(
+                "After surviving a would-be instant kill or a grab, seconds in which no monster can hurt that player, so they can get away (the Kidnapper Fox would otherwise bite again at once). 0 = none. The host's setting counts.", new AcceptableValueRange<float>(0f, 10f)));
+            foreach (var e in new ConfigEntryBase[] { On, KillDamage, GrabCooldown, Grace })
+                switch (e)
+                {
+                    case ConfigEntry<bool> b: b.SettingChanged += (_, __) => SendRules(null); break;
+                    case ConfigEntry<int> i: i.SettingChanged += (_, __) => SendRules(null); break;
+                    case ConfigEntry<float> f: f.SettingChanged += (_, __) => SendRules(null); break;
+                }
         }
 
         // ---------- where monsters live ----------
@@ -65,6 +87,7 @@ namespace ExterminationCrew
         static void AtLobby()
         {
             lastHit.Clear(); spawnedAt.Clear(); monsterMods.Clear(); doomed.Clear(); grabFreeUntil.Clear();
+            hostOn = null; hostDamage = null; hostCooldown = null; hostGrace = null; graceUntil = -1f;
             var game = typeof(EnemyAI).Assembly;
             foreach (var r in Danger.Ratings)
             {
@@ -76,16 +99,23 @@ namespace ExterminationCrew
             if (nm.IsServer)
             {
                 nm.CustomMessagingManager.RegisterNamedMessageHandler(SurvivedMsg, (from, r) => { r.ReadValueSafe(out int player); Survived(player); });
-                nm.CustomMessagingManager.RegisterNamedMessageHandler(LetGoMsg, (from, r) => { r.ReadValueSafe(out ulong id); LetGoEveryone(id); });
+                nm.CustomMessagingManager.RegisterNamedMessageHandler(LetGoMsg, (from, r) => { r.ReadValueSafe(out ulong id); r.ReadValueSafe(out int p); LetGoEveryone(id, p); });
             }
-            nm.CustomMessagingManager.RegisterNamedMessageHandler(LetGoAllMsg, (from, r) => { r.ReadValueSafe(out ulong id); LetGoHere(id); });
+            else nm.CustomMessagingManager.RegisterNamedMessageHandler(RulesMsg, (from, r) =>
+            {
+                r.ReadValueSafe(out bool on); r.ReadValueSafe(out int dmg); r.ReadValueSafe(out float cd); r.ReadValueSafe(out float grace);
+                hostOn = on; hostDamage = dmg; hostCooldown = cd; hostGrace = grace;
+                Plugin.Log.LogInfo($"No instant kills, the host's rules: {(on ? "on" : "off")}, {dmg} damage, grace {grace:0.#} s, grab cooldown {cd:0.#} s.");
+            });
+            nm.CustomMessagingManager.RegisterNamedMessageHandler(LetGoAllMsg, (from, r) => { r.ReadValueSafe(out ulong id); r.ReadValueSafe(out int p); LetGoHere(id, p); });
         }
 
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
             var m = NetworkManager.Singleton?.CustomMessagingManager;
-            m?.UnregisterNamedMessageHandler(SurvivedMsg); m?.UnregisterNamedMessageHandler(LetGoMsg); m?.UnregisterNamedMessageHandler(LetGoAllMsg);
+            m?.UnregisterNamedMessageHandler(SurvivedMsg); m?.UnregisterNamedMessageHandler(LetGoMsg); m?.UnregisterNamedMessageHandler(LetGoAllMsg); m?.UnregisterNamedMessageHandler(RulesMsg);
+            hostOn = null; hostDamage = null; hostCooldown = null; hostGrace = null;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
@@ -94,17 +124,54 @@ namespace ExterminationCrew
             if (__instance is MaskedPlayerEnemy && __instance.IsServer && __instance.IsSpawned) spawnedAt[__instance.NetworkObjectId] = Time.realtimeSinceStartup;
         }
 
-        /// <summary>The monster type whose code made this call, or null (not a monster, or already damage).</summary>
-        static Type Monster()
+        /// <summary>Host: the rules to every guest (or one, when it asks for the counts after joining).</summary>
+        internal static void SendRules(ulong? to)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm?.CustomMessagingManager == null || !nm.IsServer || On == null) return;
+            using (var w = new FastBufferWriter(16, Allocator.Temp))
+            {
+                w.WriteValueSafe(On.Value); w.WriteValueSafe(KillDamage.Value); w.WriteValueSafe(GrabCooldown.Value); w.WriteValueSafe(Grace.Value);
+                if (to.HasValue) { if (to.Value != NetworkManager.ServerClientId) nm.CustomMessagingManager.SendNamedMessage(RulesMsg, to.Value, w); }
+                else Hunt.ToClients(RulesMsg, w);
+            }
+        }
+
+        static bool InGrace => Time.realtimeSinceStartup < graceUntil;
+
+        static void StartGrace(PlayerControllerB p, string why)
+        {
+            float g = GraceTime;
+            if (g <= 0f) return;
+            graceUntil = Time.realtimeSinceStartup + g; graceSaid = false;
+            Plugin.Log.LogInfo($"{p.playerUsername} has {g:0.#} s of grace from monsters ({why}).");
+        }
+
+        /// <summary>The survivor's machine, during the grace: a monster's damage does nothing (falls and the like still hurt).</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), HarmonyPriority(Priority.First)]
+        static bool GraceDamage(PlayerControllerB __instance)
+        {
+            if (inner || holdDeath || !InGrace || __instance == null || !__instance.IsOwner || !Active) return true;
+            Type who;
+            try { who = Monster(true); } catch { return true; }
+            if (who == null) return true;
+            if (!graceSaid) { graceSaid = true; Plugin.Log.LogInfo($"{who.Name}'s hit on {__instance.playerUsername} did nothing (grace)."); }
+            return false;
+        }
+
+        /// <summary>The monster type whose code made this call, or null (not a monster, or already damage). fromDamage: called from inside
+        /// DamagePlayer itself, whose own frame is skipped.</summary>
+        static Type Monster(bool fromDamage = false)
         {
             var game = typeof(EnemyAI).Assembly;
+            bool skipped = !fromDamage;
             foreach (var f in new StackTrace(2, false).GetFrames() ?? new StackFrame[0])
             {
                 MethodBase m;
                 try { m = Harmony.GetMethodFromStackframe(f); } catch { m = f.GetMethod(); }
                 var t = m?.DeclaringType;
                 if (t == null) continue;
-                if (t == typeof(PlayerControllerB) && m.Name == nameof(PlayerControllerB.DamagePlayer)) return null;
+                if (t == typeof(PlayerControllerB) && m.Name == nameof(PlayerControllerB.DamagePlayer)) { if (!skipped) { skipped = true; continue; } return null; }
                 for (var o = t; o != null; o = o.DeclaringType)                       // coroutines and lambdas are nested types
                 {
                     if (typeof(EnemyAI).IsAssignableFrom(o)) return o;
@@ -127,6 +194,7 @@ namespace ExterminationCrew
                 if (!Active || __instance == null || !__instance.IsOwner || __instance.isPlayerDead || !__instance.AllowPlayerDeath()) return true;
                 var who = Monster();
                 if (who == null) return true;
+                if (InGrace) { if (!graceSaid) { graceSaid = true; Plugin.Log.LogInfo($"{who.Name}'s kill on {__instance.playerUsername} did nothing (grace)."); } return false; }
                 string key = who.FullName + "|" + __instance.playerClientId;
                 if (lastHit.TryGetValue(key, out float at) && Time.realtimeSinceStartup - at < 1f) return false;
                 lastHit[key] = Time.realtimeSinceStartup;
@@ -139,6 +207,8 @@ namespace ExterminationCrew
                 Plugin.Log.LogInfo($"{who.Name} would have killed {__instance.playerUsername} outright; took {before - __instance.health} health instead ({__instance.health} left).");
                 var holder = __instance.inAnimationWithEnemy;
                 Plugin.Instance.StartCoroutine(LetGo(__instance, holder));
+                StartGrace(__instance, who.Name);
+                Release(__instance, holder != null ? holder : Nearest(who, __instance));
                 var nm = NetworkManager.Singleton;
                 if (who == typeof(MaskedPlayerEnemy) || holder is MaskedPlayerEnemy)
                 {
@@ -196,32 +266,60 @@ namespace ExterminationCrew
                     return;
                 }
                 Plugin.Log.LogInfo($"{who} grabbed {p.playerUsername}: took {before - p.health} health ({p.health} left), so it lets go.");
-                grabFreeUntil[e.NetworkObjectId] = Time.realtimeSinceStartup + 0.8f + (GrabCooldown?.Value ?? 5f);
-                Plugin.Instance.StartCoroutine(LetGoSoon(e.NetworkObjectId));
+                grabFreeUntil[e.NetworkObjectId] = Time.realtimeSinceStartup + 0.8f + Cooldown;
+                StartGrace(p, who + "'s grab");
+                Plugin.Instance.StartCoroutine(LetGoSoon(e.NetworkObjectId, (int)p.playerClientId, 0.8f));
             }
             catch (Exception x) { holdDeath = false; Plugin.Log.LogError("A grab's damage failed, so the game's own grab goes on: " + x); }
         }
 
-        static IEnumerator LetGoSoon(ulong id)
+        /// <summary>The nearest live monster of this kind within 15 m of the player (the one whose code just tried to kill them).</summary>
+        static EnemyAI Nearest(Type who, PlayerControllerB p)
         {
-            yield return new WaitForSeconds(0.8f);
+            var list = RoundManager.Instance?.SpawnedEnemies;
+            if (list == null || who == null || p == null) return null;
+            return list.Where(e => e != null && !e.isEnemyDead && who.IsInstanceOfType(e) && Vector3.Distance(e.transform.position, p.transform.position) < 15f)
+                .OrderBy(e => Vector3.Distance(e.transform.position, p.transform.position)).FirstOrDefault();
+        }
+
+        /// <summary>The survivor's machine: the monster that tried to kill them lets go. The Ghost Girl (owned by the player she haunts)
+        /// stops chasing here; every other monster lets go on every machine through the host.</summary>
+        static void Release(PlayerControllerB p, EnemyAI e)
+        {
+            if (e == null || !e.IsSpawned) return;
+            if (e is DressGirlAI girl) { Plugin.Instance.StartCoroutine(GirlStops(girl, p)); return; }
+            Plugin.Instance.StartCoroutine(LetGoSoon(e.NetworkObjectId, (int)p.playerClientId, 0.3f));
+        }
+
+        static IEnumerator GirlStops(DressGirlAI girl, PlayerControllerB p)
+        {
+            yield return null;   // after the rest of her touch code (she hides and goes quiet)
+            if (girl == null || !girl.IsOwner || girl.currentBehaviourStateIndex != 1) yield break;
+            try { AccessTools.Method(typeof(DressGirlAI), "StopChasing").Invoke(girl, null); Plugin.Log.LogInfo($"The Ghost Girl stops chasing {p.playerUsername} (survived)."); }
+            catch (Exception x) { Plugin.Log.LogWarning("The Ghost Girl couldn't stop chasing: " + (x.InnerException ?? x).Message); }
+        }
+
+        static IEnumerator LetGoSoon(ulong id, int player, float after)
+        {
+            yield return new WaitForSeconds(after);
             var nm = NetworkManager.Singleton;
             if (nm == null) yield break;
-            if (nm.IsServer) LetGoEveryone(id);
-            else using (var w = new FastBufferWriter(16, Allocator.Temp)) { w.WriteValueSafe(id); nm.CustomMessagingManager.SendNamedMessage(LetGoMsg, NetworkManager.ServerClientId, w); }
+            if (nm.IsServer) LetGoEveryone(id, player);
+            else using (var w = new FastBufferWriter(16, Allocator.Temp)) { w.WriteValueSafe(id); w.WriteValueSafe(player); nm.CustomMessagingManager.SendNamedMessage(LetGoMsg, NetworkManager.ServerClientId, w); }
         }
 
         /// <summary>Host: the monster lets go on every machine.</summary>
-        static void LetGoEveryone(ulong id)
+        static void LetGoEveryone(ulong id, int player)
         {
             var nm = NetworkManager.Singleton;
             var others = nm.ConnectedClientsIds.Where(c => c != NetworkManager.ServerClientId).ToList();
             if (others.Count > 0)
-                using (var w = new FastBufferWriter(16, Allocator.Temp)) { w.WriteValueSafe(id); nm.CustomMessagingManager.SendNamedMessage(LetGoAllMsg, others, w); }
-            LetGoHere(id);
+                using (var w = new FastBufferWriter(16, Allocator.Temp)) { w.WriteValueSafe(id); w.WriteValueSafe(player); nm.CustomMessagingManager.SendNamedMessage(LetGoAllMsg, others, w); }
+            LetGoHere(id, player);
         }
 
-        static void LetGoHere(ulong id)
+        /// <summary>Lets go of the player (or of whoever it holds, player -1): only a hold on that player is undone, never one on someone else.</summary>
+        static void LetGoHere(ulong id, int player)
         {
             try
             {
@@ -229,8 +327,24 @@ namespace ExterminationCrew
                 var e = no.GetComponent<EnemyAI>();
                 if (e == null) return;
                 var held = e.inSpecialAnimationWithPlayer;
+                var p = player >= 0 ? StartOfRound.Instance?.allPlayerScripts?.ElementAtOrDefault(player) : held;
+                if (e is BushWolfEnemy fox)
+                {
+                    // the Kidnapper Fox: stop reeling the player in and drop its kill animation (its own code, as when it's hit)
+                    if (fox.draggingPlayer == null || fox.draggingPlayer == p)
+                    {
+                        AccessTools.Method(typeof(BushWolfEnemy), "CancelReelingPlayerIn").Invoke(fox, null);
+                        AccessTools.Method(typeof(BushWolfEnemy), "CancelKillAnimation").Invoke(fox, null);
+                    }
+                    if (p != null && p.IsOwner) { p.inShockingMinigame = false; p.inSpecialInteractAnimation = false; p.shockingTarget = null; p.disableInteract = false; }
+                    Plugin.Log.LogInfo($"The Kidnapper Fox lets go of {p?.playerUsername ?? "its player"}.");
+                    return;
+                }
+                if (held != null && p != null && held != p) return;   // it holds someone else
                 if (e is ForestGiantAI) AccessTools.Method(typeof(ForestGiantAI), "StopKillAnimation").Invoke(e, null);
-                e.CancelSpecialAnimationWithPlayer();
+                if (e is FlowermanAI bracken && bracken.inKillAnimation) bracken.FinishKillAnimation(false);
+                // a monster that doesn't hold anyone keeps whatever special animation of its own it's in
+                if (held != null || e is ForestGiantAI || e is MaskedPlayerEnemy) e.CancelSpecialAnimationWithPlayer();
                 if (held != null && held.IsOwner)
                 {
                     held.inSpecialInteractAnimation = false; held.inAnimationWithEnemy = null; held.disableLookInput = false;
@@ -239,6 +353,7 @@ namespace ExterminationCrew
                         held.TeleportPlayer(ground.point);
                     held.ResetFallGravity();
                 }
+                if (held != null) Plugin.Log.LogInfo($"{e.enemyType?.enemyName ?? e.GetType().Name} lets go of {held.playerUsername}.");
             }
             catch (Exception x) { Plugin.Log.LogWarning("A monster couldn't let go: " + x.Message); }
         }

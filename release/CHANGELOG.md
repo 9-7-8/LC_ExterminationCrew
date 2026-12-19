@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.4.30
+- No true one-shots, finished: the host's settings now count for everyone (Monster damage/NoInstantKills, InstantKillDamage, GrabCooldown). A player who survives a would-be instant kill gets a short grace (new setting Monster damage/KillGraceSeconds, 3 s) when no monster can hurt them, and the monster lets go at once on every screen: the Kidnapper Fox stops reeling them in, the Bracken drops them, the Ghost Girl stops chasing. Falls, quicksand, drowning, traps and the Company's monster are unchanged. A player at full health (100) with no protection still dies to 100 damage.
 ## 0.4.29
 - Many monsters killed at once (a landmine in a swarm) no longer freeze the game for a moment: their bodies come out one per frame after the usual delay, instead of all in the same frame. A single kill is unchanged.
 ## 0.4.28

@@ -175,6 +175,57 @@ namespace ExterminationCrew
                     try { if (e != null && e.IsSpawned) e.NetworkObject.Despawn(true); } catch { }
                     yield return new WaitForSeconds(1f);
                 }
+                // 0.4.30 (queue item 44): the Kidnapper Fox and the Ghost Girl, through their own touch code; the survivor is let go and has a grace
+                {
+                    var fox = Spawn("BushWolfEnemy", 6f) as BushWolfEnemy;
+                    if (fox == null) Check(false, "no instant kill BushWolfEnemy", "couldn't spawn it");
+                    else
+                    {
+                        yield return new WaitForSeconds(2f);
+                        Me.health = 100; Me.criticallyInjured = false; armor = true;
+                        try
+                        {
+                            AccessTools.Field(typeof(BushWolfEnemy), "foundSpawningPoint").SetValue(fox, true);
+                            AccessTools.Field(typeof(BushWolfEnemy), "currentHidingSpot").SetValue(fox, fox.transform.position);
+                            AccessTools.Field(typeof(BushWolfEnemy), "lastHitByPlayer").SetValue(fox, Me);
+                            AccessTools.Field(typeof(BushWolfEnemy), "timeSinceTakingDamage").SetValue(fox, 0f);
+                            fox.draggingPlayer = Me; Me.inSpecialInteractAnimation = true; Me.inShockingMinigame = true;   // as if its tongue had her
+                            fox.OnCollideWithPlayer(Me.GetComponent<Collider>());
+                        }
+                        catch (Exception x) { Fact("fox touch: " + (x.InnerException ?? x)); }
+                        int after = Me.health;
+                        try { AccessTools.Field(typeof(BushWolfEnemy), "timeSinceTakingDamage").SetValue(fox, 0f); fox.OnCollideWithPlayer(Me.GetComponent<Collider>()); } catch { }
+                        bool graced = Me.health == after;
+                        yield return new WaitForSeconds(2f);
+                        armor = false;
+                        Check(!Me.isPlayerDead && after == 50 && graced && !Me.inSpecialInteractAnimation && !Me.inShockingMinigame && fox.draggingPlayer == null, "no instant kill BushWolfEnemy (let go, grace)",
+                            $"dead {Me.isPlayerDead}, health after the bite {after}, a second bite at once did nothing {graced}, in animation {Me.inSpecialInteractAnimation}, reeled {Me.inShockingMinigame}, fox holds {(fox.draggingPlayer != null)}");
+                        try { if (fox.IsSpawned) fox.NetworkObject.Despawn(true); } catch { }
+                        yield return new WaitForSeconds(4f);   // past the grace
+                    }
+                    var girl = Spawn("DressGirlAI", 4f) as DressGirlAI;
+                    if (girl == null) Check(false, "no instant kill DressGirlAI", "couldn't spawn it");
+                    else
+                    {
+                        yield return new WaitForSeconds(2f);
+                        Me.health = 100; Me.criticallyInjured = false; armor = true;
+                        try
+                        {
+                            girl.hauntingPlayer = Me; girl.hauntingLocalPlayer = true;
+                            if (!girl.IsOwner) girl.ChangeOwnershipOfEnemy(Me.actualClientId);
+                            girl.SwitchToBehaviourStateOnLocalClient(1);
+                            girl.OnCollideWithPlayer(Me.GetComponent<Collider>());
+                        }
+                        catch (Exception x) { Fact("girl touch: " + (x.InnerException ?? x)); }
+                        int after = Me.health;
+                        yield return new WaitForSeconds(1f);
+                        armor = false;
+                        Check(!Me.isPlayerDead && after == 50 && girl.currentBehaviourStateIndex == 0, "no instant kill DressGirlAI (stops chasing)",
+                            $"dead {Me.isPlayerDead}, health {after}, her state {girl.currentBehaviourStateIndex} (0 = not chasing)");
+                        try { if (girl.IsSpawned) girl.NetworkObject.Despawn(true); } catch { }
+                        yield return new WaitForSeconds(4f);
+                    }
+                }
                 // grabs (24b): with armor the hand's damage only, then it lets go and can't grab again for the cooldown
                 foreach (var cls in new[] { "ForestGiantAI", "MaskedPlayerEnemy" })
                 {

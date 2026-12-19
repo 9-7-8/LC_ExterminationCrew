@@ -258,7 +258,7 @@ namespace ExterminationCrew
             {
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
-                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { Send(c); DropWeight.SendAll(c); });
+                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); });
                 Bodies.Hook(true);
                 DropWeight.Hook(true);
             }

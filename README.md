@@ -192,6 +192,19 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   (`CancelSpecialAnimationWithPlayer`); a Masked's copy of a survivor is despawned by the host (named message `ExterminationCrew.Survived`).
   Tested 2026-12-12 ([test-logs/2026-12-12-no-instant-kills](test-logs/2026-12-12-no-instant-kills), full pack, `--ec-nokilltest`, a
   stand-in armor halving damage): Jester and Bracken took 50 and the player lived and was let go; without armor a Jester still killed.
+- Host's rules, grace and letting go (0.4.30, queue item 44): `Monster damage/NoInstantKills`, `InstantKillDamage`, `GrabCooldown`
+  and the new `KillGraceSeconds` (3) are the host's: it sends them (named message `ExterminationCrew.KillRules`) to each guest when
+  it asks for the counts after joining, and to everyone when one changes; a guest uses its own only until they arrive. A survivor of a
+  converted kill or a grab gets the grace: on their machine `KillPlayer` and `DamagePlayer` (prefix, first) called from monster code do
+  nothing for that long (log "... did nothing (grace)"; falls and other non-monster damage still land). The monster that tried (the one
+  holding the player, else the nearest live one of the type whose code called, within 15 m) is let go of 0.3 s later on every machine
+  through the host (`LetGo`/`LetGoAll` now carry the player): Kidnapper Fox `CancelReelingPlayerIn` + `CancelKillAnimation` (its own
+  code for being hit) and the player's reel state cleared; Bracken `FinishKillAnimation(false)`; any monster holding that player
+  `CancelSpecialAnimationWithPlayer` (one holding someone else, or no one, is left alone). The Ghost Girl is owned by the player she
+  haunts, so on that machine she runs her own `StopChasing` the next frame. Debug `--ec-nokilltest` adds the fox (through its own
+  `OnCollideWithPlayer`: let go, a second bite at once does nothing) and the Ghost Girl (stops chasing). Modded monsters get the same
+  generic path (damage, grace, let go if they hold the player); a modded grab that keeps the player by its own fields rather than
+  `inSpecialAnimationWithPlayer` is not released (none known in the pack yet; untested).
 - Grabs (0.4.3): `ForestGiantAI.OnCollideWithPlayer` / `MaskedPlayerEnemy.OnCollideWithPlayer` (prefix: no grab during the cooldown,
   remembers the toucher) and `GrabPlayerServerRpc` / `KillPlayerAnimationServerRpc` (prefix, on the grabbed player's machine only): the
   damage is dealt at once with the death held. Lethal: the player stays at 0 health and the game's full animation kills them (the
