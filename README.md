@@ -97,6 +97,9 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - Masked (`MaskedPlayerEnemy.KillEnemy` postfix, everyone): the mask comes off its face (and off a taken player's body);
   the host spawns the vanilla Comedy or Tragedy it wore.
 - Not taken over from the fork: its Gameboy Easter egg and confetti (Entity378's art; her pick was our own bodies).
+- One a frame (0.4.29): each body's coroutine waits its `BodyDelay`, then at most one body is made per frame, in kill order
+  (30 Virox Drones dying together gave one 183 ms frame on 2026-12-17). A lone kill keeps its timing. Log after a burst: "Bodies: N came
+  out one a frame over F frames". Debug self-test `--ec-bodyburst`: 12 Hoarding bugs killed in one frame, 12 bodies, never two in a frame.
 
 ### Spawning
 - `RoundManager.PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` (prefix + postfix): while

@@ -156,9 +156,19 @@ namespace ExterminationCrew
             Ticker.Run(Spawn(e, source, kind, price, t.At, inside, t.Name));
         }
 
+        // 0.4.29 (queue section 2, Virox stress test 2026-12-17: 30 drones dying at once gave one 183 ms frame): bodies come out at most
+        // one a frame, in kill order, each after its BodyDelay; a lone kill keeps its timing
+        static int lastBodyFrame = -1, queued, burst, burstStart;
+
         static IEnumerator Spawn(EnemyAI e, ulong source, int kind, int price, Vector3 at, bool inside, string name)
         {
             yield return new WaitForSeconds(Plugin.BodyDelay.Value);
+            queued++;
+            if (queued == 1) { burst = 0; burstStart = Time.frameCount; }
+            while (lastBodyFrame == Time.frameCount) yield return null;
+            lastBodyFrame = Time.frameCount;
+            queued--; burst++;
+            if (queued == 0 && burst > 1) Plugin.Log.LogInfo($"Bodies: {burst} came out one a frame over {Time.frameCount - burstStart + 1} frames");
             if (StartOfRound.Instance == null || RoundManager.Instance == null || !NetworkManager.Singleton.IsServer) yield break;
             if (e != null) at = e.transform.position;
             var go = Object.Instantiate(MonsterBody.Prefab, at + Vector3.up * 0.8f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), RoundManager.Instance.spawnedScrapContainer);

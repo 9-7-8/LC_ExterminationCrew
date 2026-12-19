@@ -28,7 +28,7 @@ namespace ExterminationCrew
 
         internal static void Start(GameObject host)
         {
-            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !DmgTest && !Has("--ec-mhtest") && !Has("--ec-punchtest") && !Has("--ec-hoardbody")) return;
+            if (!Has("--ec-test") && !Has("--ec-company") && !Has("--ec-killtest") && !Has("--ec-nokilltest") && !Has("--ec-killpaytest") && !DmgTest && !Has("--ec-mhtest") && !Has("--ec-punchtest") && !Has("--ec-hoardbody") && !Has("--ec-bodyburst")) return;
             runner = host.AddComponent<Runner>();
             var h = new Harmony(Plugin.Guid + ".test");
             h.Patch(AccessTools.Method(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer)), prefix: new HarmonyMethod(typeof(SelfTest), nameof(NoHurt)) { priority = Priority.First });
@@ -83,10 +83,38 @@ namespace ExterminationCrew
                 if (!Reward.AtCompany && !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
                 guard = true;
-                StartCoroutine(Has("--ec-hoardbody") ? HoardBody() : Has("--ec-punchtest") ? PunchTest() : Has("--ec-mhtest") ? MhTest() : DmgTest ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
+                StartCoroutine(Has("--ec-bodyburst") ? BodyBurst() : Has("--ec-hoardbody") ? HoardBody() : Has("--ec-punchtest") ? PunchTest() : Has("--ec-mhtest") ? MhTest() : DmgTest ? DamageTest() : Has("--ec-killpaytest") ? KillPayTest() : Has("--ec-nokilltest") ? NoKillTest() : Has("--ec-killtest") ? KillTest() : Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Reward.AtCompany ? Company() : Moon());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
+
+            /// <summary>--ec-bodyburst (0.4.29, queue section 2): 12 Hoarding bugs killed in the same frame; their bodies must come out
+            /// one a frame (never two in a frame), all 12, after BodyDelay.</summary>
+            IEnumerator BodyBurst()
+            {
+                yield return new WaitForSeconds(3f);
+                var bugs = new List<EnemyAI>();
+                for (int i = 0; i < 12; i++) { var b = Spawn("HoarderBugAI", 5f + i % 4); if (b != null) bugs.Add(b); }
+                yield return new WaitForSeconds(2f);
+                var before = new HashSet<MonsterBody>(MonsterBody.All);
+                foreach (var b in bugs) if (b != null) { HitIt(b); }
+                foreach (var b in bugs) if (b != null && !b.isEnemyDead) b.KillEnemyOnOwnerClient(false);
+                Fact($"body burst: {bugs.Count} Hoarding bugs killed in frame {Time.frameCount}");
+                yield return new WaitForSeconds(Mathf.Max(0f, Plugin.BodyDelay.Value - 0.5f));
+                int most = 0, seen = 0, frames = 0;
+                float end = Time.realtimeSinceStartup + 10f;
+                while (Time.realtimeSinceStartup < end && seen < bugs.Count)
+                {
+                    var now = MonsterBody.All.Where(x => x != null && !before.Contains(x)).ToList();
+                    int fresh = now.Count - seen;
+                    if (fresh > 0) { most = Mathf.Max(most, fresh); seen = now.Count; }
+                    frames++;
+                    yield return null;
+                }
+                Check(seen == bugs.Count, "body burst: every kill left a body", $"{seen} of {bugs.Count}");
+                Check(most <= 1, "body burst: never two bodies in one frame", $"most in a frame {most}, over {frames} frames");
+                Write();
+            }
 
             /// <summary>--ec-killtest (her ask 2026-12-12: every monster must be killable in the ECM, fixed in Extermination Crew): spawns each
             /// listed monster (--ec-kill=Name,Name; default the eight whose own code ignores hits or brings them back) and hits it as a shovel

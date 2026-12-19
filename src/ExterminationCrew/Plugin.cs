@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.28";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.29";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -196,7 +196,7 @@ namespace ExterminationCrew
             GameScrapMultiplier = Config.Bind(B, "GameScrapMultiplier", true,
                 "Bodies follow the game's scrap value setting (changed by some mods), as scrap does: 1x at the game's own setting.");
             BodyDelay = Config.Bind(B, "BodyDelay", 4f, new ConfigDescription(
-                "Seconds after a kill before the body can be picked up (the monster's death plays out first).", new AcceptableValueRange<float>(0f, 30f)));
+                "Seconds after a kill before the body can be picked up (the monster's death plays out first). Many kills at once: their bodies come out one a frame after this.", new AcceptableValueRange<float>(0f, 30f)));
             BodyMaxSize = Config.Bind(B, "BodyMaxSize", 1.3f, new ConfigDescription(
                 "The longest side of a body, in metres: bigger monsters are shrunk to this. Smaller ones keep their size.", new AcceptableValueRange<float>(0.3f, 5f)));
             GreyBodies = Config.Bind(B, "GreyBodies", "Urchin",

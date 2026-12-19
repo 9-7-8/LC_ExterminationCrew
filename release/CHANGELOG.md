@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.4.29
+- Many monsters killed at once (a landmine in a swarm) no longer freeze the game for a moment: their bodies come out one per frame after the usual delay, instead of all in the same frame. A single kill is unchanged.
 ## 0.4.28
 - A monster's dropped scrap weighs in proportion to what it's worth (worth-scaled weight, new setting Drops/DropWeightFollowsWorth, on): a gold bar dropped worth $6 weighs about a tenth of a gold bar, never more than the item normally does, at least 1 lb. Only that piece; scrap on the floor keeps its weight. Everyone sees the same weight, and pieces in the ship keep it through a save.
 - Harmless monsters' drops come from tier 0's items: Surfaced's Scary (it never hurts anyone) is moved from "Drops - Tier 4" to tier 0, so it no longer drops gold bars. Tier lists still exactly at the old default update by themselves.
