@@ -61,10 +61,12 @@ pack, the API or ecstats.json) drops one of tier 0's items, whatever tier list i
 (it was alone in tier 4 and dropped gold bars worth 2-6); tier 4's default list is empty. A `Drops - Tier 0` or `Tier 4` `Monsters`
 value still exactly at the 0.4.27 default takes the new one at start.
 
-Worth-scaled weight (0.4.28, `DropWeight.cs`, `Drops/DropWeightFollowsWorth`, on): a kill drop weighs
-`normal pounds × clamp(worth ÷ normal worth, 0, 1)`, at least 1 lb, where normal pounds = `(Item.weight − 1) × 105` (as the game
-shows it) and normal worth = `(minValue + maxValue) / 2 × RoundManager.scrapValueMultiplier`. Only that piece: the Item is never
-changed. A transpiler on `PlayerControllerB.BeginGrabObject`, `GrabObject` (its coroutine), `GrabObjectClientRpc`,
+Body-share weight (0.4.31, `DropWeight.cs`, `Drops/DropWeightFollowsMonster` on, `Drops/DropWeightShare` 0.25; replaces 0.4.28's
+worth-scaled rule and its key `Drops/DropWeightFollowsWorth`, no longer read): a kill drop weighs
+`max(1, body pounds × DropWeightShare)` lb, where body pounds is that monster's body weight (`Bodies.Carry`: the pack's
+`Bodies/BodyWeights` line, the monster table, EC's default list, else `UnlistedBodyWeights` by power level), whatever the item
+normally weighs. Urchin 1 → 1 lb, Hoarding bug 50 → 12.5 lb, Thumper 85 → 21 lb, Eyeless dog 130 → 32.5 lb. Only that piece: the Item
+is never changed. A transpiler on `PlayerControllerB.BeginGrabObject`, `GrabObject` (its coroutine), `GrabObjectClientRpc`,
 `DespawnHeldObjectOnClient`, `SetObjectAsNoLongerHeld`, `PlaceGrabbableObject` and `DestroyItemInSlot` (the game's 7
 carried-weight sums) replaces `ldfld GrabbableObject::itemProperties; ldfld Item::weight` with `call DropWeight.Of(GrabbableObject)`,
 so adding and taking away always use the same number (log at start: "Worth-scaled weight: 7 carried-weight sums in 7 methods ...").

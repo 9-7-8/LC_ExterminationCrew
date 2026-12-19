@@ -24,7 +24,7 @@ namespace ExterminationCrew
             int value = harmless ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
             var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, Inside(t.At), value, true);
             if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}{(harmless && tier != 0 ? ", harmless: tier 0's items" : "")}) dropped {item.itemName} worth {value}");
-            if (g != null) DropWeight.Dropped(g, value);   // 0.4.28: worth-scaled weight
+            if (g != null) DropWeight.Dropped(g, t.Ai != null ? t.Ai.enemyType : null);   // 0.4.31: body-share weight
             Api.RaiseDropped(t.Ai, g);
         }
 

@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.4.31
+- A monster's dropped scrap now weighs a share of the monster's own body weight instead of following its worth (new settings Drops/DropWeightFollowsMonster, on, and Drops/DropWeightShare, 0.25): an Urchin's drop weighs about 1 lb, a Hoarding bug's 12.5 lb, a Thumper's 21 lb. Drops/DropWeightFollowsWorth is no longer used.
 ## 0.4.30
 - No true one-shots, finished: the host's settings now count for everyone (Monster damage/NoInstantKills, InstantKillDamage, GrabCooldown). A player who survives a would-be instant kill gets a short grace (new setting Monster damage/KillGraceSeconds, 3 s) when no monster can hurt them, and the monster lets go at once on every screen: the Kidnapper Fox stops reeling them in, the Bracken drops them, the Ghost Girl stops chasing. Falls, quicksand, drowning, traps and the Company's monster are unchanged. A player at full health (100) with no protection still dies to 100 damage.
 ## 0.4.29

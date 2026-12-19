@@ -12,13 +12,13 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>Worth-scaled weight (0.4.28): a piece of scrap a monster drops weighs in proportion to what that piece is worth, against
-    /// what that kind of item is normally worth. The owner's words (2026-12-18): "the weight of scrap when dropped by a monster needs to be
-    /// proportional to how much it weighs", then "the SCRAP. Like, a gold bar worth $6 shouldnt be 100lbs".
-    ///   pounds = the item's normal pounds × clamp(worth ÷ normal worth, 0, 1), at least 1 lb (or its normal pounds if lighter),
-    /// where normal worth = the middle of the item's value range × the game's scrap value multiplier (what a floor piece averages). So a
-    /// drop never weighs more than its item normally does, a full-price drop weighs the normal amount, and a $6 gold bar (normally about
-    /// $60) weighs a tenth of a gold bar. As drop worth follows the monster's danger tier, a deadlier monster's drop is heavier too.
+    /// <summary>Body-share weight (0.4.31; worth-scaled in 0.4.28): a piece of scrap a monster drops weighs a share of that monster's
+    /// body weight. The owner's pick (2026-12-19): the drop's weight follows the monster's own weight, so an Urchin's drop is about 1 lb
+    /// and a Thumper's is heavier.
+    ///   pounds = the monster's body pounds (Bodies.Carry: the pack's Bodies/BodyWeights line, the monster table, EC's default, else by
+    ///   power level) × Drops/DropWeightShare (0.25), at least 1 lb,
+    /// whatever the item normally weighs (it can be lighter or heavier). Urchin 1 → 1 lb, Hoarding bug 50 → 12.5 lb, Thumper 85 → 21 lb,
+    /// Eyeless dog 130 → 32.5 lb.
     /// Only the dropped piece changes, never the item type (every other gold bar keeps its weight): the game's carried-weight sums in
     /// PlayerControllerB (grab, drop, place, despawn, destroy) read the piece's weight through <see cref="Of"/> instead of its Item's
     /// (a transpiler swaps "itemProperties.weight" for it), so pick-up and put-down always add and take the same amount. The host decides
@@ -31,8 +31,16 @@ namespace ExterminationCrew
         static readonly Dictionary<GrabbableObject, float> weights = new Dictionary<GrabbableObject, float>();
         static readonly Dictionary<ulong, (float w, float until)> waiting = new Dictionary<ulong, (float, float)>();
 
-        internal static void Bind(ConfigFile cfg) => On = cfg.Bind("Drops", "DropWeightFollowsWorth", true,
-            "A piece of scrap a monster drops weighs in proportion to its worth against that item's usual worth (never more than the item normally weighs, at least 1 lb): a gold bar dropped worth $6 weighs about a tenth of a gold bar. Only that piece changes; scrap on the floor keeps its weight. The host's setting counts.");
+        internal static ConfigEntry<float> Share;
+
+        // 0.4.31: new keys (Drops/DropWeightFollowsWorth, 0.4.28's worth-scaled rule, is no longer read)
+        internal static void Bind(ConfigFile cfg)
+        {
+            On = cfg.Bind("Drops", "DropWeightFollowsMonster", true,
+                "A piece of scrap a monster drops weighs a share of that monster's body weight (Bodies/BodyWeights) instead of the item's usual weight: an Urchin's drop about 1 lb, a Thumper's about 21 lb. Only that piece changes; scrap on the floor keeps its weight. The host's setting counts.");
+            Share = cfg.Bind("Drops", "DropWeightShare", 0.25f, new ConfigDescription(
+                "With DropWeightFollowsMonster: the drop weighs the monster's body weight times this (at least 1 lb). 0.25: a 50 lb Hoarding bug drops 12.5 lb of scrap. The host's setting counts.", new AcceptableValueRange<float>(0.01f, 2f)));
+        }
 
         /// <summary>The weight (the game's Item.weight units: 1 + pounds/105) of this piece: its own if it's a lighter drop, else its Item's.</summary>
         public static float Of(GrabbableObject g)
@@ -41,26 +49,24 @@ namespace ExterminationCrew
             return g.itemProperties.weight;
         }
 
-        /// <summary>The worth-scaled weight for a piece of this item worth this much (Item.weight units).</summary>
-        internal static float Scaled(Item item, int worth)
+        /// <summary>Body-share pounds for a drop from this kind of monster.</summary>
+        internal static float PoundsFor(EnemyType type)
         {
-            float pounds = Mathf.Max(0f, (item.weight - 1f) * 105f);
-            float mult = RoundManager.Instance != null && RoundManager.Instance.scrapValueMultiplier > 0f ? RoundManager.Instance.scrapValueMultiplier : 0.4f;
-            float normal = (item.minValue + item.maxValue) / 2f * mult;
-            if (pounds <= 1f || normal <= 0f) return item.weight;
-            float share = Mathf.Clamp01(worth / normal);
-            return 1f + Mathf.Max(1f, pounds * share) / 105f;
+            Bodies.Carry(type, out float body, out _);
+            return Mathf.Max(1f, body * (Share?.Value ?? 0.25f));
         }
 
         /// <summary>Host: a monster's drop was just made.</summary>
-        internal static void Dropped(GrabbableObject g, int worth)
+        internal static void Dropped(GrabbableObject g, EnemyType type)
         {
             if (g == null || On == null || !On.Value || g.itemProperties == null) return;
-            float w = Scaled(g.itemProperties, worth);
-            if (w >= g.itemProperties.weight - 0.0005f) return;
+            float pounds = PoundsFor(type);
+            float w = 1f + pounds / 105f;
+            if (Mathf.Abs(w - g.itemProperties.weight) < 0.0005f) return;
             Set(g, w);
             Send(new List<GrabbableObject> { g }, null);
-            Plugin.Log.LogInfo($"  {g.itemProperties.itemName} worth {worth} weighs {Pounds(w)} lb (normally {Pounds(g.itemProperties.weight)} lb, worth about {(g.itemProperties.minValue + g.itemProperties.maxValue) / 2f * (RoundManager.Instance?.scrapValueMultiplier ?? 0.4f):0})");
+            Bodies.Carry(type, out float body, out _);
+            Plugin.Log.LogInfo($"  {g.itemProperties.itemName} weighs {pounds:0.#} lb ({type?.enemyName}'s body {body:0.#} lb × {Share.Value:0.##}; the item normally {Pounds(g.itemProperties.weight)} lb)");
         }
 
         static int Pounds(float w) => Mathf.RoundToInt(Mathf.Max(0f, w - 1f) * 105f);
