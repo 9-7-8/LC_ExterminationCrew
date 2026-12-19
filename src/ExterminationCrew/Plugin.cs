@@ -23,7 +23,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.25";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.26";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -192,6 +192,7 @@ namespace ExterminationCrew
                 "The terminal's moons page lists the moons by the danger letter they show, easiest first (D, C, B, A, S, SS, SSS; no moon is below D; pluses and minuses go under the plain letter), under a heading for each (\"D TIER =====\"), with the Company first. With LethalLevelLoader this is only its default view: its own sort and filter commands still show their own lists. Off = the page as the game or LethalLevelLoader makes it. Your own setting.");
             Killable.Bind(Config);
             NoInstantKills.Bind(Config);
+            Eclipse.Bind(Config);
             Hunt.Bind(Config);
             HitMarkers.Bind(Config);
             Punching.Bind(Config);
@@ -201,7 +202,7 @@ namespace ExterminationCrew
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Counting/Traps", "Counting/NotTraps", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
-                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/InsideLastSpawnHour", "Spawning/InsideLastSpawnHourPerMoon", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
+                "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/InsideLastSpawnHour", "Spawning/InsideLastSpawnHourPerMoon", "Spawning/EclipseAllAtLanding", "Spawning/EclipseSpawnsPerFrame", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
@@ -219,6 +220,7 @@ namespace ExterminationCrew
             harmony.PatchAll(typeof(Redundant));
             harmony.PatchAll(typeof(Spawning));
             harmony.PatchAll(typeof(EarlyMonsters));
+            harmony.PatchAll(typeof(Eclipse));
             harmony.PatchAll(typeof(Danger));
             Danger.SkipLll(harmony);
             MoonList.Patch(harmony);
@@ -239,6 +241,7 @@ namespace ExterminationCrew
             ReloadTest.Start(go);
             ShotsTest.Start(go);
             MoonsTest.Start(go);
+            EclipseTest.Start(harmony);
 #endif
             Log.LogInfo($"{Name} {Version} loaded{(On ? "" : "; it's turned off in the settings")}");
         }

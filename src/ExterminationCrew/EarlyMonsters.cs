@@ -28,6 +28,7 @@ namespace ExterminationCrew
                 var rm = __instance;
                 if (!Plugin.On || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return;
                 if (rm.currentHour != 0 || rm.currentLevel == null || !rm.currentLevel.spawnEnemiesAndScrap) return;
+                if (Eclipse.Blocks) return;   // an eclipsed moon's monsters all came at landing
                 if (rm.allEnemyVents == null || rm.allEnemyVents.Length == 0 || Plugin.EarlyMonstersEach.Value <= 0) return;
                 var rng = new Random(StartOfRound.Instance.randomMapSeed + 9781);
                 float hourLength = rm.timeScript != null ? rm.timeScript.lengthOfHours : TimeOfDay.Instance.lengthOfHours;

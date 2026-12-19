@@ -12,7 +12,8 @@ to the Company.
   Haul it back to the ship and sell it at the Company. Modded monsters too; Masked drop their mask.
 - **Less free loot.** Only half the usual scrap lies on the floor (you choose), so kills make up the rest.
 - **A moon you can actually clear.** Every inside monster is out of the vents by 4 PM, outside ones stop at 10 PM (you
-  choose both, per moon if you like), and the day's spawns start earlier to match. Kill everything that's left and the moon is **cleared**.
+  choose both, per moon if you like), and the day's spawns start earlier to match. On an **eclipsed** moon the whole day's
+  monsters are already out when you land. Kill everything that's left and the moon is **cleared**.
 - **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as
   silver bars by dropship the next time you land at the Company (Silver Bars, installed with this mod), a few drops if it's big, with a
   message when it's all here. Minus moons (A-, D-) spawn half the dangerous monsters: easier to clear, smaller reward. It's saved with your game.

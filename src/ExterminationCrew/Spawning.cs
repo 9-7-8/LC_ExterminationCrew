@@ -51,6 +51,7 @@ namespace ExterminationCrew
             var rm = RoundManager.Instance;
             if (rm?.currentLevel == null || TimeOfDay.Instance == null) return false;
             bool ventsEmpty = rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.Untiered(v.enemyType));   // tier F and traps keep spawning
+            if (Eclipse.DoneToday) return ventsEmpty;   // an eclipsed moon's monsters all came at landing (0.4.26)
             if (LastHour(rm.currentLevel) >= 24) return false;
             if (CurrentHour < Mathf.Max(OutIndex, InIndex)) return false;
             return ventsEmpty;
@@ -329,12 +330,13 @@ namespace ExterminationCrew
             if (st.CapKind == Kind.Inside) RoundManager.Instance.currentMaxInsidePower = st.Cap; else RoundManager.Instance.currentMaxOutsidePower = st.Cap;
         }
 
-        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; public bool CapSet; public Kind CapKind; public float Cap; public bool Past; }
+        struct State { public Saved Curves; public System.Collections.Generic.List<(SpawnableEnemyWithRarity, int)> Back; public bool CapSet; public Kind CapKind; public float Cap; public bool Past, Blocked; }
 
         static bool Before(Kind k, bool past, out State st)
         {
             st = default;
             if (!Changing) return true;
+            if (Eclipse.Blocks) { st.Blocked = true; if (k == Kind.Inside) RoundManager.Instance.enemySpawnTimes.Clear(); return false; }   // eclipse: all came at landing
             if (FPass == k) { st.Back = Hide(k, true); return true; }   // the F pass: the moon's own curve, only tier F
             st.Back = Hide(k, false);
             HideAbove(k, st.Back);
@@ -346,6 +348,7 @@ namespace ExterminationCrew
 
         static void After(Kind k, State st, System.Action again)
         {
+            if (st.Blocked) return;
             Restore(st.Curves);
             PutCapBack(st);
             Unhide(st.Back);
@@ -379,7 +382,7 @@ namespace ExterminationCrew
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour)), HarmonyPriority(Priority.High)]
         static void PlannedInside(State __state)
         {
-            bool ours = Changing && FPass == null && !__state.Past;
+            bool ours = Changing && FPass == null && !__state.Past && !__state.Blocked;
             int before = ours ? RoundManager.Instance.enemySpawnTimes.Count : 0;
             After(Kind.Inside, __state, () => RoundManager.Instance.PlotOutEnemiesForNextHour());
             if (!ours) return;

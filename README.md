@@ -20,6 +20,7 @@ Hard dependency since 0.4.23: [Silver Bars](https://github.com/9-7-8/LC_SilverBa
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new outside monsters after it; the day's outside spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Inside monsters by 4 PM** (0.4.25). Every inside monster of the day is out of the vents by this hour, in fewer, bigger waves that keep the game's expected count for the day; inside danger tiers unlock towards it. | 4 PM | `Spawning/InsideLastSpawnHour`, `Spawning/InsideLastSpawnHourPerMoon` |
+| **Eclipse: the whole day at landing** (0.4.26). On an eclipsed moon every monster the day would bring (inside, outside, daytime) is out when you land, a few a frame while the ship lands, by the day's own rules; nothing more spawns that day, so the moon can be cleared at once. | on, 3 a frame | `Spawning/EclipseAllAtLanding`, `Spawning/EclipseSpawnsPerFrame` |
 | **Spawn amount.** Scales each moon's spawn curves and monster caps. | 1 (the game's own) | `Spawning/SpawnAmount` |
 | **Early monsters.** On each day, with a chance, inside monsters of the lowest danger tier (D) come out of the vents in the first in-game hour, each picked separately by the moon's own weights, so there is something to hunt as soon as you land. Named monsters can be added, each on its own chance. They count against the moon's power and their own limit. | tier D, 3, 100%; no named ones | `Spawning/EarlyTier`, `Spawning/EarlyMonsters`, `Spawning/EarlyMonstersEach`, `Spawning/EarlyMonstersChance` |
 | **More weapons on Crew Expendable's bodies.** With Crew Expendable 0.3.0 or later, its dead crews carry weapons this many times as often, through its public API, so a facility usually has one to find. | x3 | `Other mods/CrewExpendableWeapons` |
@@ -106,6 +107,22 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   guaranteed hoarding bug, only the chance of a D-tier monster): on Experimentation a D-tier Snare Flea was booked for 50 s.
   How the game's own inside spawning works: `docs/vanilla-inside-spawning.md`.
 - `RoundManager.RefreshEnemiesList` (postfix): the power caps times `SpawnAmount`.
+- Eclipse (0.4.26, `Eclipse.cs`; host): `RoundManager.RefreshEnemiesList` (postfix, low; it runs in `FinishGeneratingNewLevelClientRpc`
+  as the ship starts landing, right after the day's spawn counters are reset) starts a coroutine on an eclipsed moon with
+  `Spawning/EclipseAllAtLanding` on. Next frame it runs the whole day's spawn steps with the game's own methods, setting
+  `RoundManager.currentHour` to each batch hour in turn: `SpawnDaytimeEnemiesOutside` and `SpawnEnemiesOutside` at 2, 4 ... and
+  `PlotOutEnemiesForNextHour` at 0, 2 ..., whose booked vents are opened at once with `SpawnEnemyFromVent`, `EclipseSpawnsPerFrame`
+  (3) a frame (an outside step's monsters come in one call; the frames after it are waited out by their count). Every Harmony
+  patch on those methods still applies (ours: tiers, last spawn hours, inside waves, minus moons, tier F's pass, early monsters; and
+  other mods'), as do the game's power caps, `MaxCount` and diversity. Vents within 15 m of the main entrance (inside) are held
+  occupied while each wave is planned, so nothing is booked there; during the pass a `PositionWithDenialPointsChecked` postfix moves
+  an outside spot within 25 m of the ship or 15 m of a door into the building to the first clear spot near another of the moon's
+  nodes (own random numbers, map seed + 7151). Then `currentHour` goes back to 0 and `Eclipse.DoneToday` makes every natural spawn
+  step (`Spawning.Before`) and the early monsters do nothing for the rest of the day, weed spawns included (they need hour 3 and the
+  day's mold, so they can't come at landing). `Spawning.Over` is true as soon as the vents are empty, so the moon can be cleared.
+  Log: "Eclipse: X's whole day of monsters comes now ..." and "Eclipse: all of today's monsters are out: N inside, M outside and
+  daytime, in F frames (T ms) ...; doors not open yet. No more spawns today." Debug self-test `--ec-eclipse-test` (lines "ECE ..."):
+  makes every landed moon eclipsed on the host and checks the pass, monsters out, none at the ship, no natural spawns 150 s later.
 - `RoundManager.SpawnScrapInLevel` (prefix + postfix): `scrapAmountMultiplier` times `FloorScrap` while the game places
   scrap, then put back; the floor scrap's worth is remembered for the reward.
 
