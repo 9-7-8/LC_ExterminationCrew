@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.27";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.28";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -59,12 +59,13 @@ namespace ExterminationCrew
         // (friends-pack/getlootforkills-draft-2026-12-05.cfgblock): five tiers by how dangerous a monster is.
         static readonly string[] DefaultTiers =
         {
-            "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy",
+            "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy, Scary",
             "BellCrab, KamikazieBug, MysteryButton, SCP939, scp1507Alpha, scp1507, SCP3166, Roller, BigMouth, Peeper, ButlerBees, LavaStingray, AquaStingray, Honeystinger, OilStingray, CryoStingray, CorpseCrawler, Baboonhawk, Blob, CadaverGrowths, Centipede, RedLocustBees, Hoardingbug, Lasso, Puffer, Stingray, Prototax, Cleaner",
             "Chair, Locker, BagpipeGhost, HarpGhost, EnforcerGhost, Bruce, Nemo, MantisShrimp, Spring, MobileTurret, RollingGiant, SCP106, SCP3231, SCP4271, SCP053, scp173, SCP682, BloodWitch, Skull, Menstalker, SoulDevourerInside, SoulDevourer, CountryRoadCreature, Tourist, VoodooEnemy, BigEyes, Thing, DroopMan, IceLeviathan, Arachnohead, Smile, Creaker, InfectedBunkerSpider, Gildedjester, CosmicFlowerman, Snatcher, Masked, DarkSpring, BushWolf, Butler, CadaverBloom, Maneater, ClaySurgeon, Crawler, Flowerman, GiantKiwi, MouthDog, Nutcracker, Redpill, BunkerSpider, CoilCrab, Aloe, WalkerTurret",
             "TheFiend, NutSlayer, VileVendingMachine, Shyguy, Cabinet, Floatinghead, Hailey, Assimilatedemployee, Emma, Elder, Girl, ForestGiant, Jester, Feiopar, RadMech, EarthLeviathan, Ogopogo",
-            "Scary",
+            "",   // 0.4.28: Surfaced's Scary (it never hurts anyone) moved to tier 0; it was alone here and dropped gold bars
         };
+        static readonly string[] OldTiers = { "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy", null, null, null, "Scary" };
         // Vanilla scrap only (her words: "entirely consists of vanilla scrap"), cheap junk at the bottom, treasure at the top.
         static readonly string[] DefaultItems =
         {
@@ -159,6 +160,7 @@ namespace ExterminationCrew
                 TierItems[t] = Config.Bind(s, "Items", DefaultItems[t], "Vanilla scrap a kill in this tier can drop (one of them, at random).");
                 TierMin[t] = Config.Bind(s, "MinValue", DefaultMin[t], new ConfigDescription("Least a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
                 TierMax[t] = Config.Bind(s, "MaxValue", DefaultMax[t], new ConfigDescription("Most a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
+                if (OldTiers[t] != null) NewDefault(TierMonsters[t], OldTiers[t]);
             }
 
             const string B = "Bodies";
@@ -209,6 +211,7 @@ namespace ExterminationCrew
             Killable.Bind(Config);
             NoInstantKills.Bind(Config);
             Eclipse.Bind(Config);
+            DropWeight.Bind(Config);
             Hunt.Bind(Config);
             HitMarkers.Bind(Config);
             Punching.Bind(Config);
@@ -226,7 +229,7 @@ namespace ExterminationCrew
                 "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
                 "Bodies/HarmlessBodyValues", "Bodies/HarmlessMonsters", "Drops/HarmlessDropValues", "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
-                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
+                "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Drops/MonsterKilledByMonsterDrops", "Drops/DropWeightFollowsWorth", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
                 "Punching/EmptyHandPunch", "Punching/PunchDamage", "Punching/PunchTime", "Punching/StunSecondsPerLevel", "Punching/KnockbackMetresPerLevel");
             LobbyCompat.TryRegister(Logger);
             SilverBars.Api.Delivered += Api.RaiseDelivered;   // 0.4.23: the delivery is Silver Bars'
@@ -247,6 +250,8 @@ namespace ExterminationCrew
             harmony.PatchAll(typeof(EndOfDay));
             harmony.PatchAll(typeof(Bodies));
             Storage.PatchShipInventory(harmony);
+            harmony.PatchAll(typeof(DropWeight));
+            DropWeight.Patch(harmony);
             var go = new GameObject("ExterminationCrew") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
             go.AddComponent<Ticker>();

@@ -56,6 +56,23 @@ The item is spawned like the game spawns scrap (`spawnedScrapContainer`, `fallTi
 own value message (`RoundManager.SyncScrapValuesClientRpc`) resets the moon's totals, so the host sends a named message
 with the item's id and value; clients apply it as soon as the item exists (up to 10 s later).
 
+Harmless drops (0.4.28): a monster priced as harmless (tier F or `Bodies/HarmlessMonsters`, with no drop tier set on purpose by the
+pack, the API or ecstats.json) drops one of tier 0's items, whatever tier list it is on. Surfaced's Scary is in tier 0's default list
+(it was alone in tier 4 and dropped gold bars worth 2-6); tier 4's default list is empty. A `Drops - Tier 0` or `Tier 4` `Monsters`
+value still exactly at the 0.4.27 default takes the new one at start.
+
+Worth-scaled weight (0.4.28, `DropWeight.cs`, `Drops/DropWeightFollowsWorth`, on): a kill drop weighs
+`normal pounds × clamp(worth ÷ normal worth, 0, 1)`, at least 1 lb, where normal pounds = `(Item.weight − 1) × 105` (as the game
+shows it) and normal worth = `(minValue + maxValue) / 2 × RoundManager.scrapValueMultiplier`. Only that piece: the Item is never
+changed. A transpiler on `PlayerControllerB.BeginGrabObject`, `GrabObject` (its coroutine), `GrabObjectClientRpc`,
+`DespawnHeldObjectOnClient`, `SetObjectAsNoLongerHeld`, `PlaceGrabbableObject` and `DestroyItemInSlot` (the game's 7
+carried-weight sums) replaces `ldfld GrabbableObject::itemProperties; ldfld Item::weight` with `call DropWeight.Of(GrabbableObject)`,
+so adding and taking away always use the same number (log at start: "Worth-scaled weight: 7 carried-weight sums in 7 methods ...").
+The host sends each piece's weight (named message `ExterminationCrew.DropWeight`), and all of them to a player who joins (on their
+counts request). Pieces in the ship are saved under `ExterminationCrew_DropWeights` (item, worth, position) and matched again after
+`StartOfRound.LoadShipGrabbableItems`. Not covered: other mods that sum carried weight themselves from `itemProperties.weight`, and
+storage mods that respawn an item (Company R&D's storage, Ship Inventory): a piece taken back out of those weighs as usual.
+
 ### Bodies
 Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no asset bundle at all.
 - One network item made in code (`MonsterBody`, a `PhysicsProp`): the prefab is added in `GameNetworkManager.Start`

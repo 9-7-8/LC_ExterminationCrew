@@ -230,6 +230,7 @@ namespace ExterminationCrew
             if (dirty && IsServer) { dirty = false; Now.Pending = Reward.Pending; Send(null); }
             AskOnce();
             Values.Tick();
+            DropWeight.Tick();
         }
 
         static void Clear()
@@ -257,8 +258,9 @@ namespace ExterminationCrew
             {
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
-                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => Send(c));
+                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { Send(c); DropWeight.SendAll(c); });
                 Bodies.Hook(true);
+                DropWeight.Hook(true);
             }
             else
             {
@@ -266,6 +268,7 @@ namespace ExterminationCrew
                 msg.RegisterNamedMessageHandler(StateMsg, (_, r) => Got(Read(r)));
                 msg.RegisterNamedMessageHandler(ValueMsg, (_, r) => Values.Got(r));
                 Bodies.Hook(false);
+                DropWeight.Hook(false);
             }
         }
 
@@ -275,6 +278,7 @@ namespace ExterminationCrew
             var msg = NetworkManager.Singleton?.CustomMessagingManager;
             if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg }) msg.UnregisterNamedMessageHandler(m);
             Bodies.Unhook();
+            DropWeight.Unhook();
             hooked = false; tracked.Clear(); active = false; Now = new Tally();
         }
 

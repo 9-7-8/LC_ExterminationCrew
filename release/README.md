@@ -7,7 +7,8 @@ there's less scrap lying around the facility, and a crew that clears a moon of e
 to the Company.
 
 - **Every kill pays.** Each monster drops a piece of vanilla scrap where it dies. The more dangerous the monster, the more
-  it's worth: a Hoarding bug drops a few credits' worth, a Forest Keeper a small fortune.
+  it's worth: a Hoarding bug drops a few credits' worth, a Forest Keeper a small fortune. A drop weighs what it's worth: a cheap gold
+  bar from a harmless monster is light.
 - **Bring the bodies home.** Every monster you kill leaves its body, its own model as it fell, shrunk so you can carry it.
   Haul it back to the ship and sell it at the Company. Modded monsters too; Masked drop their mask.
 - **Less free loot.** Only half the usual scrap lies on the floor (you choose), so kills make up the rest.

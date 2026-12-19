@@ -692,6 +692,15 @@ namespace ExterminationCrew
                 Plugin.MoonSpawnHours.Value = $"Titan = 23, {StartOfRound.Instance.currentLevel.PlanetName} = 19";
                 Check(Spawning.LastHour(rm.currentLevel) == 19, "a moon's own last spawn hour beats the default", Plugin.MoonSpawnHours.Value);
                 Plugin.MoonSpawnHours.Value = was;
+                // 0.4.28: worth-scaled weight of monster drops
+                Check(DropWeight.swapped == 7, "all 7 carried-weight sums read a piece's own weight", DropWeight.swapped.ToString());
+                var gold = Names.Item("Gold bar");
+                if (gold != null)
+                {
+                    float light = DropWeight.Scaled(gold, 6), full = DropWeight.Scaled(gold, 100000);
+                    Check(light < gold.weight && light >= 1f + 1f / 105f - 0.001f, "a $6 gold bar drop is lighter than a gold bar", $"{(light - 1f) * 105f:0} lb vs {(gold.weight - 1f) * 105f:0} lb");
+                    Check(Mathf.Approximately(full, gold.weight), "a drop worth more than usual weighs the usual amount");
+                }
                 // 0.4.25: inside monsters all out by 4 PM, with the game's count for the day
                 Check(Spawning.InsideLastHour(rm.currentLevel) == 16, "inside monsters are all out by 4 PM by default", Spawning.InsideLastHour(rm.currentLevel).ToString());
                 Check(Spawning.LastHour(rm.currentLevel) == 22, "the moon's last spawn hour is still the outside one (10 PM)");
@@ -720,6 +729,7 @@ namespace ExterminationCrew
                     var g = drops[0];
                     Check(g.scrapValue >= Plugin.TierMin[1].Value && g.scrapValue <= Plugin.TierMax[1].Value, "worth a tier 1 drop", $"{g.itemProperties.itemName} {g.scrapValue}");
                     Check(Names.Split(Plugin.TierItems[1].Value).Select(Names.Norm).Contains(Names.Norm(g.itemProperties.itemName)), "from tier 1's vanilla list", g.itemProperties.itemName);
+                    Check(Mathf.Abs(DropWeight.Of(g) - DropWeight.Scaled(g.itemProperties, g.scrapValue)) < 0.001f && DropWeight.Of(g) <= g.itemProperties.weight, "its weight follows its worth (0.4.28)", $"{(DropWeight.Of(g) - 1f) * 105f:0} lb, the item normally {(g.itemProperties.weight - 1f) * 105f:0} lb");
                     Check(Mathf.Abs(rm.totalScrapValueInLevel - total0 - g.scrapValue) < 0.5f, "added to the moon's total", $"{total0} → {rm.totalScrapValueInLevel}");
                     yield return LookAt(g.transform.position, standFrom);
                     yield return Picture("drop");

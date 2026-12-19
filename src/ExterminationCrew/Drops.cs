@@ -14,12 +14,17 @@ namespace ExterminationCrew
         {
             if (!Plugin.Drops.Value || Names.In(t.Ai, Plugin.NoDrop) || Traps.Is(t.Ai)) return;   // traps drop nothing
             int tier = Tier(t.Ai);
-            var item = Pick(Plugin.TierItems[tier].Value);
-            if (item == null) { Plugin.Log.LogWarning($"No item from tier {tier}'s list ({Plugin.TierItems[tier].Value}) exists in this game: {t.Name} dropped nothing"); return; }
+            // 0.4.28: a harmless monster's drop (worth HarmlessDropValues) is one of tier 0's items, whatever list it's on (Surfaced's
+            // Scary, harmless but once alone in tier 4, dropped a $6 gold bar; the owner, 2026-12-18)
+            bool harmless = Bodies.Harmless(t.Ai) && !TierGiven(t.Ai);
+            int itemTier = harmless ? 0 : tier;
+            var item = Pick(Plugin.TierItems[itemTier].Value);
+            if (item == null) { Plugin.Log.LogWarning($"No item from tier {itemTier}'s list ({Plugin.TierItems[itemTier].Value}) exists in this game: {t.Name} dropped nothing"); return; }
             int lo = Plugin.TierMin[tier].Value, hi = Mathf.Max(lo, Plugin.TierMax[tier].Value);
-            int value = Bodies.Harmless(t.Ai) && !TierGiven(t.Ai) ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
+            int value = harmless ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
             var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, Inside(t.At), value, true);
-            if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}) dropped {item.itemName} worth {value}");
+            if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}{(harmless && tier != 0 ? ", harmless: tier 0's items" : "")}) dropped {item.itemName} worth {value}");
+            if (g != null) DropWeight.Dropped(g, value);   // 0.4.28: worth-scaled weight
             Api.RaiseDropped(t.Ai, g);
         }
 

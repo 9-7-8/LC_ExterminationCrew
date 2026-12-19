@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.28
+- A monster's dropped scrap weighs in proportion to what it's worth (worth-scaled weight, new setting Drops/DropWeightFollowsWorth, on): a gold bar dropped worth $6 weighs about a tenth of a gold bar, never more than the item normally does, at least 1 lb. Only that piece; scrap on the floor keeps its weight. Everyone sees the same weight, and pieces in the ship keep it through a save.
+- Harmless monsters' drops come from tier 0's items: Surfaced's Scary (it never hurts anyone) is moved from "Drops - Tier 4" to tier 0, so it no longer drops gold bars. Tier lists still exactly at the old default update by themselves.
 ## 0.4.27
 - Surfaced's Horse is priced as harmless (body 4-10, drop 2-6; it was paying 88-119 a body): added to Bodies/HarmlessMonsters.
 - Urchin bodies weigh 1 lb (Bodies/BodyWeights "Urchin = 1"; they were 35 lb, the default for unlisted monsters).
