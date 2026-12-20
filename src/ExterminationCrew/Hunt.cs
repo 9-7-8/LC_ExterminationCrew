@@ -199,7 +199,8 @@ namespace ExterminationCrew
             LastDeath = (t.Name, t.LastBy, recent, drops);
             if (t.Ai != null && drops) { Drops.For(t); Bodies.For(t); }
             Api.RaiseKilled(t.Ai, t.Counted);
-            try { HitMarkers.Killed(t.Name, t.LastBy, recent); } catch (Exception e) { Plugin.Log.LogWarning("Kill line not sent: " + e.Message); }
+            int left = tracked.Values.Count(x => !x.Dead && x.Ai != null && !x.Ai.isEnemyDead && Counts(x.Ai));
+            try { HitMarkers.Killed(t.Name, t.LastBy, recent, left, !Spawning.Over()); } catch (Exception e) { Plugin.Log.LogWarning("Kill line not sent: " + e.Message); }
             dirty = true;
         }
 

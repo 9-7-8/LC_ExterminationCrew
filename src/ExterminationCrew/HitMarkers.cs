@@ -103,20 +103,26 @@ namespace ExterminationCrew
         }
 
         /// <summary>Host, from Hunt.Died: everyone hears who killed what.</summary>
-        internal static void Killed(string name, int by, bool recent)
+        internal static void Killed(string name, int by, bool recent, int left, bool more)
         {
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsServer) return;
             int who = recent ? by : Hunt.ByNobody;
-            GotKill(name, who);
+            GotKill(name, who, left, more);
             using (var w = new FastBufferWriter(256, Allocator.Temp))
             {
                 w.WriteValueSafe(name); w.WriteValueSafe(who);
+                w.WriteValueSafe(left); w.WriteValueSafe(more);   // 0.4.35; an older joiner reads only the first two
                 Hunt.ToClients(KillMsg, w);   // not to the host itself: it has just shown the line above (to all, the host saw it twice)
             }
         }
 
-        static void GotKill(string name, int who)
+        /// <summary>"(3 remaining)": monsters on the moon that still count towards clearing it (her ask 2026-12-20, play night);
+        /// "more to come" while the moon can still spawn. -1 = an older host that didn't send it: no count.</summary>
+        internal static string Remaining(int left, bool more) =>
+            left < 0 ? "" : more ? $" ({left} remaining, more to come)" : $" ({left} remaining)";
+
+        static void GotKill(string name, int who, int left, bool more)
         {
             if (!AnyOn) return;
             var me = GameNetworkManager.Instance?.localPlayerController;
@@ -133,7 +139,7 @@ namespace ExterminationCrew
                 : who == Hunt.ByMonster ? $"{name} killed by another monster"
                 : who == Hunt.ByTrap ? $"{name} killed by a trap or explosion"
                 : $"{name} died";
-            View.Get().Line(line, mine);
+            View.Get().Line(line + Remaining(left, more), mine);
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
@@ -144,7 +150,9 @@ namespace ExterminationCrew
             if (!NetworkManager.Singleton.IsServer)
             {
                 msg.RegisterNamedMessageHandler(HitBackMsg, (_, r) => { r.ReadValueSafe(out string n); r.ReadValueSafe(out int f); r.ReadValueSafe(out int l); GotHitBack(n, f, l); });
-                msg.RegisterNamedMessageHandler(KillMsg, (_, r) => { r.ReadValueSafe(out string n); r.ReadValueSafe(out int w); GotKill(n, w); });
+                msg.RegisterNamedMessageHandler(KillMsg, (_, r) => { r.ReadValueSafe(out string n); r.ReadValueSafe(out int w); int left = -1; bool more = false;
+                    if (r.TryBeginRead(sizeof(int) + 1)) { r.ReadValue(out left); r.ReadValue(out more); }
+                    GotKill(n, w, left, more); });
             }
         }
 
