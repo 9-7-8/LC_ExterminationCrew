@@ -2,6 +2,7 @@
 
 ## 0.4.35
 - Kill lines say how many monsters are left to clear the moon: "You killed Virox Drone (3 remaining)", with "more to come" while the moon can still spawn monsters. A joiner on 0.4.34 or older still gets the line without the count.
+- Traps (mobs that can't move, like the Vile Vending Machine and the Spark Tower) are no longer made killable: they keep their own mod's rules. "Killing" the Vile Vending Machine left it half-working, with an error each time it took an item.
 
 ## 0.4.34
 - Hosting loads faster in packs with many monsters: which monsters can hurt players is worked out once for each version of a monster mod and remembered, instead of every session. The first time you host after installing or updating still takes the longer time.

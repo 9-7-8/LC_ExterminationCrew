@@ -104,7 +104,7 @@ namespace ExterminationCrew
                     foreach (var list in new[] { l.Enemies, l.OutsideEnemies, l.DaytimeEnemies })
                         if (list != null)
                             foreach (var s in list)
-                                if (s?.enemyType != null && !s.enemyType.canDie) { s.enemyType.canDie = true; marked++; }
+                                if (s?.enemyType != null && !s.enemyType.canDie && !Traps.Is(s.enemyType)) { s.enemyType.canDie = true; marked++; }
             if (marked > 0) Plugin.Log.LogInfo($"Every monster can be killed: {marked} monster types the game marked \"can't die\" are now killable.");
             var msg = NetworkManager.Singleton?.CustomMessagingManager;
             if (msg != null && NetworkManager.Singleton.IsServer)
@@ -130,6 +130,9 @@ namespace ExterminationCrew
         static void Spawned(EnemyAI __instance)
         {
             if (!Active || __instance == null || __instance.enemyType == null) return;
+            // Traps (can't move: the Vile Vending Machine, Spark Tower...) keep the game's own rules: "killing" the vending machine left it
+            // half-working, with errors each time it took an item (her report 2026-12-20: "it should be dealt with as other traps are")
+            if (Traps.Is(__instance)) return;
             if (!__instance.enemyType.canDie) __instance.enemyType.canDie = true;   // types added after launch
             int hp = HealthOf(__instance.enemyType, OwnHealth(__instance));
             __instance.enemyHP = hp;
@@ -152,7 +155,7 @@ namespace ExterminationCrew
         {
             try
             {
-                if (!Active || __instance == null || __instance.isEnemyDead || force <= 0) return;
+                if (!Active || __instance == null || __instance.isEnemyDead || force <= 0 || Traps.Is(__instance)) return;
                 var nm = NetworkManager.Singleton;
                 if (nm == null || !__instance.IsSpawned) return;
                 int by = Hunt.HitBy(__instance, playerWhoHit);
@@ -169,7 +172,7 @@ namespace ExterminationCrew
         /// <summary>Host: takes a hit off the monster's health; at 0 it dies on every machine.</summary>
         static void Take(EnemyAI ai, int force, int by)
         {
-            if (ai == null || ai.isEnemyDead || !ai.IsSpawned) return;
+            if (ai == null || ai.isEnemyDead || !ai.IsSpawned || Traps.Is(ai)) return;   // a guest on 0.4.34 still sends trap hits
             Hunt.NoteHit(ai, by);
             ulong id = ai.NetworkObjectId;
             if (!health.TryGetValue(id, out float hp)) hp = HealthOf(ai.enemyType, OwnHealth(ai));
