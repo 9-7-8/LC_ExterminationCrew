@@ -188,6 +188,7 @@ namespace ExterminationCrew
                 yield return null;
                 if (e == null) yield break;
                 if (e.enemyType != null && e.enemyType.enemyName == "Blob") { e.NetworkObject.Despawn(); yield break; }
+                Release(e); // again on the host, just before the move, in case someone got on since it died
                 e.transform.position = new Vector3(-10000f, -10000f, -10000f);
                 e.SyncPositionToClients();
             }
@@ -317,6 +318,31 @@ namespace ExterminationCrew
         {
             if (!destroy || !Plugin.On || __instance == null || __instance.NetworkObject == null || !Wanted(__instance) || IsMasked(__instance)) return;
             Snapshots.Take(__instance);
+        }
+
+        /// <summary>Everyone: a dead monster you can stand on (a Mobile Turret) stops carrying players. Its corpse is moved far
+        /// away once its body is out, and a player standing on it went with it (2026-12-20 play night: she died at -10000).</summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.KillEnemy))]
+        static void LetGo(EnemyAI __instance) { if (Plugin.On && Plugin.BodiesOn.Value && __instance != null) Release(__instance); }
+
+        internal static void Release(EnemyAI e)
+        {
+            var sor = StartOfRound.Instance;
+            if (e == null || sor == null) return;
+            foreach (var r in e.GetComponentsInChildren<PlayerPhysicsRegion>(true))
+            {
+                if (r == null) continue;
+                r.disablePhysicsRegion = true;
+                if (r.physicsCollider != null) r.physicsCollider.enabled = false;
+                sor.CurrentPlayerPhysicsRegions?.Remove(r);
+                var holder = r.physicsTransform != null ? r.physicsTransform : r.transform;
+                foreach (var pl in sor.allPlayerScripts)
+                    if (pl != null && pl.transform.parent != null && pl.transform.parent.IsChildOf(holder))
+                    {
+                        pl.transform.SetParent(null, true);
+                        Plugin.Log.LogInfo($"{pl.playerUsername} was standing on {e.enemyType?.enemyName} as it died, and was let go");
+                    }
+            }
         }
     }
 
