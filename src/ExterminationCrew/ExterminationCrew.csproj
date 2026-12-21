@@ -13,7 +13,7 @@
     <GameManaged>C:\Program Files (x86)\Steam\steamapps\common\Lethal Company\Lethal Company_Data\Managed</GameManaged>
     <!-- the soft dependencies, only read from (never written to) the Extermination Company Modpack profile (was Friends Pack); not shipped -->
     <SilverBarsDll Condition="'$(SilverBarsDll)' == ''">$(MSBuildProjectDirectory)\..\..\..\LC_SilverBars\src\SilverBars\bin\Release\netstandard2.1\SilverBars.dll</SilverBarsDll>
-    <Pack>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Extermination Company Modpack</Pack>
+    <Pack Condition="'$(Pack)' == ''">$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Extermination Company Modpack</Pack>
   </PropertyGroup>
   <!-- the game test (SelfTest/) is Debug only: a Release build never contains it -->
   <ItemGroup Condition="'$(Configuration)' == 'Release'">
