@@ -53,6 +53,10 @@ namespace ExterminationCrew
         static bool Guest => NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient && !NetworkManager.Singleton.IsServer;
         internal static bool Active => Plugin.On && On != null && (Guest && hostOn.HasValue ? hostOn.Value : On.Value);
         internal static int Damage => Guest && hostDamage.HasValue ? hostDamage.Value : KillDamage?.Value ?? 100;
+        /// <summary>A would-be kill's damage for this monster: InstantKillDamage, or its auto-balanced cap when lower (0.4.36, AutoBalance.cs).</summary>
+        internal static int DamageFor(Type who) { int cap = AutoBalance.CapFor(who); return cap > 0 ? Math.Min(cap, Damage) : Damage; }
+        /// <summary>DamagePlayer is running for a converted kill or a grab: its damage is already the monster's own.</summary>
+        internal static bool Converting => inner || holdDeath;
         static float Cooldown => Guest && hostCooldown.HasValue ? hostCooldown.Value : GrabCooldown?.Value ?? 5f;
         static float GraceTime => Guest && hostGrace.HasValue ? hostGrace.Value : Grace?.Value ?? 3f;
 
@@ -208,7 +212,7 @@ namespace ExterminationCrew
 
         /// <summary>The monster type whose code made this call, or null (not a monster, or already damage). fromDamage: called from inside
         /// DamagePlayer itself, whose own frame is skipped.</summary>
-        static Type Monster(bool fromDamage = false)
+        internal static Type Monster(bool fromDamage = false)
         {
             var game = typeof(EnemyAI).Assembly;
             bool skipped = !fromDamage;
@@ -252,7 +256,7 @@ namespace ExterminationCrew
                 int before = __instance.health;
                 spawnBodyWas = spawnBody; offsetWas = positionOffset; dropWas = setOverrideDropItems;
                 inner = true;
-                try { __instance.DamagePlayer(Damage, true, true, causeOfDeath, deathAnimation, false, bodyVelocity); }
+                try { __instance.DamagePlayer(DamageFor(who), true, true, causeOfDeath, deathAnimation, false, bodyVelocity); }
                 finally { inner = false; }
                 if (__instance.isPlayerDead) return false;
                 Plugin.Log.LogInfo($"{who.Name} would have killed {__instance.playerUsername} outright; took {before - __instance.health} health instead ({__instance.health} left).");
@@ -305,7 +309,7 @@ namespace ExterminationCrew
                 if (p == null || (int)p.playerClientId != playerId || p.isPlayerDead || doomed.Contains(p.playerClientId)) return;
                 int before = p.health;
                 wouldDie = false; holdDeath = true;
-                try { p.DamagePlayer(Damage, true, true, e is ForestGiantAI ? CauseOfDeath.Crushing : CauseOfDeath.Strangulation, 0, false, Vector3.zero); }
+                try { p.DamagePlayer(DamageFor(e.GetType()), true, true, e is ForestGiantAI ? CauseOfDeath.Crushing : CauseOfDeath.Strangulation, 0, false, Vector3.zero); }
                 finally { holdDeath = false; }
                 string who = e.enemyType?.enemyName ?? e.GetType().Name;
                 lastHit[e.GetType().FullName + "|" + p.playerClientId] = Time.realtimeSinceStartup + 8f;   // its own kill call later does nothing more

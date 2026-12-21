@@ -42,6 +42,9 @@ Every setting is in the config file and in LethalConfig. Everyone in the lobby n
 - **Moons by danger.** The terminal's moons page lists the moons under a heading for each danger letter, easiest first. Modded
   moons keep the difficulty their makers gave them; moons without one get a letter from their scrap. LethalLevelLoader's sort and
   filter commands still work.
+- **Even tiers, if you want them.** Turn on `Spawning/AutoBalanceDamage` and monsters that would crowd one danger tier because
+  they kill in one hit get a softer hit instead (two to four hits to kill), just enough to spread the monsters evenly across the tiers.
+  Only damage changes; every change is listed in the tier table.
 
 For mod makers: a public API (`ExterminationCrew.Api`) with the counts, drop tiers, rewards and events, and a monster table
 (`ExterminationCrew.MonsterTable`, or just ship an `ecstats.json` with your monsters) to give your monsters their own danger,

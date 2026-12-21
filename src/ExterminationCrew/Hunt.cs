@@ -259,7 +259,7 @@ namespace ExterminationCrew
             {
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
-                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); });
+                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); AutoBalance.Send(c); });
                 Bodies.Hook(true);
                 DropWeight.Hook(true);
             }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.36
+- New setting `Spawning/AutoBalanceDamage` (off by default): evens out the danger tiers by lowering some monsters' damage, and only their damage. A monster that kills in one hit is always tier B or higher, which crowds tier B; with this on, such a monster whose score would put it lower can have its damage per hit cut to 50, 34 or 25 (two, three or four hits to kill), only where that makes the number of monsters in each tier more even, and it then takes the tier its score gives. Health, speed and attack timing never change. Monsters that kill outright (Bracken, Forest Giant grabs and the like) are only changed while `Monster damage/NoInstantKills` is on; their kill then does the lowered damage. Each change is logged ("Bruce: damage 100 -> 50 (auto-balance, tier B -> C)") and shown in BepInEx/ExterminationCrew-monster-tiers.txt with the tier counts before and after. The host's setting counts for everyone.
+
 ## 0.4.35
 - Kill lines say how many monsters are left to clear the moon: "You killed Virox Drone (3 remaining)", with "more to come" while the moon can still spawn monsters. A joiner on 0.4.34 or older still gets the line without the count.
 - Traps (mobs that can't move, like the Vile Vending Machine and the Spark Tower) are no longer made killable: they keep their own mod's rules. "Killing" the Vile Vending Machine left it half-working, with an error each time it took an item.

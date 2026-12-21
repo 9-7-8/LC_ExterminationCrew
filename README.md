@@ -179,6 +179,26 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   The plus keeps its meaning (the top tier opens earlier in the day).
   A monster that kills in one hit (`KillPlayer…`, an explosion, or 100 damage), or is named in `Spawning/OneHitMonsters` (0.4.8,
   default `BigMouth`: small bites, but fast enough to kill from full health), is raised to tier B if it scored lower.
+- Auto-balanced damage (0.4.36; `Spawning/AutoBalanceDamage`, off by default; `AutoBalance.cs`): each side's tiers are an even split by score,
+  so only hand-written tiers and the one-hit rule above make them uneven (the B bulge). With the setting on, `Danger.RateAll` first tiers
+  both sides without notes, then a greedy pass may cap the per-hit damage of monsters the one-hit rule lifts because of their damage (kill
+  outright or hit for 100; not those named in `OneHitMonsters` and not hand-tiered ones) at 50, 34 or 25 (2, 3 or 4 hits). Each round keeps
+  the one change that most lowers the sum of squared differences between each tier's count and the mean, inside and outside added
+  together (one monster's damage is the same on both sides), until no change helps; between equally good ones the smaller cut wins. A
+  capped monster is no longer one-hit, its score uses the cap, and it takes the tier its score gives. Raising damage is never tried: in a
+  ranked split a higher score only swaps places, and a new one-hit killer only adds to B. Health, speed and cooldowns are untouched.
+  Each change is logged (`Bruce: damage 100 -> 50 (auto-balance, tier B -> C)`), with a summary line (`Auto-balance
+  (Spawning/AutoBalanceDamage): 4 monsters changed, unevenness 21.6 -> 1.6; inside D11 C9 B14 A11 S11 -> ...`), and the tier table shows
+  the counts before and after, the damage as `50 (auto-balanced, was 100)` and the note in its How column.
+  In game the caps are the host's: it sends them (named message `ExterminationCrew.Balance`: count, then name and cap) to everyone at
+  lobby start and to each guest when it asks for the counts; a guest applies only the host's, mapped by name to the monster's AI class (a
+  class two monsters share is only capped when both have the same cap). On the hit player's machine `PlayerControllerB.DamagePlayer`
+  (prefix, high; not fall damage) finds the monster on the call stack as No instant kills does and lowers the damage to the cap. Monsters
+  that kill outright have no damage number: they're only candidates while the host's `NoInstantKills` is on, and then the converted kill
+  and the Forest Giant and Masked grab deal the lower of `InstantKillDamage` and the cap (`NoInstantKills.DamageFor`). With
+  `NoInstantKills` off they're left out and keep the one-hit rule. Checked offline on the 2026-12-12 full-pack tier table (a Python
+  copy of the pass): inside D11 C9 B14 A11 S11 -> D11 C11 B12 A11 S11, outside D7 C5 B9 A7 S6 -> D7 C7 B7 A7 S6, four monsters
+  capped at 50. Not yet run in game.
 - Spawns by tier (`Spawning/DangerTiers`, on by default; `Spawning.cs`): in each spawn step our pass also sets to 0, for the call, the
   weights of monsters above the tier allowed now (put back after). The moon's own risk letter is the top (S+ and S++ are S). From 6 AM
   the day unlocks the tiers in even steps, tier D first, so the top tier opens about 20:00 on an S moon (16:00 on S+, 13:00 on S++,

@@ -46,6 +46,12 @@ namespace ExterminationCrew
             public float[] Score = new float[2];
             public int[] Tier = { -1, -1 };   // 0 = lowest (D); F (-2) = can't hurt players; Trap (-3) = can't move; -1 = doesn't spawn on that side
             public bool Trap;                 // can't move at all (Traps.cs): no tier, never counts
+            public int Balanced;              // auto-balanced damage cap (AutoBalance.cs), 0 = none
+            public string BalanceNote;        // "damage 100 -> 50 (auto-balance, tier B -> C)"
+            /// <summary>Damage per hit as it plays: the auto-balanced cap when there is one.</summary>
+            public int Hit => Balanced > 0 ? Math.Min(Balanced, Damage) : Damage;
+            /// <summary>Counts as killing in one hit: kills outright (unless auto-balanced) or hits for 100.</summary>
+            public bool OneHit => (Kills && Balanced == 0) || Hit >= 100;
             public bool Inside => On[0];
             public int TierInside => Tier[0];
         }
@@ -570,21 +576,34 @@ namespace ExterminationCrew
             if (Ratings.Any(x => x.Trap)) Plugin.Log.LogInfo("Traps (can't move; no tier, never count): " + string.Join(", ", Ratings.Where(x => x.Trap).Select(x => x.Name)));
             var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
             TierCount = used.Count == 0 ? 1 : used.Count;
-            for (int side = 0; side < 2; side++) RateSide(side, used);
+            // 0.4.36: Spawning/AutoBalanceDamage lowers some one-hit monsters' damage to even out the tiers (AutoBalance.cs)
+            bool balance = AutoBalance.Wanted;
+            for (int side = 0; side < 2; side++) RateSide(side, used, !balance);
+            if (balance)
+            {
+                AutoBalance.Run(used);
+                for (int side = 0; side < 2; side++) RateSide(side, used, true);
+                foreach (var r in Ratings.Where(x => x.BalanceNote != null)) r.How += "; " + r.BalanceNote;
+            }
+            else AutoBalance.Clear();
         }
 
+        /// <summary>One side's tiered monsters: on that side, able to hurt a player, not a trap.</summary>
+        internal static List<Rating> Pool(int side) => Ratings.Where(x => x.On[side] && x.CanHurt && !x.Trap).ToList();
+
         /// <summary>One side's monsters only: the toughest killable one, the per-power median and the tier split all come from that side.
-        /// Tier F (can't hurt) and traps (can't move) stay out of all of it.</summary>
-        static void RateSide(int side, List<int> used)
+        /// Tier F (can't hurt) and traps (can't move) stay out of all of it. notes: add the "why" notes to each monster's How (the final
+        /// pass; the auto-balance tries many passes without them).</summary>
+        internal static void RateSide(int side, List<int> used, bool notes = true)
         {
-            var pool = Ratings.Where(x => x.On[side] && x.CanHurt && !x.Trap).ToList();
+            var pool = Pool(side);
             var killable = pool.Where(x => x.CanDie).Select(x => x.Health).DefaultIfEmpty(10).Max();
             foreach (var r in pool.Where(x => x.Damage > 0))
             {
                 float tough = r.CanDie ? r.Health : 3f * killable;
                 // how fast it kills a player from full health (her catch 2026-12-12: the Jester and the Ghost Girl kill in one hit, but the old
                 // damage-per-second came out low for them because their hits are 5 s apart): the first hit after 1 s, then one per cooldown
-                int hits = Mathf.CeilToInt(100f / r.Damage);
+                int hits = Mathf.CeilToInt(100f / r.Hit);
                 float kill = 1f + (hits - 1) * Mathf.Max(0.1f, r.Cooldown);
                 r.Score[side] = Mathf.Log(1f + 100f / kill * tough);
             }
@@ -594,7 +613,7 @@ namespace ExterminationCrew
             {
                 r.Score[side] = Mathf.Max(0.01f, r.Type.PowerLevel) * perPower;
                 string note = $"; scored from PowerLevel {r.Type.PowerLevel.ToString("0.##", CultureInfo.InvariantCulture)}";
-                if (!r.How.Contains(note)) r.How += note;
+                if (notes && !r.How.Contains(note)) r.How += note;
             }
             // hand-written scores (MonsterTable) take the place of the worked-out ones
             foreach (var r in pool.Where(x => x.HandScore >= 0f)) r.Score[side] = r.HandScore;
@@ -609,10 +628,10 @@ namespace ExterminationCrew
             // plus the monsters named in Spawning/OneHitMonsters: they kill from full health in a moment even with small hits
             // (her D22 play night: "I also just got one shot by a giant pair of teeth", BigMouth, 5 damage a bite)
             var named = new HashSet<string>(Names.Split(Plugin.OneHitMonsters.Value), StringComparer.OrdinalIgnoreCase);
-            foreach (var r in pool.Where(x => (x.Kills || x.Damage >= 100 || named.Contains(x.Name)) && x.Tier[side] < b))
+            foreach (var r in pool.Where(x => (x.OneHit || named.Contains(x.Name)) && x.Tier[side] < b))
             {
                 r.Tier[side] = b;
-                if (!r.How.Contains("one hit")) r.How += named.Contains(r.Name) && !r.Kills && r.Damage < 100
+                if (notes && !r.How.Contains("one hit")) r.How += named.Contains(r.Name) && !r.OneHit
                     ? "; listed in OneHitMonsters, so tier B or higher" : "; kills in one hit, so tier B or higher";
             }
         }
@@ -624,13 +643,15 @@ namespace ExterminationCrew
             sb.AppendLine($"Extermination Crew: monster danger scores and tiers ({DateTime.Now:yyyy-MM-dd HH:mm})");
             sb.AppendLine("Score = ln(1 + 100 / seconds to kill a player from 100 health x hits to kill it with a shovel). The first hit lands after 1 s, then one per cooldown; an instant kill counts as 100 damage. Tier F = can't hurt a player, left out of the math. Trap = can't move at all: not a monster, no tier, never counts.");
             sb.AppendLine($"Moon tiers in use: {string.Join(", ", sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).Select(x => Letters[x]))}");
+            if (AutoBalance.Wanted)
+                sb.AppendLine($"Auto-balanced damage (Spawning/AutoBalanceDamage): {(AutoBalance.Table.Count == 0 ? "no monster changed" : string.Join("; ", Ratings.Where(r => r.Balanced > 0).Select(r => r.Name + ": " + r.BalanceNote)))}. Tier counts: {string.Join("; ", AutoBalance.Summary)}.");
             sb.AppendLine();
             for (int side = 0; side < 2; side++)
             {
                 sb.AppendLine($"{(side == 0 ? "INSIDE" : "OUTSIDE (outside and daytime lists)")} monsters, tiered on their own");
                 sb.AppendLine("Tier | Score | Monster | Health | Damage | Every (s) | Speed | Mod | Version | How it was read | Numbers from");
                 foreach (var r in Ratings.Where(x => x.On[side]).OrderBy(x => x.Tier[side]).ThenBy(x => x.Score[side]))
-                    sb.AppendLine($"{Letter(r.Tier[side])} | {r.Score[side].ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Damage.ToString(inv) : "-")} | {r.Cooldown.ToString("0.##", inv)} | {(r.Speed > 0 ? r.Speed.ToString("0.#", inv) : "-")} | {r.Mod} | {r.ModVersion} | {r.How} | {r.Source}");
+                    sb.AppendLine($"{Letter(r.Tier[side])} | {r.Score[side].ToString("0.00", inv)} | {r.Name} | {(r.CanDie ? r.Health.ToString(inv) : "can't die")}{(r.FromEcda ? " (ECDA)" : "")} | {(r.Damage > 0 ? r.Hit.ToString(inv) + (r.Balanced > 0 ? $" (auto-balanced, was {(r.Kills ? "kill " : "")}{r.Damage.ToString(inv)})" : "") : "-")} | {r.Cooldown.ToString("0.##", inv)} | {(r.Speed > 0 ? r.Speed.ToString("0.#", inv) : "-")} | {r.Mod} | {r.ModVersion} | {r.How} | {r.Source}");
                 sb.AppendLine();
             }
             sb.AppendLine("Moon | Risk | Tier | Inside monsters above its tier | Outside monsters above its tier (would not spawn there; tier F always can)");
