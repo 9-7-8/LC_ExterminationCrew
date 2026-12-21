@@ -371,7 +371,7 @@ namespace ExterminationCrew
             get
             {
                 string v = (Plugin.MoonLetterRule?.Value ?? "").Trim();
-                return v.Equals("Spread", StringComparison.OrdinalIgnoreCase) ? "Spread" : v.Equals("Keep", StringComparison.OrdinalIgnoreCase) ? "Keep" : "Authored";
+                return v.Equals("Spread", StringComparison.OrdinalIgnoreCase) ? "Spread" : v.Equals("Even", StringComparison.OrdinalIgnoreCase) ? "Even" : v.Equals("Keep", StringComparison.OrdinalIgnoreCase) ? "Keep" : "Authored";
             }
         }
 
@@ -399,7 +399,32 @@ namespace ExterminationCrew
                 foreach (var l in fighting) { if (!Original.TryGetValue(l, out var o)) Original[l] = o = l.riskLevel ?? ""; l.riskLevel = o; }
                 var modded = fighting.Where(l => !VanillaMoons.Contains(Bare(l.PlanetName))).ToList();
                 foreach (var l in fighting.Except(modded)) LetterSource[l] = "the game's own";
-                if (rule == "Spread")
+                if (rule == "Even")
+                {
+                    // her ask 2026-12-20: "ignore the provided difficulty tier of modded moons, and rebalance the scheme so there's about
+                    // an equal number of moons in every category". The game's moons keep theirs; the modded ones (ranked by Ease as in
+                    // Spread) fill the letters so each letter ends up with as near the same number of moons, all moons counted.
+                    var count = new int[Letters.Length];
+                    foreach (var l in fighting.Except(modded)) { int t = OwnTierOf(Original[l]); if (t >= 0) count[Math.Min(t, Letters.Length - 1)]++; }
+                    var add = new int[Letters.Length];
+                    for (int n = 0; n < modded.Count; n++)
+                    {
+                        int best = 0;
+                        for (int i = 1; i < Letters.Length; i++) if (count[i] + add[i] < count[best] + add[best]) best = i;
+                        add[best]++;
+                    }
+                    var ranked = modded.OrderBy(Ease).ThenBy(l => { int t = OwnTierOf(Original[l]); return t < 0 ? 99 : t; }).ThenBy(l => l.PlanetName).ToList();
+                    int at = 0;
+                    for (int i = 0; i < Letters.Length; i++)
+                        for (int n = 0; n < add[i]; n++, at++)
+                        {
+                            var l = ranked[at];
+                            l.riskLevel = Letters[i];
+                            LetterSource[l] = $"even split by scrap {Ease(l):0}, its own letter {(Original[l].Trim().Length > 0 ? Original[l].Trim() : "none")}";
+                        }
+                    Plugin.Log.LogInfo("Moon letters, even split: " + string.Join(", ", Enumerable.Range(0, Letters.Length).Select(i => $"{Letters[i]} {count[i] + add[i]} ({count[i]} the game's)")));
+                }
+                else if (rule == "Spread")
                 {
                     var ranked = modded.OrderBy(Ease).ThenBy(l => { int t = OwnTierOf(Original[l]); return t < 0 ? 99 : t; }).ThenBy(l => l.PlanetName).ToList();
                     for (int i = 0; i < ranked.Count; i++)
