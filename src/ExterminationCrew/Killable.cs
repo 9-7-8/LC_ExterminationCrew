@@ -27,7 +27,13 @@ namespace ExterminationCrew
         const string HitMsg = "ExterminationCrew.Hit";
         const string EcdaGuid = "nwnt.EverythingCanDieAlternative";
 
-        internal static ConfigEntry<bool> AllKillable;
+        internal static ConfigEntry<bool> AllKillable, UnkillableOn;
+        internal static ConfigEntry<float> UnkillableScale;
+        internal static ConfigEntry<int> KeepOwnFrom;
+        /// <summary>Own health at or above this is a stand-in for "never dies" (99, 100, 1000, 10000), not a real number.</summary>
+        internal const int Placeholder = 99;
+        /// <summary>Monster kinds the game or their mod shipped unkillable (canDie false), noted before Extermination Crew marks them killable.</summary>
+        static readonly HashSet<EnemyType> shippedUnkillable = new HashSet<EnemyType>();
         static readonly Dictionary<string, ConfigEntry<int>> healthSettings = new Dictionary<string, ConfigEntry<int>>();
         static readonly Dictionary<ulong, float> health = new Dictionary<ulong, float>();   // host: by NetworkObjectId
         static bool warned;
@@ -57,14 +63,70 @@ namespace ExterminationCrew
             AllKillable = cfg.Bind("Monster health", "EveryMonsterKillable", true, new ConfigDescription(
                 "Every monster can be killed, with the health set below for each (made once the monsters are known, at the first lobby). " +
                 "Turns Everything Can Die Alternative off when it is installed (only one mod should take health); set this to false to use that mod instead. Host's settings count."));
+            // 0.4.37 (the owner, 2026-12-23: "monsters which normally have the unkillable flag should by default have a lot of health, because a LOT
+            // of mods have given their mobs with the unkillable flag 1 health (cause ordinarily it wouldn't matter)")
+            UnkillableOn = cfg.Bind("Monster health", "UnkillableMonstersHealth", true, new ConfigDescription(
+                "Monsters that ship unkillable (their game or mod never lets them die, so their own health is often 1 and meant nothing) get Extermination Crew's health for them by default instead: " +
+                "from monsters.json (about 8 for a harmless one, 10 to 20 for a small one, 25 to 30 for a deadly person-sized one, 35 to 60 for the big ones), or worked out from its attack for one not in it. " +
+                "It's only the default of each monster's own line below, which still wins. Off = their own health, as before 0.4.37. Host's settings count."));
+            UnkillableScale = cfg.Bind("Monster health", "UnkillableHealthScale", 1f, new ConfigDescription(
+                "Multiplies the health above (unkillable monsters only): 2 = twice as many hits. It works on each such monster's line below while that line is still at its default; a line you changed stays as you set it.", new AcceptableValueRange<float>(0.1f, 10f)));
+            KeepOwnFrom = cfg.Bind("Monster health", "UnkillableKeepOwnHealthFrom", 12, new ConfigDescription(
+                $"An unkillable monster whose own mod gives it at least this much health keeps its own (the mod meant it), unless it's {Placeholder} or more, a stand-in for \"never dies\".", new AcceptableValueRange<int>(2, 500)));
+        }
+
+        /// <summary>Did this kind ship unkillable? The monster table's canDie (API or ecstats.json) decides when given; else the game's own
+        /// flag before Extermination Crew changed it, the rating's own canDie (from its code or monsters.json), or monsters.json at any version.</summary>
+        internal static bool ShippedUnkillable(EnemyType t, Danger.Rating r = null)
+        {
+            if (t == null) return false;
+            var hand = MonsterTable.For(t);
+            if (hand?.CanDie != null) return !hand.CanDie.Value;
+            if (shippedUnkillable.Contains(t) || (r != null && !r.OwnCanDie)) return true;
+            if (!t.canDie) return true;
+            var db = MonsterDatabase.Of(t);
+            return db != null && !db.canDie;
+        }
+
+        /// <summary>The default of a monster's health setting: its own health, or, for one that ships unkillable (0.4.37), Extermination
+        /// Crew's health for it. why = a note for the tier table, or null when it's simply its own.</summary>
+        internal static int DefaultHealth(EnemyType t, int own, Danger.Rating r, out string why)
+        {
+            why = null;
+            own = Math.Max(1, own);
+            if (!Active || UnkillableOn == null || !UnkillableOn.Value || t == null || Traps.Is(t) || !ShippedUnkillable(t, r)) return own;
+            if (MonsterTable.For(t)?.Health != null) return own;   // hand-written health (API or ecstats.json) is the author's
+            if (own >= KeepOwnFrom.Value && own < Placeholder) { why = $"ships unkillable; keeps its own health {own}"; return own; }
+            var db = MonsterDatabase.Of(t);
+            int hp; string from;
+            if (db != null && db.ecHealth > 0) { hp = db.ecHealth; from = "monsters.json"; }
+            else { hp = Guess(t, r); from = "guessed from its attack"; }
+            hp = Mathf.Clamp(hp, 1, 500);
+            ecDefaults.Add(Key(t.enemyName));
+            why = $"ships unkillable (own health {own}{(own >= Placeholder ? ", a stand-in" : "")}), so {hp} ({from}){(Math.Abs(UnkillableScale.Value - 1f) > 0.001f ? $", times UnkillableHealthScale = {Scaled(hp)}" : "")}";
+            return hp;
+        }
+
+        /// <summary>Health settings whose default is Extermination Crew's health for an unkillable monster: while one is still at its default,
+        /// UnkillableHealthScale multiplies it (so the scale works on settings files that already have the lines).</summary>
+        static readonly HashSet<string> ecDefaults = new HashSet<string>();
+        static int Scaled(int hp) => Mathf.Clamp(Mathf.RoundToInt(hp * (UnkillableScale?.Value ?? 1f)), 1, 500);
+
+        /// <summary>Health for an unkillable monster not in monsters.json: 8 if it can't hurt anyone, 25 if a hit does 50 or more (or kills),
+        /// else 15; half as much again for one the game rates 3 or more in power.</summary>
+        static int Guess(EnemyType t, Danger.Rating r)
+        {
+            float hp = r == null ? 15f : !r.CanHurt ? 8f : (r.Kills || r.Damage >= 50) ? 25f : 15f;
+            if (t.PowerLevel >= 3f) hp *= 1.5f;
+            return Mathf.RoundToInt(hp);
         }
 
         static string Key(string name) => new string((name ?? "").Where(c => char.IsLetterOrDigit(c) || c == ' ' || c == '-').ToArray()).Trim();
 
-        /// <summary>The health setting for a monster, made the first time it's asked for (default: its own health from the database or prefab).</summary>
-        /// <param name="oldDefault">The default an older run would have written before a hand-written health (MonsterTable) existed: a
-        /// setting still at that number was never changed by the pack, so it moves to the hand-written one.</param>
-        internal static int HealthOf(EnemyType t, int own, int oldDefault = -1)
+        /// <summary>The health setting for a monster, made the first time it's asked for (default: <see cref="DefaultHealth"/>).</summary>
+        /// <param name="olds">Defaults an older run would have written (its own health before a hand-written one existed, or before 0.4.37
+        /// gave unkillable monsters Extermination Crew's health): a setting still at one of them was never changed by the pack, so it moves to the new one.</param>
+        internal static int HealthOf(EnemyType t, int own, params int[] olds)
         {
             if (t == null) return Math.Max(1, own);
             string key = Key(t.enemyName);
@@ -72,22 +134,33 @@ namespace ExterminationCrew
             if (!healthSettings.TryGetValue(key, out var e))
             {
                 e = Plugin.Instance.Config.Bind("Monster health", key, Math.Max(1, own), new ConfigDescription(
-                    $"Hits with a shovel (1 each) to kill {t.enemyName}. Default: its own health.", new AcceptableValueRange<int>(1, 500)));
+                    $"Hits with a shovel (1 each) to kill {t.enemyName}. Default: its own health (a monster that ships unkillable: Extermination Crew's health for it, see UnkillableMonstersHealth).", new AcceptableValueRange<int>(1, 500)));
                 healthSettings[key] = e;
-                if (oldDefault > 0 && oldDefault != own && e.Value == oldDefault)
+                int was = e.Value;
+                if (was != Math.Max(1, own) && olds != null && olds.Any(o => o > 0 && Math.Min(500, o) == was))
                 {
                     e.Value = Math.Max(1, own);
-                    Plugin.Log.LogInfo($"Monster health/{key}: {oldDefault} was the old default (its own health); now {e.Value}, its hand-written health.");
+                    Plugin.Log.LogInfo($"Monster health/{key}: {was} was an older version's default; now {e.Value}, this version's.");
                 }
             }
-            return Math.Max(1, e.Value);
+            int v = Math.Max(1, e.Value);
+            return ecDefaults.Contains(key) && v == (int)e.DefaultValue ? Scaled(v) : v;
         }
 
+        /// <summary>The default health of a live monster's kind: from its rating, or (a kind no moon lists) its prefab's, with the unkillable rule.</summary>
         static int OwnHealth(EnemyAI ai)
         {
             var r = Danger.Ratings.FirstOrDefault(x => x.Type == ai.enemyType);
-            return r != null ? r.OwnHealth : Math.Max(1, ai.enemyType?.enemyPrefab?.GetComponentInChildren<EnemyAI>(true)?.enemyHP ?? 3);
+            if (r != null) return r.DefaultHealth > 0 ? r.DefaultHealth : r.OwnHealth;
+            int own = Math.Max(1, ai.enemyType?.enemyPrefab?.GetComponentInChildren<EnemyAI>(true)?.enemyHP ?? 3);
+            return DefaultHealth(ai.enemyType, own, null, out _);
         }
+
+        /// <summary>Was this kind marked killable by Extermination Crew (it shipped with canDie false)?</summary>
+        internal static bool WasMarked(EnemyType t) => t != null && shippedUnkillable.Contains(t);
+
+        /// <summary>Notes a kind as shipped unkillable and marks it killable.</summary>
+        static void MarkKillable(EnemyType t) { shippedUnkillable.Add(t); t.canDie = true; }
 
         // ---------- launch: every monster type the moons know is marked killable (on every machine, so the game's KillEnemy runs) ----------
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "Start")]
@@ -104,7 +177,7 @@ namespace ExterminationCrew
                     foreach (var list in new[] { l.Enemies, l.OutsideEnemies, l.DaytimeEnemies })
                         if (list != null)
                             foreach (var s in list)
-                                if (s?.enemyType != null && !s.enemyType.canDie && !Traps.Is(s.enemyType)) { s.enemyType.canDie = true; marked++; }
+                                if (s?.enemyType != null && !s.enemyType.canDie && !Traps.Is(s.enemyType)) { MarkKillable(s.enemyType); marked++; }
             if (marked > 0) Plugin.Log.LogInfo($"Every monster can be killed: {marked} monster types the game marked \"can't die\" are now killable.");
             var msg = NetworkManager.Singleton?.CustomMessagingManager;
             if (msg != null && NetworkManager.Singleton.IsServer)
@@ -133,7 +206,7 @@ namespace ExterminationCrew
             // Traps (can't move: the Vile Vending Machine, Spark Tower...) keep the game's own rules: "killing" the vending machine left it
             // half-working, with errors each time it took an item (her report 2026-12-20: "it should be dealt with as other traps are")
             if (Traps.Is(__instance)) return;
-            if (!__instance.enemyType.canDie) __instance.enemyType.canDie = true;   // types added after launch
+            if (!__instance.enemyType.canDie) MarkKillable(__instance.enemyType);   // types added after launch
             int hp = HealthOf(__instance.enemyType, OwnHealth(__instance));
             __instance.enemyHP = hp;
             Plugin.Instance.StartCoroutine(KeepSetting(__instance, hp));
@@ -198,11 +271,11 @@ namespace ExterminationCrew
         }
 
         /// <summary>For the danger table: a monster's health in this game (Extermination Crew's setting, when it's in charge).</summary>
-        internal static bool TryHealth(EnemyType t, int own, out int hp, int oldDefault = -1)
+        internal static bool TryHealth(EnemyType t, int own, out int hp, params int[] olds)
         {
             hp = 0;
             if (!Active) return false;
-            hp = HealthOf(t, own, oldDefault);
+            hp = HealthOf(t, own, olds);
             return true;
         }
     }

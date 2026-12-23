@@ -49,7 +49,9 @@
    "speed": 0.5,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Hygrodere: weapons do not hurt it (HitEnemy only sets angeredTimer=18); tamed by boombox music. Speed 0.5 idle, 0.6 angered.",
-   "chaseSpeed": 0.6
+   "chaseSpeed": 0.6,
+   "ecHealth": 15,
+   "bodyValue": "150-195"
   },
   {
    "name": "Bunker Spider",
@@ -130,7 +132,9 @@
    "speed": 3.5,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Barber: moves in hops on a music beat, kills on touch; weapons do not damage it.",
-   "chaseSpeed": 5.0
+   "chaseSpeed": 5.0,
+   "ecHealth": 20,
+   "bodyValue": "185-240"
   },
   {
    "name": "Corpse Crawler",
@@ -146,7 +150,9 @@
    "speed": 3.5,
    "source": "decompiled the game game 10031, checked 2026-12-12 (medium confidence)",
    "notes": "Uses the game's PufferAI (a Puffer variant), so the Puffer's numbers: Spore lizard: mostly flees; puffs a smoke cloud (no damage) and bites for 20 when cornered. Cannot be damaged by weapons.",
-   "chaseSpeed": 9.0
+   "chaseSpeed": 9.0,
+   "ecHealth": 12,
+   "bodyValue": "90-120"
   },
   {
    "name": "CosmicFlowerman",
@@ -234,7 +240,9 @@
    "notes": "Wesley's Enemy Variants reskin on the game's SpringManAI, so the Coil-head's attack: moves only when unwatched, 90 per hit, cannot be killed. Prefab speed 5.5 (vanilla 7).",
    "chaseSpeed": 14.5,
    "powerLevel": 0.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 25,
+   "bodyValue": "190-245"
   },
   {
    "name": "Docile Locust Bees",
@@ -250,7 +258,8 @@
    "speed": 1.2999999523162842,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Roaming locusts; harmless, scatter from players, cannot be hit (no HitEnemy), only despawn when leaving.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 8
   },
   {
    "name": "Duck",
@@ -284,7 +293,9 @@
    "speed": 7.0,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Sand worm: hunts under the ground (roam 4) and erupts under players within 4 m, eating them (no body). Also kills other enemies it surfaces on. Single eruption, not repeated contact.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 60,
+   "bodyValue": "235-305"
   },
   {
    "name": "Elder",
@@ -320,7 +331,9 @@
    "notes": "Wesley's Enemy Variants reskin on the game's DressGirlAI, so the Ghost girl's behaviour: only the haunted player sees her and can be killed by her; cannot be hurt. Prefab enemyHP 99; cooldown is a placeholder (single kill per haunt).",
    "chaseSpeed": 5.25,
    "powerLevel": 2.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 25,
+   "bodyValue": "195-255"
   },
   {
    "name": "Feiopar",
@@ -436,7 +449,8 @@
    "speed": 3.5,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Ghost girl: only the haunted player sees, hears or can be killed by her; invisible to others; cannot be hurt.",
-   "chaseSpeed": 5.25
+   "chaseSpeed": 5.25,
+   "ecHealth": 25
   },
   {
    "name": "Hailey",
@@ -454,7 +468,9 @@
    "notes": "Wesley's Enemy Variants reskin on the game's DressGirlAI, so the Ghost girl's behaviour: only the haunted player sees her and can be killed by her; cannot be hurt. Prefab enemyHP 99; cooldown is a placeholder (single kill per haunt).",
    "chaseSpeed": 5.25,
    "powerLevel": 2.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 25,
+   "bodyValue": "195-255"
   },
   {
    "name": "Hoarding bug",
@@ -488,7 +504,9 @@
    "notes": "Wesley's Enemy Variants reskin on the game's SandWormAI, so the Earth Leviathan's attack: erupts under players and eats them. Single eruption, so the cooldown is a placeholder.",
    "chaseSpeed": 0.0,
    "powerLevel": 2.0,
-   "maxCount": 5
+   "maxCount": 5,
+   "ecHealth": 60,
+   "bodyValue": "235-305"
   },
   {
    "name": "Infected Bunker Spider",
@@ -522,7 +540,8 @@
    "speed": 5.0,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Winds up after 13-42 s, then pops and chases at speeds ramping to 18, killing on touch; cannot be hurt.",
-   "chaseSpeed": 18.0
+   "chaseSpeed": 18.0,
+   "ecHealth": 30
   },
   {
    "name": "Lasso",
@@ -670,7 +689,9 @@
    "speed": 3.5,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Spore lizard: mostly flees; puffs a smoke cloud (no damage) and bites for 20 when cornered. Cannot be damaged by weapons.",
-   "chaseSpeed": 9.0
+   "chaseSpeed": 9.0,
+   "ecHealth": 15,
+   "bodyValue": "100-130"
   },
   {
    "name": "RadMech",
@@ -686,7 +707,8 @@
    "speed": 0.0,
    "source": "decompiled the game game 10031, checked 2026-12-12 (medium confidence)",
    "notes": "Old Bird: fires missiles (explosion kills within 1 m, 30 damage within 7 m); grabs and blowtorches players (20 every 0.25 s, then KillPlayer); stomp 70/30; charge blast 30. Cannot be damaged.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 50
   },
   {
    "name": "Red Locust Bees",
@@ -702,7 +724,9 @@
    "speed": 1.2999999523162842,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Circuit bees: guard their hive; zap for 10 every 0.4 s and kill outright once the player is at <=10 HP or critically injured. Cannot be hurt.",
-   "chaseSpeed": 10.3
+   "chaseSpeed": 10.3,
+   "ecHealth": 10,
+   "bodyValue": "90-115"
   },
   {
    "name": "Snatcher",
@@ -736,7 +760,9 @@
    "speed": 7.0,
    "source": "decompiled the game game 10031, checked 2026-12-12 (high confidence)",
    "notes": "Coil-head: only moves when nobody looks at it; 90 per hit. Cannot be killed by weapons (no HP loss).",
-   "chaseSpeed": 14.5
+   "chaseSpeed": 14.5,
+   "ecHealth": 25,
+   "bodyValue": "190-245"
   },
   {
    "name": "Stingray",
@@ -786,7 +812,8 @@
    "notes": "Harmless rubber duck: never moves (agent speed 0), turns to face the nearest player when unseen, and every 30-190 s teleports to within 10 m of a random player inside. No damage, no HitEnemy override.",
    "chaseSpeed": 0.0,
    "powerLevel": 0.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 8
   },
   {
    "name": "BigEyes",
@@ -802,7 +829,9 @@
    "speed": 5.0,
    "source": "decompiled BigEyes 1.3.10, checked 2026-12-12 (high confidence)",
    "notes": "Sleeps, wakes to search; when it spots a player it rushes at angrySpeed 9 and kills on touch. Cannot be hurt (empty HitEnemy).",
-   "chaseSpeed": 9.0
+   "chaseSpeed": 9.0,
+   "ecHealth": 25,
+   "bodyValue": "195-255"
   },
   {
    "name": "BigMouth",
@@ -872,7 +901,9 @@
    "notes": "Nutcracker variant: shotgun deals 100 within 15 m, 40 at 15-23 m, 20 at 23-30 m and never runs out of shells; kick on contact kills (1 s guard). Config NutSlayer 'Immortal?' defaults true (hits ignored); if off it has HP 6 (config) times 5 lives. Patrols at 9.5, chases at 7.",
    "chaseSpeed": 7.0,
    "powerLevel": 8.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 50,
+   "bodyValue": "225-295"
   },
   {
    "name": "Spring",
@@ -890,7 +921,9 @@
    "notes": "Anti coil-head: the reverse of the vanilla Coil-head, it only moves while someone is looking at it, and hits for 90 (0.2 s guard). Roams at 6, chases at 14.5; no HitEnemy, so weapons do nothing.",
    "chaseSpeed": 14.5,
    "powerLevel": 2.0,
-   "maxCount": 2
+   "maxCount": 2,
+   "ecHealth": 25,
+   "bodyValue": "190-245"
   },
   {
    "name": "Aloe",
@@ -986,7 +1019,9 @@
    "speed": 3.5,
    "source": "decompiled com.github.biodiversitylc.Biodiversity 0.3.0, checked 2026-12-12 (medium confidence)",
    "notes": "Wanders harmlessly; when hit it spews a spore cloud that hurts players inside it, then runs faster for 8 s.",
-   "chaseSpeed": 6.0
+   "chaseSpeed": 6.0,
+   "ecHealth": 15,
+   "bodyValue": "100-130"
   },
   {
    "name": "Rock",
@@ -1034,7 +1069,9 @@
    "speed": 3.5,
    "source": "decompiled CountryRoadCreature 1.0.9, checked 2026-12-12 (high confidence)",
    "notes": "Stares for 2.5 s when it sees you, then runs at you; on touch it grabs you and kills you after 3 s unless someone hits it (a hit stuns it 1.25 s and frees you). Each sighting/grab/stun makes it angrier and faster: 3.33 base up to 8 (x2.4).",
-   "chaseSpeed": 4.0
+   "chaseSpeed": 4.0,
+   "ecHealth": 35,
+   "bodyValue": "215-275"
   },
   {
    "name": "Don't Touch Me",
@@ -1070,7 +1107,9 @@
    "notes": "Haunts one player like the ghost girl and starts a game of Simon Says on touch; failing an order kills that player outright. Walks at 6 (9 when far) while stalking; no HitEnemy, cannot be hurt. Cooldown is roughly one Simon Says round.",
    "chaseSpeed": 6.0,
    "powerLevel": 2.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 25,
+   "bodyValue": "195-255"
   },
   {
    "name": "blueGnome",
@@ -1088,7 +1127,8 @@
    "notes": "Rushes at 8 once a player sees it (6 otherwise, 2 while searching). On touch it sets off a flashbang (blinds/deafens, stuns enemies 7.5 s) and teleports 40 m+ away; also teleports every 45 s. No damage.",
    "chaseSpeed": 8.0,
    "powerLevel": 1.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 8
   },
   {
    "name": "redGnome",
@@ -1104,7 +1144,8 @@
    "speed": 3.5,
    "source": "decompiled Gnomes 2.1.7, checked 2026-12-12 (high confidence)",
    "notes": "Moves only when nobody is looking (speed 6). On touch it teleports the player to a random spot inside the building, then teleports itself 60 m+ away. No damage.",
-   "chaseSpeed": 6.0
+   "chaseSpeed": 6.0,
+   "ecHealth": 8
   },
   {
    "name": "Herobrine",
@@ -1122,7 +1163,9 @@
    "notes": "Haunts one player like the ghost girl; touching it rolls a weighted effect: usually (about 57%) an outright kill, else drop items, drain batteries, a hit to 5 HP, a fortress trap, a random teleport or mercy. Chases at 5.3 (8 if you hold a weapon); hits make it teleport away, it cannot die. Cooldown is roughly the re-haunt interval.",
    "chaseSpeed": 5.3,
    "powerLevel": 2.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 30,
+   "bodyValue": "205-265"
   },
   {
    "name": "ImmortalSnail",
@@ -1140,7 +1183,9 @@
    "notes": "Crawls toward its one target player (follows them in and out of the facility and into the ship) and kills them on touch with a small explosion (Can Explode, default on; the 0.5 s explosion guard is the cooldown); other players are only killed on touch if Kill Any Player is set. No HitEnemy override, so hits do nothing; speed 0.5 and Max Snails 4 come from its config (AI added in code by Plugin.Awake).",
    "chaseSpeed": 0.0,
    "powerLevel": 1.0,
-   "maxCount": 4
+   "maxCount": 4,
+   "ecHealth": 40,
+   "bodyValue": "220-285"
   },
   {
    "name": "T-rex",
@@ -1237,7 +1282,9 @@
    "speed": 3.5,
    "source": "decompiled LethalSirenHead 2.0.3, checked 2026-12-12 (high confidence)",
    "notes": "Outdoor giant disguised as a tree; grabs a player on touch and eats them over 5 s (kill). Cannot be hurt.",
-   "chaseSpeed": 7.0
+   "chaseSpeed": 7.0,
+   "ecHealth": 60,
+   "bodyValue": "235-305"
   },
   {
    "name": "Locker",
@@ -1253,7 +1300,9 @@
    "speed": 0.0,
    "source": "decompiled Locker 1.6.3, checked 2026-12-12 (high confidence)",
    "notes": "Activates when scanned/hit, then dashes at 30 and kills the player it reaches; destroys doors/turrets/mines in its path. If it dies (e.g. collides with another Locker) it explodes for 100 damage within 5-6 m.",
-   "chaseSpeed": 30.0
+   "chaseSpeed": 30.0,
+   "ecHealth": 25,
+   "bodyValue": "195-255"
   },
   {
    "name": "Men-stalker",
@@ -1447,7 +1496,8 @@
    "speed": 3.5,
    "source": "decompiled MoonsweptTeam.Moonswept 1.4.0, checked 2026-12-12 (high confidence)",
    "notes": "Wanders (speed 2) spraying fog every 0.5 s that makes players drunk (blurred, wobbly), no damage. Flees at 14 when hit.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 8
   },
   {
    "name": "Mobile Turret",
@@ -1463,7 +1513,9 @@
    "speed": 3.5,
    "source": "decompiled MoonsweptTeam.Moonswept 1.4.0, checked 2026-12-12 (high confidence)",
    "notes": "Spots players within 5 m, locks on for 1 s, then fires 3 s bursts at 5 damage every 0.21 s (about 70 per full burst) within 13 m line of sight. Chases at 14 between bursts; hitting it makes it target you at once.",
-   "chaseSpeed": 14.0
+   "chaseSpeed": 14.0,
+   "ecHealth": 20,
+   "bodyValue": "105-140"
   },
   {
    "name": "Boxy Boo",
@@ -1481,7 +1533,8 @@
    "notes": "Jack-in-the-box: punches for 27 when within 1.5 m (next swing after the attack animation, ~1.4 s); in its advanced chase it can arm-grab a player within 3.25 m (10 s grab cooldown) and kill them after ~2-4 s, and it leaps at players 5.5-10 m away. Ignores damage (HitEnemy never lowers HP; it retreats after 8 damage); health is the EnemyAI default 3 since the AI is added in code.",
    "chaseSpeed": 5.5,
    "powerLevel": 2.5,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 20
   },
   {
    "name": "Dogday",
@@ -1517,7 +1570,8 @@
    "notes": "Chases on sight and slashes for 28 within 1.5 m (next swing after the attack animation, ~1.5 s, estimated); after being looked at and retreating enough it enrages, charges at 6.5 and grabs a player for an outright kill after 1 s. Cannot be hurt (no HitEnemy override); health is the EnemyAI default 3.",
    "chaseSpeed": 5.5,
    "powerLevel": 2.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 25
   },
   {
    "name": "Miss Delight",
@@ -1535,7 +1589,9 @@
    "notes": "Freezes while any player looks at her; otherwise walks up and swings her weapon, killing anyone it touches (200 damage). Speeds up by 0.75 after each swing and every 55 s, from 2.5 up to 6.25; cooldown is the swing animation (estimated). Cannot be hurt; health is the EnemyAI default 3.",
    "chaseSpeed": 2.5,
    "powerLevel": 1.0,
-   "maxCount": 3
+   "maxCount": 3,
+   "ecHealth": 20,
+   "bodyValue": "185-240"
   },
   {
    "name": "Bobby Critter",
@@ -1793,7 +1849,9 @@
    "notes": "Never walks: while no one looks at it, it warps along the path to its target (up to ~100 m per frame) and snaps the neck within 0.3 m with DamagePlayer(100) (config 'Amount of damage', default 100). After a kill it idles 1000 frames (about 17 s at 60 fps, so frame-rate dependent); HitEnemy only calls the base, so it can't be killed (prefab enemyHP 0).",
    "chaseSpeed": 0.0,
    "powerLevel": 4.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 30,
+   "bodyValue": "205-265"
   },
   {
    "name": "SCP-2006",
@@ -1809,7 +1867,8 @@
    "speed": 5.0,
    "source": "decompiled ProjectSCP.SCP2006 1.1.0, checked 2026-12-12 (high confidence)",
    "notes": "Scare-mimic: disguises as another enemy (spawned copy with its colliders turned off) to frighten players, then flees. Never damages; sneaks up at 15 when unseen.",
-   "chaseSpeed": 15.0
+   "chaseSpeed": 15.0,
+   "ecHealth": 8
   },
   {
    "name": "SCP-3166",
@@ -1825,7 +1884,9 @@
    "speed": 5.0,
    "source": "decompiled ProjectSCP.SCP3166 1.1.1, checked 2026-12-12 (high confidence)",
    "notes": "Gorefield: follows players and only attacks in its rage phase (after 60 s hunger + 60 s rage timers without lasagna). Damage 20 (config) rising by 8 per lasagna eaten; eats dead bodies. Cannot be damaged (HitEnemy only plays a sound).",
-   "chaseSpeed": 10.0
+   "chaseSpeed": 10.0,
+   "ecHealth": 25,
+   "bodyValue": "115-150"
   },
   {
    "name": "scp3199",
@@ -1877,7 +1938,9 @@
    "speed": 3.5,
    "source": "decompiled ProjectSCP.SCP682 1.0.6, checked 2026-12-12 (high confidence)",
    "notes": "Bite leaves the player at 30 HP (health-30), or deals 15 if at 45 HP or less, so 3 bites kill from full. Roar shockwave deals 5 + knockback within 10 m; door it smashes hits for 30. 'Dies' at 0 HP but revives with full health, so it cannot be killed for good.",
-   "chaseSpeed": 10.0
+   "chaseSpeed": 10.0,
+   "ecHealth": 18,
+   "bodyValue": "100-130"
   },
   {
    "name": "SCP966",
@@ -1911,7 +1974,8 @@
    "speed": 5.0,
    "source": "decompiled ProjectSCP.SCP999 2.4.0, checked 2026-12-12 (high confidence)",
    "notes": "Friendly slime: hugs and heals hurt players (2 HP/s) and enemies, can be tamed with candy. Never damages. Note it also heals enemies you are fighting.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 8
   },
   {
    "name": "Blood Witch",
@@ -1977,7 +2041,9 @@
    "speed": 3.5,
    "source": "decompiled Roller 1.0.0, checked 2026-12-12 (high confidence)",
    "notes": "Opens, spots a player within 30 m, arms, then rolls in a straight line at 10 until it hits a wall; hits for 90 while rolling. Moves by agent.Move, not agent.speed. Sets enemyHP = 1 but has no HitEnemy override, so weapons do not kill it.",
-   "chaseSpeed": 10.0
+   "chaseSpeed": 10.0,
+   "ecHealth": 20,
+   "bodyValue": "165-215"
   },
   {
    "name": "RollingGiant",
@@ -1995,7 +2061,9 @@
    "notes": "Coilhead-like: by default (AiType RandomlyMoveWhileLooking) moves when unseen and randomly while looked at, at config MoveSpeed 6 with 2 s acceleration. Touch deals 90 (0.4 s between hits). No HitEnemy override.",
    "chaseSpeed": 6.0,
    "powerLevel": 1.0,
-   "maxCount": 2
+   "maxCount": 2,
+   "ecHealth": 30,
+   "bodyValue": "190-245"
   },
   {
    "name": "Ghost Knight",
@@ -2013,7 +2081,9 @@
    "notes": "Revenant: spawned where a Maid dies (config 'Dungeon Enemy Revenant', on by default), hunts the nearest player only and vanishes after one hit or if that player becomes untargetable. Its hit drops you to 5 HP and marks you, so a second marked hit (another Ghost Knight or the Scarlet knife) kills; 14.5 m/s when unseen, slows to 6 when the target looks at it; hits do nothing.",
    "chaseSpeed": 14.5,
    "powerLevel": 0.0,
-   "maxCount": 5
+   "maxCount": 5,
+   "ecHealth": 25,
+   "bodyValue": "165-210"
   },
   {
    "name": "Knight",
@@ -2031,7 +2101,9 @@
    "notes": "Coil-head variant: only moves while nobody looks at it and hits for 90, then goes on a 5 s cooldown (0.2 s hit guard). Chase speed from config 'Dungeon Enemy Knight' (default 13); no HitEnemy, so weapons do nothing.",
    "chaseSpeed": 13.0,
    "powerLevel": 1.0,
-   "maxCount": 5
+   "maxCount": 5,
+   "ecHealth": 25,
+   "bodyValue": "110-140"
   },
   {
    "name": "Maid",
@@ -2065,7 +2137,9 @@
    "speed": 6.0,
    "source": "decompiled Scopophobia 1.3.5, checked 2026-12-12 (high confidence)",
    "notes": "SCP-096: enrages when a player sees its face, then speeds up from 5 to 14.75 (config multiplier 1) and kills the target. Doors it bashes fly and deal 30 to players they hit.",
-   "chaseSpeed": 14.75
+   "chaseSpeed": 14.75,
+   "ecHealth": 40,
+   "bodyValue": "220-285"
   },
   {
    "name": "SCP 053",
@@ -2083,7 +2157,9 @@
    "notes": "Touching her (or her staring at you for timeUntilDeath, default 10 s) kills you after a 3 s lights-out sequence; hitting her kills the hitter instead and does no damage. Players who have seen her take a curse: each sees-another-player tick (0.5 s) damages the other player by 2 (playerCurseDamage config).",
    "chaseSpeed": 0.0,
    "powerLevel": 1.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 20,
+   "bodyValue": "185-240"
   },
   {
    "name": "SCP 106",
@@ -2101,7 +2177,8 @@
    "notes": "Touch hits for 30 every 1 s; a player at 40 HP or less is instead sent to the pocket dimension, where wrong doors, his touch (in-dimension speed 9) or staying too long kill them. Floor traps also hit for 30 (or teleport when low); walk 5 / chase 7 are config defaults set in Start, and he has no HitEnemy override, so he can't be killed.",
    "chaseSpeed": 7.0,
    "powerLevel": 3.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 30
   },
   {
    "name": "SCP 939",
@@ -2133,7 +2210,9 @@
    "speed": 3.5,
    "source": "decompiled SkullEnemy 81.0.0, checked 2026-12-12 (high confidence)",
    "notes": "Floating skull that flies straight at the closest indoor player's head through walls (no NavMesh), slowly (2 m/s); touching it kills its target instantly. It never stops and cannot be killed.",
-   "chaseSpeed": 2.0
+   "chaseSpeed": 2.0,
+   "ecHealth": 12,
+   "bodyValue": "160-210"
   },
   {
    "name": "SlendermanEnemy",
@@ -2151,7 +2230,9 @@
    "notes": "Spawns when a page is picked up (natural spawn chance 0 by default); stalks one haunted player, creeping closer invisibly at 10, then chases at 13 for 20 s and kills that player on touch. Cooldown is the 35 s Absent State Cooldown (config) before it returns. Cooldown 0 = kill on touch with no timer, as the other outright killers.",
    "chaseSpeed": 13.0,
    "powerLevel": 1.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 30,
+   "bodyValue": "205-265"
   },
   {
    "name": "Soul Devourer",
@@ -2233,7 +2314,9 @@
    "speed": 3.5,
    "source": "decompiled Surfaced 1.7.1, checked 2026-12-12 (high confidence)",
    "notes": "Shark that only hunts wounded players: smells players at <=80 HP within 60 m, <=50 HP within 80 m, <=20 HP within 120 m (config defaults); healthy players are ignored. Bite kills outright and it carries the body off.",
-   "chaseSpeed": 5.0
+   "chaseSpeed": 5.0,
+   "ecHealth": 30,
+   "bodyValue": "205-265"
   },
   {
    "name": "Horse",
@@ -2249,7 +2332,8 @@
    "speed": 0.699999988079071,
    "source": "decompiled Surfaced 1.7.1, checked 2026-12-12 (medium confidence)",
    "notes": "Passive; runs from players within 10 m. Touching it launches you (force 20/30/40); hitting it cycles the launch power. Landing deals 0 at low power (default), 10 at medium, 20 at high; the launch itself can throw you off ledges.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 8
   },
   {
    "name": "Mantis Shrimp",
@@ -2265,7 +2349,9 @@
    "speed": 3.5,
    "source": "decompiled Surfaced 1.7.1, checked 2026-12-12 (high confidence)",
    "notes": "Doesn't chase: stands and warns once you are within ~7 m (3 m unseen), then kills on touch, if you hit it from under 4 m, or if you emote in front of it. Spawns in pairs (MantisGroupSize default 1 extra).",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 15,
+   "bodyValue": "170-225"
   },
   {
    "name": "Nemo",
@@ -2297,7 +2383,8 @@
    "speed": 0.699999988079071,
    "source": "decompiled Surfaced 1.7.1, checked 2026-12-12 (high confidence)",
    "notes": "Pure jump-scare: follows the closest player at speed 9, plays a scare when you turn to face it within 5 m, then teleports to a random node. Never damages.",
-   "chaseSpeed": 9.0
+   "chaseSpeed": 9.0,
+   "ecHealth": 8
   },
   {
    "name": "Urchin",
@@ -2349,7 +2436,9 @@
    "notes": "Spawned by the Doctor's Brain (not by the level), scans for players and chases at 5 (config 'Corpse speed') biting for 20 after a 0.5 s windup. Two hits stun it for 4 s and drop an organ; it only dies when the Brain dies, exploding for 20 within 4 m.",
    "chaseSpeed": 5.0,
    "powerLevel": 0.0,
-   "maxCount": 0
+   "maxCount": 0,
+   "ecHealth": 15,
+   "bodyValue": "115-150"
   },
   {
    "name": "The Fiend",
@@ -2365,7 +2454,9 @@
    "speed": 3.0,
    "source": "decompiled TheFiend 1.1.6, checked 2026-12-12 (high confidence)",
    "notes": "Default (non-legacy) grab: 50 damage plus knockback if the player has more than 50 HP, otherwise a 1.7 s grab that kills; so 2 grabs from full health. Legacy config mode kills on the first grab. Runs at 9, 20 in rage (e.g. after the apparatus is pulled).",
-   "chaseSpeed": 9.0
+   "chaseSpeed": 9.0,
+   "ecHealth": 40,
+   "bodyValue": "185-240"
   },
   {
    "name": "Chair",
@@ -2381,7 +2472,9 @@
    "speed": 0.4000000059604645,
    "source": "decompiled TheRollingChair 1.0.0, checked 2026-12-12 (high confidence)",
    "notes": "Moves toward the nearest player only while unseen (coil-head style) and hangs the player on touch; the kill is DamagePlayer(100), lethal from full health. Very slow (Roll Speed 0.6). Cannot be hurt.",
-   "chaseSpeed": 0.6
+   "chaseSpeed": 0.6,
+   "ecHealth": 20,
+   "bodyValue": "185-240"
   },
   {
    "name": "Thing",
@@ -2397,7 +2490,9 @@
    "speed": 3.5,
    "source": "decompiled TheThing 1.0.8, checked 2026-12-12 (high confidence)",
    "notes": "Does not walk: teleports near players; touching it means a jumpscare and death 2 s later. After seeing players 4 times it pulls one into its room: hit 2 escape objects within 90 s or die. Cannot be hurt.",
-   "chaseSpeed": 0.0
+   "chaseSpeed": 0.0,
+   "ecHealth": 30,
+   "bodyValue": "205-265"
   },
   {
    "name": "Cabinet",
@@ -2429,7 +2524,9 @@
    "speed": 6.0,
    "source": "decompiled VoodooEnemy 2.1.0, checked 2026-12-12 (high confidence)",
    "notes": "On touch it makes the player drop all items, teleports them to a random inside node at least 30 m away and deals 20 damage. Cannot be hurt.",
-   "chaseSpeed": 6.0
+   "chaseSpeed": 6.0,
+   "ecHealth": 50,
+   "bodyValue": "150-195"
   },
   {
    "name": "AdultWanderer",
@@ -2465,7 +2562,8 @@
    "notes": "Spider hatchling from eggs (speed set to 7 in Start): runs at a player and within 5 m throws itself as a projectile for 15 damage, then dies. One hit per lurker; cooldown is its 3 s jump timer. No HitEnemy override.",
    "chaseSpeed": 7.0,
    "powerLevel": 0.0,
-   "maxCount": 200
+   "maxCount": 200,
+   "ecHealth": 10
   },
   {
    "name": "Enforcer",
@@ -2483,7 +2581,9 @@
    "notes": "Camouflaged ambusher: hides at points (moves at 8), stalks a passing player at 6, screams when seen, then chases at 10 and hits for 120 within 3 m, about once a second. No HitEnemy override.",
    "chaseSpeed": 10.0,
    "powerLevel": 5.0,
-   "maxCount": 2
+   "maxCount": 2,
+   "ecHealth": 40,
+   "bodyValue": "220-285"
   },
   {
    "name": "Eye Security",
@@ -2501,7 +2601,9 @@
    "notes": "Patrol robot (9, 12 when the lab machine is on) that scans for players holding scrap; a caught player (or one who hits it) is lasered: after 5 s in line of sight it deals 150 damage. Flashbangs every 10 s while attacking; a stun shuts it down for 240 s. HitEnemy doesn't lower HP.",
    "chaseSpeed": 9.0,
    "powerLevel": 1.0,
-   "maxCount": 5
+   "maxCount": 5,
+   "ecHealth": 30,
+   "bodyValue": "205-265"
   },
   {
    "name": "Gallenarma",
@@ -2537,7 +2639,8 @@
    "notes": "Empty placeholder class in 2.2.2: LurkerAI sets no initial state, so the WTOEnemy base errors in Start and it never acts. No attack code.",
    "chaseSpeed": 0.0,
    "powerLevel": 2.0,
-   "maxCount": 3
+   "maxCount": 3,
+   "ecHealth": 8
   },
   {
    "name": "Oobl Ghost",
@@ -2555,7 +2658,8 @@
    "notes": "Spawned when a player picks up an Oobl corpse part: flies through walls at 7 m/s (agent disabled) toward the holder; walkie-talkie talk, the signal translator or the corpse in the ship drives it off. Its GhostDamagePerTick field (10) is never used: no damage code in 2.2.2.",
    "chaseSpeed": 7.0,
    "powerLevel": 2.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 12
   },
   {
    "name": "Wanderer",
@@ -2643,7 +2747,9 @@
    "notes": "Barber variant: hops toward players on a drum beat (21 m/s for 0.21 s per hop, beat every 2.75 s falling to 1.25 s over the day) and kills on touch, 1 s guard after each snip. No HitEnemy override, so weapons do not hurt it.",
    "chaseSpeed": 21.0,
    "powerLevel": 1.0,
-   "maxCount": 12
+   "maxCount": 12,
+   "ecHealth": 25,
+   "bodyValue": "195-255"
   },
   {
    "name": "Gilded jester",
@@ -2661,7 +2767,9 @@
    "notes": "Jester variant: roams at 7, starts cranking after 80-100 s, pops 10-15 s later, then chases ramping +1.45/s up to 20 and kills on touch (kill plus 1.8 s body grab plus 0.4 s). Cannot be hurt (no HitEnemy override).",
    "chaseSpeed": 20.0,
    "powerLevel": 3.0,
-   "maxCount": 1
+   "maxCount": 1,
+   "ecHealth": 35,
+   "bodyValue": "215-275"
   },
   {
    "name": "Honey stinger",
@@ -2693,7 +2801,9 @@
    "speed": 7.0,
    "source": "decompiled WesleysInteriorTools 1.0.3, checked 2026-12-12 (high confidence)",
    "notes": "Coil-head variant: chases at 5.5, goes on an 11 s cooldown after 30 s of moving (20 s cooldown on other trigger); no hits during cooldown or 0.45 s after it ends.",
-   "chaseSpeed": 5.5
+   "chaseSpeed": 5.5,
+   "ecHealth": 25,
+   "bodyValue": "190-245"
   },
   {
    "name": "ScrapBunny",
@@ -2711,7 +2821,8 @@
    "notes": "Picks one of 7 bunny types, but every type does the same: once, on its first AI tick, each player within 10 m gets 40 radioactive stacks (1 damage every 0.25 s for 10 s; every other tick also hits allies within 10 m). One attack per bunny; no HitEnemy override.",
    "chaseSpeed": 0.0,
    "powerLevel": 1.0,
-   "maxCount": 10
+   "maxCount": 10,
+   "ecHealth": 12
   },
   {
    "name": "SparkTower",
@@ -2761,7 +2872,9 @@
    "speed": 15.0,
    "source": "decompiled Zeldahu.LethalAnomalies 0.3.1, checked 2026-12-12 (high confidence)",
    "notes": "Weeping-angel style: frozen while looked at, moves at 12-15 otherwise; on touching a player (or being hit) it explodes after 1 s (kill range 3 m, damage 50 up to 10 m) and chain-detonates tourists within 10 m. Spawns in groups of 5-15. Dies by exploding.",
-   "chaseSpeed": 13.5
+   "chaseSpeed": 13.5,
+   "ecHealth": 40,
+   "bodyValue": "220-285"
   }
  ]
 }

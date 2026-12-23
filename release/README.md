@@ -26,6 +26,8 @@ to the Company.
 - **Vanilla scrap drops.** Kills drop vanilla scrap; only the clear reward uses Silver Bars' bars.
 - **Every monster can die.** Each one gets health you can set (modded monsters too), so a shovel, a knife or a shotgun can
   bring down even a Jester or a Forest Giant. No other mod needed (it turns EverythingCanDie Alternative off if you have it).
+  Monsters that were never meant to die (often given 1 health, since it didn't matter) get real health instead: a Coil-head takes 25
+  shovel hits, a Jester 30, a Leviathan 60. They pay out to match, with richer drops and bodies.
 - **No more instant deaths.** Monsters that kill in one hit deal 100 damage instead, so armour and health upgrades count. A Forest
   Giant or a Masked grabs you, hurts you and lets go; the full kill plays only when the damage would really kill you. Survive
   a Kidnapper Fox, a Bracken or the Ghost Girl and they let go, with a moment's grace to get away. The host decides for everyone.

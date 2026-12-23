@@ -71,7 +71,14 @@ namespace ExterminationCrew
         }
 
         /// <summary>A known monster (its own line in BodyValues, or a body value in the monster table)? Otherwise its body is valued by power level.</summary>
-        internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null || Hand(e, enemyName)?.BodyMin != null;
+        internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null || Hand(e, enemyName)?.BodyMin != null || Shipped(e) != null;
+
+        /// <summary>The body value monsters.json gives this monster (0.4.37: the monsters that ship unkillable, priced for their new health), or null.</summary>
+        static string Shipped(EnemyAI e)
+        {
+            var v = e?.enemyType != null ? MonsterDatabase.Of(e.enemyType)?.bodyValue : null;
+            return string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        }
 
         /// <summary>The lines of a "Name = value" setting the pack added or changed (its own choices, which beat the monster table).</summary>
         static Dictionary<string, string> PackLines(BepInEx.Configuration.ConfigEntry<string> e)
@@ -108,13 +115,14 @@ namespace ExterminationCrew
         internal static int Price(EnemyAI e, string enemyName, float power)
         {
             // first found: a line the pack added to BodyValues; a name the pack added to HarmlessMonsters; the monster table (API, then
-            // ecstats.json); harmless (tier F or the default HarmlessMonsters); EC's own BodyValues; UnlistedBodyValues by power level
+            // ecstats.json); harmless (tier F or the default HarmlessMonsters); monsters.json's bodyValue (0.4.37); EC's own BodyValues;
+            // UnlistedBodyValues by power level
             var s = Find(PackLines(Plugin.BodyValues), e, enemyName);
             if (s == null && e != null && Names.InAdded(e, Plugin.HarmlessExtra)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
             var hand = s == null ? Hand(e, enemyName) : null;
             if (hand?.BodyMin != null) s = $"{hand.BodyMin}-{hand.BodyMax}";
             if (s == null && Harmless(e)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
-            s = s ?? Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
+            s = s ?? Shipped(e) ?? Find(Table(Plugin.BodyValues.Value), e, enemyName) ?? Modded(Table(Plugin.ModdedBodyValues.Value), power);
             if (!Range(s, out int lo, out int hi)) { lo = 75; hi = 100; }
             int roll = Random.Range(lo, hi);   // as Sell Bodies: the top of the range is never rolled
             float m = Plugin.BodyMultiplier.Value;

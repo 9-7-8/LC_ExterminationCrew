@@ -40,6 +40,7 @@ namespace ExterminationCrew
             public float Speed;                                // NavMeshAgent speed on its prefab, m/s (0 = none)
             public float HandScore = -1f; public int HandTier = -1;   // hand-written score and tier (MonsterTable: API or ecstats.json)
             public int TableHealth = -1;                       // its own health before the hand-written one, for a stale health setting
+            public int DefaultHealth;                          // its health setting's default (0.4.37: EC's health for one that ships unkillable)
             // [0] inside, [1] outside (her ask 2026-12-12: "inside-only monsters should have a fully seperate tier-calculation system from
             // the outside-only monsters"; the lists define where a monster can spawn, and one that can spawn on both sides is in both)
             public bool[] On = new bool[2];
@@ -68,7 +69,7 @@ namespace ExterminationCrew
             r.Class = t.Name;
             r.Mod = t.Assembly == typeof(EnemyAI).Assembly ? "the game" : t.Assembly.GetName().Name;
             r.ModVersion = MonsterDatabase.VersionOf(t);
-            r.OwnHealth = Math.Max(1, ai.enemyHP); r.OwnCanDie = type.canDie;
+            r.OwnHealth = Math.Max(1, ai.enemyHP); r.OwnCanDie = type.canDie && !Killable.WasMarked(type);   // its own flag, before EC marked it
             var agent = type.enemyPrefab.GetComponentInChildren<UnityEngine.AI.NavMeshAgent>(true);
             if (agent != null) r.Speed = agent.speed;
             r.CanHurt = Harm.CanHurt(ai);
@@ -86,7 +87,10 @@ namespace ExterminationCrew
             if (r.OwnHealth != before) r.TableHealth = before;
             r.Health = r.OwnHealth; r.CanDie = r.OwnCanDie;
             if (Traps.Why(type, out var trapWhy)) { r.Trap = true; r.How = "a trap, " + trapWhy + "; " + r.How; }
-            if (Killable.TryHealth(type, r.OwnHealth, out int ecHp, r.TableHealth)) { r.CanDie = true; r.Health = ecHp; }
+            // 0.4.37: a monster that ships unkillable gets EC's health for it by default (its own is often 1); the older defaults move along
+            r.DefaultHealth = Killable.DefaultHealth(type, r.OwnHealth, r, out var unkillableWhy);
+            if (unkillableWhy != null) r.How += "; " + unkillableWhy;
+            if (Killable.TryHealth(type, r.DefaultHealth, out int ecHp, r.TableHealth, r.OwnHealth)) { r.CanDie = true; r.Health = ecHp; }
             else if (Killable.EcdaInstalled && EcdaHealth(type.enemyName, out bool killable, out float hp))   // only when EC's own killing is off
             {
                 r.CanDie = killable; r.Health = Math.Max(1, Mathf.CeilToInt(hp)); r.FromEcda = true;

@@ -29,6 +29,8 @@ monster mods plus every monster mod on Modpack Builder (the queue's item 25).
 | `chaseSpeed` | The agent speed its code sets while chasing; 0 = the prefab's | `agent.speed = ...` in the chase state |
 | `powerLevel`, `maxCount` | `EnemyType.PowerLevel` and `MaxCount` (info only) | The dump |
 | `source` | `decompiled <mod> <version>, checked <date> (<high/medium/low> confidence)` | |
+| `ecHealth` | Only for a monster that ships unkillable (0.4.37): its health under Extermination Crew, in shovel hits. Read whatever the mod's version. 0 or missing = its own health, or a guess from its attack | The scale in [unkillable-health.md](unkillable-health.md) |
+| `bodyValue` | Optional (0.4.37): its body's worth `"least-most"` before the multipliers. Beats EC's own `BodyValues` defaults, not the pack's own lines. Missing = `BodyValues`, else by power level | Follow the danger score, as in [unkillable-health.md](unkillable-health.md) |
 | `notes` | One or two plain sentences: how it attacks, and anything odd (grabs, outright kills, only some moons) | |
 
 When a number is a range, pick the usual case and put the range in `notes`. Examples: random damage, or damage that depends on

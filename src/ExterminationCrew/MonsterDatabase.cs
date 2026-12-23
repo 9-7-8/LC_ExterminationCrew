@@ -27,6 +27,9 @@ namespace ExterminationCrew
             public float chaseSpeed, powerLevel;  // agent speed the code sets while chasing (0 = the prefab's); the game's PowerLevel (info only)
             public int maxCount;                  // the game's MaxCount (info only)
             public string source, notes;          // where the numbers came from
+            // 0.4.37 (the owner, 2026-12-23): EC's own numbers for a monster that ships unkillable, used whatever the mod's version
+            public int ecHealth;                  // its health under EC (0 = none; see Killable.DefaultHealth)
+            public string bodyValue;              // its body's worth "least-most" before the multipliers (empty = BodyValues / by power level)
         }
 
         [Serializable]
@@ -55,6 +58,15 @@ namespace ExterminationCrew
                 catch (Exception x) { Plugin.Log.LogError("Monster database: couldn't read monsters.json; every monster is read from its code. " + x.Message); }
             }
             return shipped.TryGetValue(Key(name, mod), out var found) ? found : null;
+        }
+
+        /// <summary>A monster kind's entry, by its enemyName and the mod of its prefab's AI (any version), or null.</summary>
+        internal static Entry Of(EnemyType t)
+        {
+            var ai = t != null && t.enemyPrefab != null ? t.enemyPrefab.GetComponentInChildren<EnemyAI>(true) : null;
+            if (ai == null) return null;
+            var a = ai.GetType().Assembly;
+            return Find(t.enemyName, a == typeof(EnemyAI).Assembly ? "the game" : a.GetName().Name);
         }
 
         /// <summary>The version of the mod a monster class comes from: its BepInEx plugin's version, or the game's version for vanilla.</summary>
@@ -100,6 +112,7 @@ namespace ExterminationCrew
                     health = r.OwnHealth, damage = r.Damage, cooldown = r.CooldownFound ? r.Cooldown : 0f, speed = r.Speed, chaseSpeed = r.ChaseSpeed,
                     powerLevel = r.Type.PowerLevel, maxCount = r.Type.MaxCount,
                     source = r.Source, notes = Find(r.Name, r.Mod)?.notes ?? "",
+                    ecHealth = Find(r.Name, r.Mod)?.ecHealth ?? 0, bodyValue = Find(r.Name, r.Mod)?.bodyValue ?? "",
                 }).ToArray(),
             };
             File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ExterminationCrew-monsters.json"), JsonUtility.ToJson(book, true));
