@@ -122,6 +122,7 @@ namespace ExterminationCrew
             type.numberSpawned++;
             type.hasSpawnedAtLeastOne = true;
             rm.enemySpawnTimes.Add(time);
+            Variety.Note(Variety.Group.Inside, type);   // 0.4.44: an inside pick like the game's
             return true;
         }
     }

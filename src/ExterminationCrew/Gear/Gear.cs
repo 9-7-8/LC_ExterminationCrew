@@ -294,7 +294,7 @@ namespace ExterminationCrew
         /// <summary>The monsters still to kill for the full clear: the ones the reward counts ("counts"), alive. On a guest, the host's list.</summary>
         internal static List<EnemyAI> MonstersToClear()
         {
-            if (Hunt.IsServer) return Hunt.All.Where(t => !t.Dead && t.Ai != null && !t.Ai.isEnemyDead && Hunt.Counts(t.Ai)).Select(t => t.Ai).ToList();
+            if (Hunt.IsServer) return Hunt.All.Where(t => !t.Dead && t.Ai != null && !t.Ai.isEnemyDead && Hunt.Required(t.Ai)).Select(t => t.Ai).ToList();
             var sm = NetworkManager.Singleton?.SpawnManager; var list = new List<EnemyAI>();
             if (sm == null) return list;
             foreach (var id in toClear) if (sm.SpawnedObjects.TryGetValue(id, out var no) && no != null && no.TryGetComponent<EnemyAI>(out var e) && !e.isEnemyDead) list.Add(e);

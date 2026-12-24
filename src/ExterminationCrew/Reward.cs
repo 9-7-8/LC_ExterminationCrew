@@ -95,7 +95,7 @@ namespace ExterminationCrew
         // Her words (2026-12-13): "The full clear payout should also be directly related to how many and how dangerous monsters you had to
         // clear". Each monster that counted and was killed is worth its danger tier + 1 points (D 1, C 2, B 3, A 4, S 5), on the side it was
         // on (inside or outside; the other side's tier if it has none there; 1 if it has no tier). Payout = points x Reward/ClearRewardPerDangerPoint.
-        // Kills still never pay by themselves (her rule 2026-12-12): this is only added when the whole moon is cleared.
+        // This is only added when the whole moon is cleared; since 0.4.44 kills by players and safe traps also earn silver of their own (KillPay).
 
         /// <summary>A killed monster's danger points.</summary>
         internal static int Points(EnemyAI e)

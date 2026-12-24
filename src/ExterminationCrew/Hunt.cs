@@ -21,7 +21,8 @@ namespace ExterminationCrew
         internal class Tracked
         {
             public EnemyAI Ai; public string Name; public bool Dead, Counted; public float LastHit = -999f; public Vector3 At;
-            public int LastBy = ByNobody;   // who made the last hit: a player's client id, or ByTrap / ByMonster
+            public int LastBy = ByNobody;   // who made the last hit: a player's client id, or ByTrap / BySafeTrap / ByMonster
+            public bool FromVent;   // 0.4.44: came out of a vent (RoundManager.SpawnEnemyFromVent)
         }
 
         /// <summary>What everyone's screen shows.</summary>
@@ -47,16 +48,56 @@ namespace ExterminationCrew
         // should be that all monster deaths other than depsawning drop bodies/scrap", and "No kills of any kind in our mod should
         // "automatically" pay. All kills do is drop scrap and bodies you can later sell". So every death drops scrap and a body; only a
         // monster removed with no hit (a despawn) drops nothing. A server can still turn off drops from monster-on-monster kills.
-        internal const int ByTrap = -1, ByMonster = -2, ByNobody = -3;
+        internal const int ByTrap = -1, ByMonster = -2, ByNobody = -3, BySafeTrap = -4;   // BySafeTrap (0.4.44): a trap Company R&D made safe
+        /// <summary>0.4.44: while a trap's own code runs (a turret's Update, a mine's Detonate, a spike trap's slam), who a hit there counts
+        /// as: ByTrap, or BySafeTrap when Company R&D has made that kind of trap safe. 0 = no trap running.</summary>
+        internal static int TrapRunning;
+        internal static ConfigEntry<bool> VentOnly;
         internal static ConfigEntry<bool> MonsterKillsDrop;
         internal static (string Name, int By, bool Recent, bool Drops) LastDeath;   // read by the self-test
-        internal static void Bind(ConfigFile cfg) => MonsterKillsDrop = cfg.Bind("Drops", "MonsterKilledByMonsterDrops", true,
-            "A monster killed by another monster (fights from mods such as Natural Selection) drops scrap and a body like any other kill. Off: only kills by players and by traps or explosions drop them. Kills never pay credits by themselves: you sell what they drop. Monsters removed without a hit drop nothing. Host's setting counts.");
+        internal static void Bind(ConfigFile cfg)
+        {
+            MonsterKillsDrop = cfg.Bind("Drops", "MonsterKilledByMonsterDrops", true,
+                "A monster killed by another monster (fights from mods such as Natural Selection) drops scrap and a body like any other kill. Off: only kills by players and by traps or explosions drop them. Monsters removed without a hit drop nothing. Host's setting counts.");
+            VentOnly = cfg.Bind("Counting", "VentSpawnsOnly", true,
+                "The full clear only needs the monsters that came out of a vent. Offspring, copies and splits (an SCP-1507 flock growing, breeding Vermin, Virox drones), monsters other monsters made, and outside or daytime spawns don't count, aren't on the HUNT list and don't hold up the clear (they still drop what kills drop). Off: every monster that counts must die, as before 0.4.44. Host's setting counts.");
+            KillPay.Bind(cfg);
+        }
+
+        // ---------------- vent spawns (0.4.44) ----------------
+        // The owner (2026-12-23): "the crew just needs to kill the monsters that spawn FROM THE VENTS. Once every monster which has spawned
+        // from a vent is killed, it counts as a full clear." The game adds a vent's monster to SpawnedEnemies inside SpawnEnemyFromVent
+        // (SpawnEnemyOnServer, SpawnEnemyGameObject), before its Start runs; whatever is new in the list when that returns came out of the vent.
+        static readonly HashSet<EnemyAI> ventBorn = new HashSet<EnemyAI>();
+
+        [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemyFromVent))]
+        static void VentBefore(RoundManager __instance, out int __state) => __state = __instance.SpawnedEnemies?.Count ?? 0;
+
+        [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemyFromVent))]
+        static void VentAfter(RoundManager __instance, int __state)
+        {
+            if (!IsServer || __instance.SpawnedEnemies == null) return;
+            for (int i = Mathf.Max(0, __state); i < __instance.SpawnedEnemies.Count; i++)
+            {
+                var e = __instance.SpawnedEnemies[i];
+                if (e == null) continue;
+                ventBorn.Add(e);
+                if (tracked.TryGetValue(e, out var t)) { t.FromVent = true; dirty = true; }
+            }
+        }
+
+        /// <summary>Did this monster come out of a vent today? (host)</summary>
+        internal static bool FromVent(EnemyAI e) => e != null && (ventBorn.Contains(e) || (tracked.TryGetValue(e, out var t) && t.FromVent));
+
+        /// <summary>Must this monster die for the full clear? It counts (<see cref="Counts"/>) and, with Counting/VentSpawnsOnly, came out of a
+        /// vent. The HUNT list, the counts on every screen and the full-clear payout follow this. (host)</summary>
+        internal static bool Required(EnemyAI e) => Counts(e) && (VentOnly == null || !VentOnly.Value || FromVent(e));
 
         /// <summary>On the hitter's machine: who made this hit (a player, another monster's code, or anything else = a trap or explosion).</summary>
         internal static int HitBy(EnemyAI victim, PlayerControllerB player)
         {
             if (player != null) return (int)player.playerClientId;
+            if (TrapRunning != 0) return TrapRunning;
             try
             {
                 foreach (var f in new StackTrace(1, false).GetFrames() ?? new StackFrame[0])
@@ -66,6 +107,7 @@ namespace ExterminationCrew
                     for (var t = m?.DeclaringType; t != null; t = t.DeclaringType)
                     {
                         if (t == typeof(EnemyAI) || (victim != null && t == victim.GetType())) break;   // the hit itself, or the monster's own code
+                        if (t.FullName == "CompanyRnD.SafeTraps" || (t.DeclaringType != null && t.DeclaringType.FullName == "CompanyRnD.SafeTraps")) return BySafeTrap;   // a safe trap's own shot or blast
                         if (typeof(EnemyAI).IsAssignableFrom(t)) { Plugin.Log.LogDebug($"{victim?.enemyType?.enemyName} was hit by another monster's code ({t.FullName}.{m.Name})"); return ByMonster; }
                     }
                 }
@@ -91,7 +133,7 @@ namespace ExterminationCrew
         static void NewDay(SelectableLevel newLevel)
         {
             if (!IsServer) return;
-            tracked.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0; DangerSum = 0;
+            tracked.Clear(); ventBorn.Clear(); killedCounted = 0; killedAll = 0; FloorValue = 0; DangerSum = 0; KillPay.NewDay();
             active = Plugin.On && newLevel != null && newLevel.spawnEnemiesAndScrap;
             Now = new Tally { Day = ++day, OnMoon = active, Pending = Reward.Pending, LastHour = Spawning.LastHour(newLevel) };
             dirty = true;
@@ -103,7 +145,8 @@ namespace ExterminationCrew
             if (!IsServer) return;
             Plugin.Log.LogInfo($"Day over: {killedCounted} monsters killed that count ({killedAll} in all), {Now.Left} left, cleared: {Now.Cleared}");
             active = false;
-            tracked.Clear();
+            KillPay.DayOver(StartOfRound.Instance?.currentLevel);
+            tracked.Clear(); ventBorn.Clear();
             Now.OnMoon = false; Now.Pending = Reward.Pending; dirty = true;
         }
 
@@ -115,9 +158,9 @@ namespace ExterminationCrew
         {
             if (e == null) return null;
             if (tracked.TryGetValue(e, out var t)) return t;
-            t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Dead = e.isEnemyDead };
+            t = new Tracked { Ai = e, Name = Names.Describe(e), At = e.transform.position, Dead = e.isEnemyDead, FromVent = ventBorn.Contains(e) };
             tracked[e] = t;
-            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Counts(e) ? " (counts)" : Traps.Is(e) ? " (a trap: doesn't count)" : " (doesn't count)")}");
+            if (!t.Dead) Plugin.Log.LogInfo($"Monster on the moon: {t.Name}{(Required(e) ? " (counts)" : Traps.Is(e) ? " (a trap: doesn't count)" : Counts(e) ? " (not from a vent: doesn't count)" : " (doesn't count)")}");
             dirty = true;
             return t;
         }
@@ -167,6 +210,7 @@ namespace ExterminationCrew
             if (!IsServer || !active || __instance == null || __instance.isEnemyDead) return;
             var t = Track(__instance);
             if (t == null || t.Dead) return;
+            if (TrapRunning != 0) { t.LastHit = Time.time; t.LastBy = TrapRunning; }   // a spike trap kills without a hit
             var type = __instance.enemyType;
             if (destroy && type.canBeDestroyed)
             {
@@ -188,18 +232,19 @@ namespace ExterminationCrew
             if (t.Dead) return;
             t.Dead = true;
             if (t.Ai != null) t.At = t.Ai.transform.position;
-            t.Counted = t.Ai != null && Counts(t.Ai);
+            t.Counted = t.Ai != null && Required(t.Ai);
             killedAll++;
             if (t.Counted) { killedCounted++; DangerSum += Reward.Points(t.Ai); }
             bool recent = Time.time - t.LastHit <= HitWindow;
             bool byMonster = recent && t.LastBy == ByMonster;
             bool drops = !byMonster || MonsterKillsDrop == null || MonsterKillsDrop.Value;
-            string by = !recent ? "" : t.LastBy >= 0 ? $" by {PlayerName(t.LastBy)}" : t.LastBy == ByMonster ? " by another monster" : " by a trap or explosion";
+            string by = !recent ? "" : t.LastBy >= 0 ? $" by {PlayerName(t.LastBy)}" : t.LastBy == ByMonster ? " by another monster" : t.LastBy == BySafeTrap ? " by a safe trap" : " by a trap or explosion";
             Plugin.Log.LogInfo($"Killed: {t.Name}{by}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today{(drops ? "" : "; no drop (Drops/MonsterKilledByMonsterDrops is off)")}");
             LastDeath = (t.Name, t.LastBy, recent, drops);
             if (t.Ai != null && drops) { Drops.For(t); Bodies.For(t); }
+            if (t.Ai != null && recent && (t.LastBy >= 0 || t.LastBy == BySafeTrap)) KillPay.For(t);   // 0.4.44: a player's kill, or a safe trap's
             Api.RaiseKilled(t.Ai, t.Counted);
-            int left = tracked.Values.Count(x => !x.Dead && x.Ai != null && !x.Ai.isEnemyDead && Counts(x.Ai));
+            int left = tracked.Values.Count(x => !x.Dead && x.Ai != null && !x.Ai.isEnemyDead && Required(x.Ai));
             try { HitMarkers.Killed(t.Name, t.LastBy, recent, left, !Spawning.Over()); } catch (Exception e) { Plugin.Log.LogWarning("Kill line not sent: " + e.Message); }
             dirty = true;
         }
@@ -221,7 +266,7 @@ namespace ExterminationCrew
                 }
                 if (Time.time < nextCount) goto send;
                 nextCount = Time.time + 0.5f;
-                int left = tracked.Values.Count(t => !t.Dead && t.Ai != null && Counts(t.Ai));
+                int left = tracked.Values.Count(t => !t.Dead && t.Ai != null && Required(t.Ai));
                 bool over = Spawning.Over();
                 if (left != Now.Left || over != Now.SpawningOver || killedCounted != Now.Killed) { Now.Left = left; Now.SpawningOver = over; Now.Killed = killedCounted; dirty = true; }
                 if (!Now.Cleared && over && left == 0 && killedCounted > 0 && StartOfRound.Instance != null && StartOfRound.Instance.shipHasLanded && !StartOfRound.Instance.shipIsLeaving)
@@ -259,6 +304,7 @@ namespace ExterminationCrew
             {
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
+                MaskedVomit.Hook();
                 msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { HostRules.Send(c); Gear.Send(c); Gear.PlaceAll(c); Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); AutoBalance.Send(c); });
                 Bodies.Hook(true);
                 DropWeight.Hook(true);
@@ -267,6 +313,7 @@ namespace ExterminationCrew
             else
             {
                 Now = new Tally();
+                MaskedVomit.Hook();
                 msg.RegisterNamedMessageHandler(StateMsg, (_, r) => Got(Read(r)));
                 msg.RegisterNamedMessageHandler(ValueMsg, (_, r) => Values.Got(r));
                 Bodies.Hook(false);
@@ -281,6 +328,7 @@ namespace ExterminationCrew
             var msg = NetworkManager.Singleton?.CustomMessagingManager;
             if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg }) msg.UnregisterNamedMessageHandler(m);
             Bodies.Unhook();
+            MaskedVomit.Unhook();
             DropWeight.Unhook();
             HostRules.Unhook();
             MonsterBody.Reweigh();   // back to our own settings

@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.43";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.44";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -175,8 +175,8 @@ namespace ExterminationCrew
             }
 
             const string B = "Bodies";
-            BodiesOn = Config.Bind(B, "KillsLeaveBodies", true,
-                "A killed monster leaves its body, which you can carry back to the ship and sell. The body is the monster's own model, shrunk to a size a person can carry. It comes on top of the scrap the kill drops. The host's setting counts.");
+            BodiesOn = Config.Bind(B, "KillsLeaveBodies", false,
+                "A killed monster leaves its body, which you can carry back to the ship and sell. The body is the monster's own model, shrunk to a size a person can carry. It comes on top of the scrap the kill drops. Off by default since 0.4.44: kills are paid in silver at the Company instead (Kill payout/SilverForKills). The host's setting counts.");
             NoBody = Config.Bind(B, "NoBody", "Dingu, TourBus, SparkTower, Duck",
                 "Monsters that leave no body. Names as the game or their mod calls them, or as their scan says, separated by commas.");
             ModdedBodies = Config.Bind(B, "UnlistedMonstersLeaveBodies", true,
@@ -238,18 +238,20 @@ namespace ExterminationCrew
             Punching.Bind(Config);
             Unstick.Bind(Config);
             MaskedPrey.Bind(Config);
+            MaskedTraps.Bind(Config);
+            Variety.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
             Gear.Start();   // 0.4.39: the Witchstone and Pheromones, and Company R&D's projects (in Awake, as it asks)
             MonsterTable.Scan();   // BepInEx/plugins/**/ecstats.json (again at each lobby, for late mods)
             Storage.RegisterWithDawn();
 
-            LethalConfigSupport.TryRegister(Config, Description, Logger, Gear.LiveKeys.Concat(Unstick.LiveKeys).Concat(MaskedPrey.LiveKeys).Concat(new[] {
+            LethalConfigSupport.TryRegister(Config, Description, Logger, Gear.LiveKeys.Concat(Unstick.LiveKeys).Concat(MaskedPrey.LiveKeys).Concat(MaskedTraps.LiveKeys).Concat(Variety.LiveKeys).Concat(new[] {
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Counting/Traps", "Counting/NotTraps", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
                 "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/InsideLastSpawnHour", "Spawning/InsideLastSpawnHourPerMoon", "Spawning/EclipseAllAtLanding", "Spawning/EclipseSpawnsPerFrame", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/AutoBalanceDamage", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
-                "Bodies/KillsLeaveBodies", "Bodies/NoBody", "Bodies/UnlistedMonstersLeaveBodies", "Bodies/MaskedLeaveMask", "Bodies/BodyValues",
+                "Bodies/KillsLeaveBodies", "Kill payout/SilverForKills", "Kill payout/SilverMultiplier", "Counting/VentSpawnsOnly", "Bodies/NoBody", "Bodies/UnlistedMonstersLeaveBodies", "Bodies/MaskedLeaveMask", "Bodies/BodyValues",
                 "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/BodyWeightMultiplier", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
                 "Bodies/HarmlessBodyValues", "Bodies/HarmlessMonsters", "Drops/HarmlessDropValues", "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
@@ -277,6 +279,8 @@ namespace ExterminationCrew
             Storage.PatchShipInventory(harmony);
             harmony.PatchAll(typeof(DropWeight));
             harmony.PatchAll(typeof(Gear));
+            harmony.PatchAll(typeof(MaskedTraps));
+            harmony.PatchAll(typeof(Variety));
             DropWeight.Patch(harmony);
             var go = new GameObject("ExterminationCrew") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
@@ -300,6 +304,6 @@ namespace ExterminationCrew
         static Ticker me;
         void Awake() { me = this; }
         public static void Run(System.Collections.IEnumerator c) { if (me != null) me.StartCoroutine(c); }
-        void Update() { Hunt.Tick(); Bodies.Tick(); Punching.Tick(); Gear.Tick(); Unstick.Tick(); MaskedPrey.Tick(); }
+        void Update() { Hunt.Tick(); Bodies.Tick(); Punching.Tick(); Gear.Tick(); Unstick.Tick(); MaskedPrey.Tick(); MaskedTraps.Tick(); MaskedVomit.Tick(); }
     }
 }

@@ -53,6 +53,12 @@ namespace ExterminationCrew
 
         internal static bool Hunting(EnemyAI e) => e != null && hunts.ContainsKey(e);
 
+        /// <summary>The Masked this monster hunts now, or null (host).</summary>
+        internal static MaskedPlayerEnemy PreyOf(EnemyAI e) => e != null && hunts.TryGetValue(e, out var h) ? h.prey : null;
+
+        /// <summary>0.4.44: stop this monster's hunt (it was vomited on).</summary>
+        internal static void Forget(EnemyAI e) { if (e != null && hunts.ContainsKey(e)) End(e); }
+
         static bool Active => On != null && HostRules.Value(On) && Plugin.On && ExterminationCrew.Hunt.IsServer;
 
         /// <summary>Every frame (Ticker).</summary>
@@ -85,7 +91,7 @@ namespace ExterminationCrew
                 if (h != null)
                 {
                     var p = h.prey;
-                    if (p == null || p.isEnemyDead || p.isOutside != e.isOutside || (p.transform.position - e.transform.position).sqrMagnitude > 30f * 30f) { End(e); continue; }
+                    if (p == null || p.isEnemyDead || MaskedVomit.Fled(e, p) || p.isOutside != e.isOutside || (p.transform.position - e.transform.position).sqrMagnitude > 30f * 30f) { End(e); continue; }
                     if (Sees(e, p, 30f)) h.lastSeen = Time.time;
                     else if (Time.time - h.lastSeen > 5f) { End(e); continue; }
                     Chase(e, h);
@@ -94,7 +100,7 @@ namespace ExterminationCrew
                 MaskedPlayerEnemy best = null; float bd = sight * sight;
                 foreach (var m in masked)
                 {
-                    if (m.isOutside != e.isOutside) continue;
+                    if (m.isOutside != e.isOutside || MaskedVomit.Fled(e, m)) continue;   // 0.4.44: never a Masked it fled from
                     float d = (m.transform.position - e.transform.position).sqrMagnitude;
                     if (d < bd && Sees(e, m, sight)) { bd = d; best = m; }
                 }

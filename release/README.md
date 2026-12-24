@@ -28,6 +28,10 @@ to the Company.
   spot for a while, and walks them toward the main entrance for a few seconds. Monsters that are still on purpose (a snare flea on
   the ceiling, a watched coil-head, a winding jester, ambushers) are left alone, and a player always comes first. Settings in `Stuck monsters`.
 - **Monsters hunt the Masked.** A monster with no player to chase that sees a Masked goes for it and hurts it. A player in sight always comes first. Settings in `Masked prey`.
+- **The Masked are players for traps.** They set off landmines, turrets and spike traps, and Company R&D's safe traps spare them as they spare you. A Masked that a monster goes after vomits on it: no damage, but that monster keeps away from it for the rest of the day. Settings in `Masked like players`.
+- **Full clear = the vent spawns.** Only the monsters that came out of the vents have to die; a flock or a brood growing on its own doesn't hold up the clear.
+- **Paid for kills.** Every kill by a player (or by a trap you made safe with Company R&D) earns silver bars, worth what the body would sell for, delivered at the Company. Monsters drop scrap; bodies are off by default. Settings in `Kill payout`.
+- **More kinds of monster each day.** Each monster type is less likely each time it's picked, has a daily cap, and never spawns twice in a row. Settings in `Spawn variety`.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that

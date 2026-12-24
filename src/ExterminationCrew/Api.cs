@@ -26,8 +26,16 @@ namespace ExterminationCrew
         public static int RewardWaiting => Hunt.Now.Pending;
         /// <summary>The last spawn hour on a moon (24-hour clock; 24 = the game's own, no cut-off).</summary>
         public static int LastSpawnHour(SelectableLevel moon) => Spawning.LastHour(moon);
-        /// <summary>Would this monster count towards clearing the moon, as things stand now? (host)</summary>
-        public static bool Counts(EnemyAI monster) => Hunt.Counts(monster);
+        /// <summary>Must this monster die for the full clear, as things stand now? Since 0.4.44 only monsters that came out of a vent do
+        /// (Counting/VentSpawnsOnly). (host)</summary>
+        public static bool Counts(EnemyAI monster) => Hunt.Required(monster);
+        /// <summary>0.4.44: did this monster come out of a vent today? (host)</summary>
+        public static bool CameFromVent(EnemyAI monster) => Hunt.FromVent(monster);
+        /// <summary>0.4.44: the host treats the Masked like players for traps: Company R&D's safe traps (researched to leave players alone)
+        /// leave the Masked alone too (Masked like players/SafeTrapsSpareMasked; the host's value on every computer). Company R&D reads this.</summary>
+        public static bool SafeTrapsSpareMasked => MaskedTraps.SpareOn;
+        /// <summary>0.4.44: has this monster fled from this Masked's vomit today? It keeps away from that Masked for the rest of the day (host).</summary>
+        public static bool FleesFrom(EnemyAI monster, EnemyAI masked) => MaskedVomit.Fled(monster, masked);
         /// <summary>Is this mob a trap rather than a monster? A trap can't move at all (it only turns, shoots or reaches from where it
         /// was placed, like the Vile Vending Machine). Traps never count towards clearing a moon, have no danger tier and leave no drop
         /// or body. Other mods can use this to treat them as traps too (everyone's computer).</summary>
