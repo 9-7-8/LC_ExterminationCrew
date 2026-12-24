@@ -40,13 +40,12 @@ namespace ExterminationCrew
             Values();
         }
 
-        /// <summary>Prices from the settings (the game multiplies scrap by its scrap value setting, 0.4 by default).</summary>
+        /// <summary>0.4.40: gear, not scrap: only the weight (and the price, for anything that reads an item's worth) come from the settings.</summary>
         internal static void Values()
         {
             if (WitchItem == null) return;
-            WitchItem.minValue = Mathf.RoundToInt(Gear.WitchMin.Value * 2.5f); WitchItem.maxValue = Mathf.Max(WitchItem.minValue, Mathf.RoundToInt(Gear.WitchMax.Value * 2.5f));
-            PheroItem.minValue = Mathf.RoundToInt(Gear.PheroMin.Value * 2.5f); PheroItem.maxValue = Mathf.Max(PheroItem.minValue, Mathf.RoundToInt(Gear.PheroMax.Value * 2.5f));
             WitchItem.weight = 1f + Gear.WitchWeight.Value / 105f; PheroItem.weight = 1f + Gear.PheroWeight.Value / 105f;
+            WitchItem.creditsWorth = Gear.WitchPrice.Value; PheroItem.creditsWorth = Gear.PheroPrice.Value;
         }
 
         static Item NewItem(string name, GameObject prefab, float pounds)
@@ -55,7 +54,7 @@ namespace ExterminationCrew
             it.name = "ExterminationCrew_" + name;
             it.itemName = name;
             it.spawnPrefab = prefab;
-            it.isScrap = true;
+            it.isScrap = false;   // 0.4.40: gear, bought or researched (the owner, 2026-12-23)
             it.weight = 1f + pounds / 105f;
             it.twoHanded = it.twoHandedAnimation = false;
             it.grabAnim = "";
@@ -90,7 +89,7 @@ namespace ExterminationCrew
             int scanLayer = LayerMask.NameToLayer("ScanNode"); if (scanLayer >= 0) scan.layer = scanLayer;
             var sc = scan.AddComponent<BoxCollider>(); sc.isTrigger = true; sc.size = Vector3.one * 0.4f; sc.center = new Vector3(0f, 0.15f, 0f);
             var node = scan.AddComponent<ScanNodeProperties>();
-            node.headerText = name.Replace("ExterminationCrew_", ""); node.subText = "Value: "; node.nodeType = 2; node.minRange = 1; node.maxRange = 13; node.requiresLineOfSight = true;
+            node.headerText = name.Replace("ExterminationCrew_", ""); node.subText = ""; node.nodeType = 0; node.minRange = 1; node.maxRange = 13; node.requiresLineOfSight = true;
             var audio = go.AddComponent<AudioSource>();
             audio.playOnAwake = false; audio.spatialBlend = 1f; audio.rolloffMode = AudioRolloffMode.Linear; audio.maxDistance = 20f;
             body = (GrabbableObject)go.AddComponent(kind);
@@ -117,17 +116,6 @@ namespace ExterminationCrew
                 if (!list.Contains(it)) list.Add(it);
                 var v = list.FirstOrDefault(i => i != null && i.itemName == like);
                 if (v != null) { it.itemIcon = v.itemIcon; it.grabSFX = v.grabSFX; it.dropSFX = v.dropSFX; it.pocketSFX = v.pocketSFX; }
-            }
-        }
-
-        /// <summary>Host, as a moon loads: both items are in its scrap list with the set rarity (0 = not on moons).</summary>
-        internal static void OnMoon(SelectableLevel level)
-        {
-            if (level?.spawnableScrap == null || WitchItem == null) return;
-            foreach (var (it, rarity) in new[] { (WitchItem, Gear.WitchRarity.Value), (PheroItem, Gear.PheroRarity.Value) })
-            {
-                level.spawnableScrap.RemoveAll(s => s != null && s.spawnableItem == it);
-                if (rarity > 0) level.spawnableScrap.Add(new SpawnableItemWithRarity(it, rarity));
             }
         }
 

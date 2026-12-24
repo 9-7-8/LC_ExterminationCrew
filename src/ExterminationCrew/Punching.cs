@@ -57,7 +57,7 @@ namespace ExterminationCrew
         {
             const string S = "Punching";
             EmptyHand = c.Bind(S, "EmptyHandPunch", true,
-                "With Lethal Hands: an empty hand and a left click always punches, without squaring up first (J still squares up as before). Your own setting.");
+                "An empty hand and a left click punches. Extermination Crew's own fists since 0.4.40 (Lethal Hands isn't needed); with Lethal Hands installed its punch is used instead, without squaring up first (J still squares up as before), and never both. Your own setting.");
             DamageShare = c.Bind(S, "PunchDamage", 0.25f, new ConfigDescription(
                 "A punch's damage as a share of a shovel's (0.25 = a quarter: 1 damage every 4 punches to a monster, 5 to a player). Research adds the same again each level.",
                 new AcceptableValueRange<float>(0.05f, 2f)));
@@ -72,7 +72,16 @@ namespace ExterminationCrew
 
         internal static void Start(Harmony harmony)
         {
-            if (!Chainloader.PluginInfos.TryGetValue(HandsGuid, out var info) || info.Instance == null) return;
+            // 0.4.40: the stun/knockback messages and the swing message, with or without Lethal Hands
+            harmony.Patch(AccessTools.Method(typeof(StartOfRound), "Start"), postfix: new HarmonyMethod(typeof(Punching), nameof(Hook)));
+            harmony.Patch(AccessTools.Method(typeof(StartOfRound), "OnDestroy"), prefix: new HarmonyMethod(typeof(Punching), nameof(Unhook)));
+            if (Chainloader.PluginInfos.TryGetValue(CrdGuid, out var crd) && crd.Instance != null) Research(crd);
+            if (!Chainloader.PluginInfos.TryGetValue(HandsGuid, out var info) || info.Instance == null)
+            {
+                Own = true;   // 0.4.40 (the owner, 2026-12-23): our own fists, so Lethal Hands can leave the pack
+                Plugin.Log.LogInfo($"Punching: Extermination Crew's own fists (Lethal Hands isn't installed){(crdLevel != null ? ", with Company R&D research" : "")}");
+                return;
+            }
             try
             {
                 handsType = info.Instance.GetType().Assembly.GetType("LethalHands.LethalHands");
@@ -96,15 +105,16 @@ namespace ExterminationCrew
 
                 harmony.Patch(AccessTools.Method(typeof(EnemyAI), nameof(EnemyAI.HitEnemyOnLocalClient)),
                     prefix: new HarmonyMethod(typeof(Punching), nameof(PunchHit)) { priority = Priority.First, before = new[] { HandsGuid } });
-                harmony.Patch(AccessTools.Method(typeof(StartOfRound), "Start"), postfix: new HarmonyMethod(typeof(Punching), nameof(Hook)));
-                harmony.Patch(AccessTools.Method(typeof(StartOfRound), "OnDestroy"), prefix: new HarmonyMethod(typeof(Punching), nameof(Unhook)));
                 Hands = true;
             }
             catch (Exception e) { Plugin.Log.LogWarning("Couldn't hook Lethal Hands: " + e.Message); return; }
-
-            if (Chainloader.PluginInfos.TryGetValue(CrdGuid, out var crd) && crd.Instance != null) Research(crd);
-            Plugin.Log.LogInfo($"Punching: empty-hand punches{(crdLevel != null ? ", with Company R&D research" : "")}");
+            // Lethal Hands is installed: its punch is the one that runs (driven by us on an empty-hand click); our own fists stay off,
+            // so there's never a double punch
+            Plugin.Log.LogInfo($"Punching: Lethal Hands is installed, so its punch is used (Extermination Crew's own fists are off){(crdLevel != null ? ", with Company R&D research" : "")}");
         }
+
+        /// <summary>0.4.40: Extermination Crew's own fists (no Lethal Hands).</summary>
+        internal static bool Own { get; private set; }
 
         // ---------- Company R&D: four projects with levels, no cap ----------
         static void Research(BepInEx.PluginInfo crd)
@@ -155,8 +165,9 @@ namespace ExterminationCrew
         // ---------- every frame (from Ticker): keep Lethal Hands' numbers ours, and listen to the left click ----------
         internal static void Tick()
         {
-            if (!Hands || Time.unscaledTime < nextTick) return;
+            if (!Hands && !Own || Time.unscaledTime < nextTick) return;
             nextTick = Time.unscaledTime + 0.25f;
+            if (Own) { Listen(); return; }
             try
             {
                 var inst = Instance;
@@ -177,8 +188,18 @@ namespace ExterminationCrew
             catch (Exception e) { Hands = false; Plugin.Log.LogWarning("Punching stopped: " + e.Message); }
         }
 
+        static void Listen()
+        {
+            var a = IngamePlayerSettings.Instance?.playerInput?.actions?.FindAction("ActivateItem");
+            if (a == click) return;
+            if (click != null) click.performed -= Click;
+            click = a;
+            if (click != null) click.performed += Click;
+        }
+
         static void Click(InputAction.CallbackContext ctx)
         {
+            if (Own) { OwnClick(ctx); return; }
             try
             {
                 if (!ctx.performed || !Plugin.On || !EmptyHand.Value) return;
@@ -320,9 +341,151 @@ namespace ExterminationCrew
         static void Hook()
         {
             NetworkManager.Singleton?.CustomMessagingManager?.RegisterNamedMessageHandler(EffectMsg, Got);
-            carry.Clear();
+            NetworkManager.Singleton?.CustomMessagingManager?.RegisterNamedMessageHandler(SwingMsg, GotSwing);
+            carry.Clear(); nextPunch = 0f;
         }
 
-        static void Unhook() => NetworkManager.Singleton?.CustomMessagingManager?.UnregisterNamedMessageHandler(EffectMsg);
+        static void Unhook()
+        {
+            NetworkManager.Singleton?.CustomMessagingManager?.UnregisterNamedMessageHandler(EffectMsg);
+            NetworkManager.Singleton?.CustomMessagingManager?.UnregisterNamedMessageHandler(SwingMsg);
+        }
+
+        // ---------- 0.4.40: our own fists (only without Lethal Hands) ----------
+        // A left click with an empty hand: the arm swings forward (the game's own empty-hand throw motion on the player's animator,
+        // played on every screen), and a moment later a sphere is cast from the eyes the way a shovel's swing is (0.8 m wide, 1.5 m
+        // long, the shovel's layers). The first monster or player in it that no wall hides is hit: a monster takes the punch's
+        // damage through the game's normal hit (fractions carry over, as before), a player takes PlayerDamage. A hit or a wall plays
+        // a vanilla shovel hit sound and makes a little noise. Costs a little stamina. Nothing here touches picking up, dropping or
+        // throwing items: it runs only with nothing in the hand and calls none of the game's item code.
+        const string SwingMsg = "ExterminationCrew.Swing";
+        const int ShovelMask = 1084754248;
+        const float StaminaCost = 0.06f;
+        static float nextPunch;
+        static AudioClip[] hitSounds;
+
+        static void OwnClick(InputAction.CallbackContext ctx)
+        {
+            try
+            {
+                if (!ctx.performed || !Plugin.On || !EmptyHand.Value) return;
+                var p = GameNetworkManager.Instance?.localPlayerController;
+                if (p == null || !CanPunch(p) || Time.time < nextPunch || p.sprintMeter < StaminaCost + 0.02f) return;
+                nextPunch = Time.time + Seconds;
+                p.sprintMeter = Mathf.Max(0f, p.sprintMeter - StaminaCost);
+                Swing(p);
+                SendSwing((int)p.playerClientId, -1);
+                Ticker.Run(Land(p, Mathf.Min(0.12f, Seconds * 0.3f)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Punch failed: " + (e.InnerException ?? e).Message); }
+        }
+
+        /// <summary>The arm swing, on any player's body: the game's "Throw" trigger, taken back shortly after so it can't fire later.</summary>
+        static void Swing(PlayerControllerB p)
+        {
+            if (p?.playerBodyAnimator == null) return;
+            p.playerBodyAnimator.SetTrigger("Throw");
+            Ticker.Run(Unset(p));
+        }
+
+        static IEnumerator Unset(PlayerControllerB p)
+        {
+            yield return new WaitForSeconds(0.35f);
+            if (p != null && p.playerBodyAnimator != null && !p.isHoldingObject) p.playerBodyAnimator.ResetTrigger("Throw");
+        }
+
+        static IEnumerator Land(PlayerControllerB me, float after)
+        {
+            yield return new WaitForSeconds(after);
+            if (me == null || me.isPlayerDead || !me.isPlayerControlled || me.isHoldingObject) yield break;
+            bool hit = false;
+            try { hit = Cast(me); } catch (Exception e) { Plugin.Log.LogWarning("Punch: " + e.Message); }
+            if (!hit) yield break;
+            int clip = Sounds().Length > 0 ? UnityEngine.Random.Range(0, Sounds().Length) : -1;
+            Thud(me, clip);
+            SendSwing((int)me.playerClientId, clip);
+            RoundManager.Instance?.PlayAudibleNoise(me.transform.position, 10f, 0.5f, 0, me.isInElevator && StartOfRound.Instance.hangarDoorsClosed, 0);
+        }
+
+        /// <summary>The hit, on the puncher's game. True if something (a monster, a player or a wall) was struck.</summary>
+        static bool Cast(PlayerControllerB me)
+        {
+            var cam = me.gameplayCamera.transform;
+            var hits = Physics.SphereCastAll(cam.position, 0.8f, cam.forward, 1.5f, ShovelMask, QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            bool wall = false;
+            foreach (var h in hits)
+            {
+                var t = h.transform;
+                if (t == null || t == me.transform) continue;
+                int layer = t.gameObject.layer;
+                if ((layer == 8 || layer == 11) && !h.collider.isTrigger) { wall = true; continue; }
+                if (!t.TryGetComponent<IHittable>(out var target)) continue;
+                if (h.point != Vector3.zero && Physics.Linecast(cam.position, h.point, out _, StartOfRound.Instance.collidersAndRoomMaskAndDefault, QueryTriggerInteraction.Ignore)) continue;
+                if (target is EnemyAICollisionDetect d)
+                {
+                    var ai = d.mainScript;
+                    if (ai == null || ai.isEnemyDead) continue;
+                    if (ai is CentipedeAI c && c.clingingToPlayer == me || ai is FlowerSnakeEnemy f && f.clingingToPlayer == me) continue;   // the one on your head
+                    int dmg = WholeDamage(ai);
+                    float stun = StunSeconds, knock = KnockMetres;
+                    if (stun > 0f || knock > 0f) SendEffect(ai, (int)me.playerClientId, stun, knock, cam.forward);
+                    ai.HitEnemyOnLocalClient(dmg, cam.forward, me, true, -1);
+                    return true;
+                }
+                if (target is PlayerControllerB pl)
+                {
+                    if (pl == me || pl.isPlayerDead || !pl.isPlayerControlled || !pl.AllowPlayerDeath()) continue;
+                    pl.DamagePlayerFromOtherClientServerRpc(PlayerDamage, cam.forward, (int)me.playerClientId);
+                    return true;
+                }
+            }
+            return wall;
+        }
+
+        /// <summary>The game's own shovel hit sounds (taken from the Shovel item at run time; nothing shipped).</summary>
+        static AudioClip[] Sounds()
+        {
+            if (hitSounds != null && hitSounds.Length > 0) return hitSounds;
+            var shovel = StartOfRound.Instance?.allItemsList?.itemsList?.Find(i => i != null && i.itemName == "Shovel")?.spawnPrefab?.GetComponent<Shovel>();
+            hitSounds = shovel?.hitSFX ?? new AudioClip[0];
+            return hitSounds;
+        }
+
+        static void Thud(PlayerControllerB p, int clip)
+        {
+            var s = Sounds();
+            if (p?.movementAudio != null && clip >= 0 && clip < s.Length && s[clip] != null) p.movementAudio.PlayOneShot(s[clip], 0.8f);
+        }
+
+        // puncher -> host -> every other player: (player, clip) with clip -1 = the swing, else the hit sound
+        static void SendSwing(int player, int clip)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm?.CustomMessagingManager == null || !nm.IsListening) return;
+            using (var w = new FastBufferWriter(8, Allocator.Temp))
+            {
+                w.WriteValueSafe(player); w.WriteValueSafe(clip);
+                if (nm.IsServer) Hunt.ToClients(SwingMsg, w);
+                else nm.CustomMessagingManager.SendNamedMessage(SwingMsg, NetworkManager.ServerClientId, w);
+            }
+        }
+
+        static void GotSwing(ulong sender, FastBufferReader r)
+        {
+            r.ReadValueSafe(out int player); r.ReadValueSafe(out int clip);
+            var all = StartOfRound.Instance?.allPlayerScripts;
+            if (all == null || player < 0 || player >= all.Length) return;
+            var nm = NetworkManager.Singleton;
+            if (nm.IsServer)
+                using (var w = new FastBufferWriter(8, Allocator.Temp))
+                {
+                    w.WriteValueSafe(player); w.WriteValueSafe(clip);
+                    foreach (var id in nm.ConnectedClientsIds) if (id != NetworkManager.ServerClientId && id != sender) nm.CustomMessagingManager.SendNamedMessage(SwingMsg, id, w);
+                }
+            var p = all[player];
+            if (p == null || p == GameNetworkManager.Instance?.localPlayerController) return;
+            if (clip < 0) { if (!p.isHoldingObject) Swing(p); } else Thud(p, clip);
+        }
     }
 }

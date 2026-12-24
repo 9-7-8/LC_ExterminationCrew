@@ -515,7 +515,7 @@ namespace ExterminationCrew
                 yield return new WaitForSeconds(3f);
                 new Harmony("ec.selftest.punchlog").Patch(AccessTools.Method(typeof(EnemyAI), nameof(EnemyAI.HitEnemyOnLocalClient)),
                     prefix: new HarmonyMethod(typeof(SelfTest).GetNestedTypes(AccessTools.all).First(t => t.GetMethod("LogHit", AccessTools.all) != null), "LogHit") { priority = Priority.First + 1 });
-                Check(Punching.Hands, "Lethal Hands found", "");
+                Check(Punching.Hands || Punching.Own, "fists ready (our own, or Lethal Hands)", $"own {Punching.Own}");
                 if (Has("--ec-punch-stunonly"))
                 {
                     // the Stunning Blows step alone (the full run crashed the game right after setting this level, 2026-12-12)
@@ -805,8 +805,9 @@ namespace ExterminationCrew
                 {
                     var items = StartOfRound.Instance.allItemsList.itemsList;
                     Check(items.Contains(GearItems.WitchItem) && items.Contains(GearItems.PheroItem), "the Witchstone and Pheromones are in the game's item list (saved with the ship)");
-                    Check(rm.currentLevel.spawnableScrap.Any(x => x.spawnableItem == GearItems.WitchItem) == (Gear.WitchRarity.Value > 0), "the Witchstone is in the moon's scrap list at its rarity", Gear.WitchRarity.Value.ToString());
-                    Check(rm.currentLevel.spawnableScrap.Any(x => x.spawnableItem == GearItems.PheroItem) == (Gear.PheroRarity.Value > 0), "the Pheromones are in the moon's scrap list at its rarity", Gear.PheroRarity.Value.ToString());
+                    // 0.4.40: gear, never scrap
+                    Check(!rm.currentLevel.spawnableScrap.Any(x => x.spawnableItem == GearItems.WitchItem || x.spawnableItem == GearItems.PheroItem) && !GearItems.WitchItem.isScrap && !GearItems.PheroItem.isScrap, "the Witchstone and Pheromones are gear, not in the moon's scrap list");
+                    Check(Punching.Own != Punching.Hands, "exactly one kind of fist: our own or Lethal Hands'", $"own {Punching.Own}, Lethal Hands {Punching.Hands}");
                     var page = Gear.HuntPage();
                     Fact("hunt page:\n" + page);
                     Check(Gear.Unlock() != "Free" || page.Contains("INSIDE") && page.Contains("OUTSIDE"), "the HUNT page lists inside and outside");
