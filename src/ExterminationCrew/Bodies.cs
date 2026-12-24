@@ -307,7 +307,9 @@ namespace ExterminationCrew
                 if (b != null && b.itemProperties != MonsterBody.BaseItem) { swapped.Add((b, b.itemProperties)); b.itemProperties = MonsterBody.BaseItem; }
         }
 
-        [HarmonyPostfix, HarmonyPatch(typeof(GameNetworkManager), "SaveItemsInShip")]
+        // 0.4.38: a finalizer, so the bodies get their own Item back even when the save (or another mod's part of it) throws; a held
+        // body left as the listed Item would weigh 42 lb when dropped, whatever it weighed when picked up
+        [HarmonyFinalizer, HarmonyPatch(typeof(GameNetworkManager), "SaveItemsInShip")]
         internal static void AfterSave()
         {
             foreach (var (b, own) in swapped) if (b != null) b.itemProperties = own;
@@ -315,7 +317,7 @@ namespace ExterminationCrew
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameNetworkManager), "Start")]
-        static void RegisterPrefab() => MonsterBody.AddPrefab();
+        static void RegisterPrefab() { MonsterBody.AddPrefab(); Weights.PatchOthers(Plugin.Harmony); }   // every mod has loaded by now
 
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Awake")]
         static void RegisterItem() => MonsterBody.AddItem();
@@ -467,6 +469,7 @@ namespace ExterminationCrew
     internal class MonsterBody : PhysicsProp
     {
         internal static GameObject Prefab;
+        const float BasePounds = 42f;
         internal static Item BaseItem;
         internal static readonly HashSet<MonsterBody> All = new HashSet<MonsterBody>();
         static readonly Dictionary<int, Item> kindItems = new Dictionary<int, Item>();
@@ -513,7 +516,7 @@ namespace ExterminationCrew
             BaseItem.spawnPrefab = Prefab;
             BaseItem.isScrap = true;            // the ship keeps it and the Company buys it; it's never in a moon's scrap list
             BaseItem.minValue = 10; BaseItem.maxValue = 20;
-            BaseItem.weight = 1.4f;
+            BaseItem.weight = 1f + BasePounds / 105f;   // a body whose kind isn't known yet; Bodies/BodyWeightMultiplier is applied in Reweigh
             BaseItem.twoHanded = BaseItem.twoHandedAnimation = true;
             BaseItem.grabAnim = "HoldLung";
             BaseItem.itemSpawnsOnGround = true;
@@ -548,6 +551,7 @@ namespace ExterminationCrew
             var two = list.FirstOrDefault(i => i != null && i.itemName == "V-type engine");
             if (two != null) { BaseItem.itemIcon = two.itemIcon; BaseItem.grabSFX = two.grabSFX; BaseItem.dropSFX = two.dropSFX; BaseItem.pocketSFX = two.pocketSFX; }
             kindItems.Clear();
+            Reweigh();   // the listed body's own weight, with the multiplier
             Storage.Reset();
         }
 
@@ -560,7 +564,7 @@ namespace ExterminationCrew
             it = Object.Instantiate(BaseItem);
             it.name = BaseItem.name;
             it.itemName = BodyName(type);
-            it.weight = 1f + Mathf.Max(0f, pounds) / 105f;
+            it.weight = Weight(pounds);
             it.twoHanded = it.twoHandedAnimation = two;
             var list = StartOfRound.Instance?.allItemsList?.itemsList;
             var like = list?.FirstOrDefault(i => i != null && i.itemName == (two ? "V-type engine" : "Bottles"));
@@ -573,6 +577,32 @@ namespace ExterminationCrew
             Storage.Tag(it);
             kindItems[kind] = it;
             return it;
+        }
+
+        /// <summary>A body's Item.weight for its pounds, after Bodies/BodyWeightMultiplier (0.4.38, the owner: "can we halve the
+        /// weight of all corpses"; the host's value counts).</summary>
+        internal static float Weight(float pounds) => 1f + Mathf.Max(0f, pounds) * Mathf.Max(0f, HostRules.Value(Plugin.BodyWeightMultiplier)) / 105f;
+
+        /// <summary>The body weight settings changed (or the host's came): every kind of body made so far takes its new weight, and
+        /// anyone holding one carries the difference, so dropping it later takes off what it weighs then.</summary>
+        internal static void Reweigh()
+        {
+            if (BaseItem != null)
+            {
+                float was = BaseItem.weight, now = Weight(BasePounds);
+                if (Mathf.Abs(now - was) > 0.0001f) { BaseItem.weight = now; foreach (var b in All) if (b != null && b.itemProperties == BaseItem) Weights.Changed(b, was, now); }
+            }
+            foreach (var kv in kindItems.ToList())
+            {
+                var type = Kinds.Get(kv.Key);
+                if (type == null || kv.Value == null) continue;
+                Bodies.Carry(type, out float pounds, out _);
+                float before = kv.Value.weight, after = Weight(pounds);
+                if (Mathf.Abs(after - before) < 0.0001f) continue;
+                kv.Value.weight = after;
+                foreach (var b in All) if (b != null && b.itemProperties == kv.Value) Weights.Changed(b, before, after);
+                Plugin.Log.LogInfo($"Bodies: {kv.Value.itemName} now weighs {Mathf.RoundToInt((after - 1f) * 105f)} lb");
+            }
         }
 
         internal static string BodyName(EnemyType type)
@@ -614,8 +644,16 @@ namespace ExterminationCrew
             var type = Kinds.Get(Kind);
             if (type == null) { Plugin.Log.LogWarning($"A body of an unknown monster (kind {Kind}): its mod isn't installed?"); return; }
             dressedAs = Kind;
-            if (!isHeld) itemProperties = ItemFor(type);
-            else holdingSwap = ItemFor(type);
+            // 0.4.38: swapped at once even while held (it used to wait for the drop, which only the holder's own game saw); the holder's
+            // carried weight takes the difference, so the drop takes off the same amount
+            var own = ItemFor(type);
+            if (itemProperties != own)
+            {
+                float before = itemProperties != null ? itemProperties.weight : own.weight;
+                itemProperties = own;
+                Weights.Changed(this, before, own.weight);
+                if (isHeld && playerHeldBy != null && (object)playerHeldBy.currentlyHeldObjectServer == this) { playerHeldBy.twoHanded = own.twoHanded; playerHeldBy.twoHandedAnimation = own.twoHandedAnimation; }
+            }
             var scan = GetComponentInChildren<ScanNodeProperties>();
             if (scan != null) scan.headerText = itemProperties.itemName;
 
@@ -641,14 +679,6 @@ namespace ExterminationCrew
             Build(look);
             // the dead monster disappears where the body takes its place, on every screen
             if (corpse != null) foreach (var r in corpse.GetComponentsInChildren<Renderer>()) r.enabled = false;
-        }
-
-        Item holdingSwap;
-
-        public override void DiscardItem()
-        {
-            base.DiscardItem();
-            if (holdingSwap != null) { itemProperties = holdingSwap; holdingSwap = null; }
         }
 
         /// <summary>The longest side of a snapshot's parts together, in the units Build uses.</summary>

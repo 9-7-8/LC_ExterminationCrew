@@ -73,7 +73,9 @@ namespace ExterminationCrew
 
         static void Set(GrabbableObject g, float w)
         {
+            float before = Of(g);
             weights[g] = w;
+            Weights.Changed(g, before, w);   // 0.4.38: a weight that comes while someone holds the piece (a guest who picked it up first)
             if (weights.Count > 200) foreach (var dead in weights.Keys.Where(k => k == null).ToList()) weights.Remove(dead);
         }
 
@@ -158,7 +160,7 @@ namespace ExterminationCrew
             Plugin.Log.LogInfo($"Worth-scaled weight: {swapped} carried-weight sums in {targets.Count} methods read a piece's own weight (the game has 7)");
         }
 
-        static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> code)
+        internal static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> code)
         {
             var list = code.ToList();
             var item = AccessTools.Field(typeof(GrabbableObject), nameof(GrabbableObject.itemProperties));
@@ -213,7 +215,7 @@ namespace ExterminationCrew
                     var g = all.Where(o => !weights.ContainsKey(o) && o.itemProperties.itemName == p[0] && o.scrapValue == worth && Vector3.Distance(o.transform.position, at) < 0.1f)
                         .OrderBy(o => Vector3.Distance(o.transform.position, at)).FirstOrDefault();
                     if (g == null) { lost++; continue; }
-                    Set(g, Mathf.Min(w, g.itemProperties.weight)); found++;
+                    Set(g, w); found++;   // 0.4.38: as saved (since 0.4.31 a drop can be heavier than its item; it was capped at the item's weight)
                 }
                 Plugin.Log.LogInfo($"Worth-scaled weight: {found} lighter monster drops found in the ship{(lost > 0 ? $", {lost} not (moved or gone; they weigh as usual)" : "")}");
             }

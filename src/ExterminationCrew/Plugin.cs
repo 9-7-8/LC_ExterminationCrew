@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.37";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.38";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -40,7 +40,8 @@ namespace ExterminationCrew
         internal static ConfigEntry<bool> BodiesOn, ModdedBodies, MaskedMask, MoonDangerMultiplier, GameScrapMultiplier;
         internal static ConfigEntry<string> NoBody, BodyValues, ModdedBodyValues, BodyWeights, ModdedBodyWeights, TwoHandedBodies, TwoHandedModdedBodies;
         internal static ConfigEntry<bool> MoonListByTier;
-        internal static ConfigEntry<float> BodyMultiplier, BodyDelay, BodyMaxSize, CrewWeapons;
+        internal static ConfigEntry<float> BodyMultiplier, BodyDelay, BodyMaxSize, CrewWeapons, BodyWeightMultiplier;
+        internal static Harmony Harmony;
 
         internal static bool On => Enabled == null || Enabled.Value;
 
@@ -190,6 +191,10 @@ namespace ExterminationCrew
                 "How heavy each monster's body is, in pounds: name = pounds, separated by commas.");
             ModdedBodyWeights = Config.Bind(B, "UnlistedBodyWeights", Bodies.DefaultModdedWeights,
                 "Weight in pounds of other monsters' bodies by danger rating (1, 2, 3 as above).");
+            // 0.4.38 (the owner, 2026-12-23: "can we halve the weight of all corpses")
+            BodyWeightMultiplier = Config.Bind(B, "BodyWeightMultiplier", 0.5f, new ConfigDescription(
+                "Every monster body weighs its weight (BodyWeights, UnlistedBodyWeights, the monster table) times this. 0.5 = half: a 50 lb Hoarding bug body weighs 25 lb. The scrap a kill drops keeps its own weight (Drops/DropWeightShare works from the full body weight). A body someone is holding when this changes takes its new weight at once, and so does what they carry. The host's setting counts.",
+                new AcceptableValueRange<float>(0.01f, 2f)));
             TwoHandedBodies = Config.Bind(B, "TwoHandedBodies", Bodies.DefaultTwoHanded,
                 "Monsters whose body takes both hands to carry. Others are carried in one hand.");
             TwoHandedModdedBodies = Config.Bind(B, "TwoHandedUnlistedBodies", "",
@@ -218,6 +223,10 @@ namespace ExterminationCrew
             // a list whose value is still an older version's default (never changed by the pack) takes the new default (0.4.27)
             NewDefault(HarmlessExtra, "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees");
             NewDefault(BodyWeights, Bodies.OldDefaultWeights);
+            HostRules.Add(BodyWeightMultiplier);
+            HostRules.Changed += MonsterBody.Reweigh;
+            BodyWeights.SettingChanged += (_, __) => MonsterBody.Reweigh();
+            ModdedBodyWeights.SettingChanged += (_, __) => MonsterBody.Reweigh();
             Killable.Bind(Config);
             NoInstantKills.Bind(Config);
             AutoBalance.Bind(Config);
@@ -237,14 +246,14 @@ namespace ExterminationCrew
                 "Drops - Tier 0/Items", "Drops - Tier 1/Items", "Drops - Tier 2/Items", "Drops - Tier 3/Items", "Drops - Tier 4/Items",
                 "Drops - Tier 0/MinValue", "Drops - Tier 1/MinValue", "Drops - Tier 2/MinValue", "Drops - Tier 3/MinValue", "Drops - Tier 4/MinValue",
                 "Bodies/KillsLeaveBodies", "Bodies/NoBody", "Bodies/UnlistedMonstersLeaveBodies", "Bodies/MaskedLeaveMask", "Bodies/BodyValues",
-                "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
+                "Bodies/UnlistedBodyValues", "Bodies/BodyWeights", "Bodies/UnlistedBodyWeights", "Bodies/BodyWeightMultiplier", "Bodies/TwoHandedBodies", "Bodies/TwoHandedUnlistedBodies",
                 "Bodies/HarmlessBodyValues", "Bodies/HarmlessMonsters", "Drops/HarmlessDropValues", "Bodies/ValueMultiplier", "Bodies/MoonDangerMultiplier", "Bodies/GameScrapMultiplier", "Bodies/BodyDelay", "Bodies/BodyMaxSize",
                 "Drops - Tier 0/MaxValue", "Drops - Tier 1/MaxValue", "Drops - Tier 2/MaxValue", "Drops - Tier 3/MaxValue", "Drops - Tier 4/MaxValue",
                 "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Monster damage/KillGraceSeconds", "Drops/MonsterKilledByMonsterDrops", "Drops/DropWeightFollowsMonster", "Drops/DropWeightShare", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
                 "Punching/EmptyHandPunch", "Punching/PunchDamage", "Punching/PunchTime", "Punching/StunSecondsPerLevel", "Punching/KnockbackMetresPerLevel");
             LobbyCompat.TryRegister(Logger);
             SilverBars.Api.Delivered += Api.RaiseDelivered;   // 0.4.23: the delivery is Silver Bars'
-            var harmony = new Harmony(Guid);
+            var harmony = Harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
             harmony.PatchAll(typeof(HitMarkers));
             harmony.PatchAll(typeof(Redundant));

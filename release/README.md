@@ -10,7 +10,7 @@ to the Company.
   it's worth: a Hoarding bug drops a few credits' worth, a Forest Keeper a small fortune. A drop weighs a share of the monster's own
   weight: an Urchin's is light, a Thumper's heavier.
 - **Bring the bodies home.** Every monster you kill leaves its body, its own model as it fell, shrunk so you can carry it.
-  Haul it back to the ship and sell it at the Company. Modded monsters too; Masked drop their mask.
+  Haul it back to the ship and sell it at the Company (bodies weigh half what they used to; you choose). Modded monsters too; Masked drop their mask.
 - **Less free loot.** Only half the usual scrap lies on the floor (you choose), so kills make up the rest.
 - **A moon you can actually clear.** Every inside monster is out of the vents by 4 PM, outside ones stop at 10 PM (you
   choose both, per moon if you like), and the day's spawns start earlier to match. On an **eclipsed** moon the whole day's

@@ -259,9 +259,10 @@ namespace ExterminationCrew
             {
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
-                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); AutoBalance.Send(c); });
+                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { HostRules.Send(c); Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); AutoBalance.Send(c); });
                 Bodies.Hook(true);
                 DropWeight.Hook(true);
+                HostRules.Hook(true);
             }
             else
             {
@@ -270,6 +271,7 @@ namespace ExterminationCrew
                 msg.RegisterNamedMessageHandler(ValueMsg, (_, r) => Values.Got(r));
                 Bodies.Hook(false);
                 DropWeight.Hook(false);
+                HostRules.Hook(false);
             }
         }
 
@@ -280,6 +282,8 @@ namespace ExterminationCrew
             if (msg != null) foreach (var m in new[] { AskMsg, StateMsg, ValueMsg }) msg.UnregisterNamedMessageHandler(m);
             Bodies.Unhook();
             DropWeight.Unhook();
+            HostRules.Unhook();
+            MonsterBody.Reweigh();   // back to our own settings
             hooked = false; tracked.Clear(); active = false; Now = new Tally();
         }
 

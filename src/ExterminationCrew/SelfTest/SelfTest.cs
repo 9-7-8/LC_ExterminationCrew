@@ -886,7 +886,7 @@ namespace ExterminationCrew
                     Fact($"bug body: {bugBody.itemProperties.itemName}, ${bugBody.scrapValue}, {parts} parts, size {bugBody.Size}, weight {(bugBody.itemProperties.weight - 1f) * 105f:0} lb, two hands {bugBody.itemProperties.twoHanded}");
                     Check(parts > 0, "the body is made of the monster's own model", parts.ToString());
                     Check(bugBody.itemProperties.itemName == "Hoarding bug body" || bugBody.itemProperties.itemName.EndsWith(" body"), "it's named after the monster", bugBody.itemProperties.itemName);
-                    Check(bugBody.itemProperties.twoHanded && Mathf.Abs((bugBody.itemProperties.weight - 1f) * 105f - 50f) < 1f, "Sell Bodies' weight and hands (50 lb, two hands)");
+                    Check(bugBody.itemProperties.twoHanded && Mathf.Abs((bugBody.itemProperties.weight - 1f) * 105f - 50f * Plugin.BodyWeightMultiplier.Value) < 1f, "Sell Bodies' weight times BodyWeightMultiplier and hands (25 lb at 0.5, two hands)");
                     float m = Plugin.BodyMultiplier.Value * (1f + (rm.currentLevel.maxEnemyPowerCount + rm.currentLevel.maxOutsideEnemyPowerCount - 10) / 100f) * rm.scrapValueMultiplier * 2.5f;
                     Check(bugBody.scrapValue >= (int)(55 * m) && bugBody.scrapValue <= (int)(90 * m), "worth Sell Bodies' price for it, with the multipliers", $"{bugBody.scrapValue} (x{m:0.00})");
                     Check(Mathf.Max(bugBody.Size.x, bugBody.Size.y, bugBody.Size.z) <= Plugin.BodyMaxSize.Value + 0.01f, "no bigger than BodyMaxSize", bugBody.Size.ToString());

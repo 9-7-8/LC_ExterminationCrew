@@ -33,6 +33,11 @@ namespace ExterminationCrew
         public static bool IsTrap(EnemyType type) => Traps.Is(type);
         /// <summary>Is this mob a trap rather than a monster? See <see cref="IsTrap(EnemyType)"/>.</summary>
         public static bool IsTrap(EnemyAI mob) => Traps.Is(mob);
+        /// <summary>What this item weighs now, in the game's Item.weight units (1 = nothing, 2 = 105 lb). A monster's dropped scrap can
+        /// weigh more or less than its Item says (Drops/DropWeightFollowsMonster): a mod that adds an item's weight to a player's
+        /// carryWeight, or takes it away, should use this instead of <c>itemProperties.weight</c>, so pick-up and drop always match
+        /// (0.4.38; everyone's computer).</summary>
+        public static float WeightOf(GrabbableObject item) => item == null || item.itemProperties == null ? 1f : DropWeight.Of(item);
         /// <summary>The drop tier (0 to 4) this monster has. (host)</summary>
         public static int Tier(EnemyAI monster) => Drops.Tier(monster);
 

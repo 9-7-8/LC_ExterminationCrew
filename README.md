@@ -16,7 +16,7 @@ Hard dependency since 0.4.23: [Silver Bars](https://github.com/9-7-8/LC_SilverBa
 | Part | Default | Settings |
 |---|---|---|
 | **Kills drop scrap.** One piece of vanilla scrap where the monster died, from its tier's list, worth the tier's range. Counts in the moon's scrap total. | on; tiers 0-4 ≈ 22 / 40 / 68 / 112 / 190 credits (since 0.4.10) | `Scrap/KillsDropScrap`, `Drops - Tier N/Monsters, Items, MinValue, MaxValue`, `Drops/NoDrop`, `Drops/UnknownMonsterTier` |
-| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Harmless monsters (tier F and `Bodies/HarmlessMonsters`) are worth 4-10, their drops 2-6, every kill (since 0.4.11; no daily limit since 0.4.12). Surfaced's Horse is in `HarmlessMonsters` and Urchin bodies weigh 1 lb (since 0.4.27). A list setting whose value is still exactly an older version's default (`Bodies/HarmlessMonsters`, `Bodies/BodyWeights`) takes the new default at start (log: "Settings: ... was an older version's default"); a list the pack changed is left alone. Saved with the ship, and since 0.4.10 by DawnLib's save and in Ship Inventory (both soft). | on | `Bodies/*` (15 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size) |
+| **Kills leave bodies.** The monster's own model as it lay dead, shrunk to at most 1.3 m, to carry back and sell. Sell Bodies' prices, weights and hands as defaults; unlisted (modded) monsters by power level. Masked leave their mask. On top of the scrap drop. Harmless monsters (tier F and `Bodies/HarmlessMonsters`) are worth 4-10, their drops 2-6, every kill (since 0.4.11; no daily limit since 0.4.12). Surfaced's Horse is in `HarmlessMonsters` and Urchin bodies weigh 1 lb (since 0.4.27). A list setting whose value is still exactly an older version's default (`Bodies/HarmlessMonsters`, `Bodies/BodyWeights`) takes the new default at start (log: "Settings: ... was an older version's default"); a list the pack changed is left alone. Saved with the ship, and since 0.4.10 by DawnLib's save and in Ship Inventory (both soft). | on | `Bodies/*` (16 settings: on/off, NoBody, values, weights, two hands, multipliers, delay, size; `BodyWeightMultiplier` 0.5 since 0.4.38) |
 | **Less floor scrap.** The game's scrap amount on each moon, times this. | 0.5 | `Scrap/FloorScrap` |
 | **Last spawn hour.** No new outside monsters after it; the day's outside spawn curves are read earlier by the hours cut off, so spawns also start sooner. | 10 PM | `Spawning/LastSpawnHour`, `Spawning/LastSpawnHourPerMoon` |
 | **Inside monsters by 4 PM** (0.4.25). Every inside monster of the day is out of the vents by this hour, in fewer, bigger waves that keep the game's expected count for the day; inside danger tiers unlock towards it. | 4 PM | `Spawning/InsideLastSpawnHour`, `Spawning/InsideLastSpawnHourPerMoon` |
@@ -94,7 +94,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   that moment on every computer and kept 60 s.
 - A body loaded with the ship, or seen by someone who joined later (they ask the host), takes the monster's resting model
   (from its prefab).
-- Each kind of body has its own `Item` copy (name "<scan name> body", weight, hands). The game saves only items in its
+- Each kind of body has its own `Item` copy (name "<scan name> body", weight × `BodyWeightMultiplier` (0.4.38, 0.5, the host's value), hands).
+  The weight is set before a body can be picked up; if it changes while someone holds one (the kind arrives late on a guest, a weight
+  setting changes in LethalConfig, the host's multiplier arrives) the holder's `carryWeight` gets the same difference (`Weights.Changed`),
+  so the drop takes off what was added. The save's swap back is a finalizer (0.4.38), so it runs even if the save throws. The game saves only items in its
   list, so `GameNetworkManager.SaveItemsInShip` (prefix/postfix) swaps every body to the listed `Item` and back; the kind
   is the item's save data.
 - Masked (`MaskedPlayerEnemy.KillEnemy` postfix, everyone): the mask comes off its face (and off a taken player's body);
@@ -372,8 +375,21 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - **Company R&D** (soft dependency, by reflection): `Api.AddLevels` (no cap) and `Api.SetSection(..., "offense")` for `ec_punch_damage`, `ec_punch_speed`, `ec_punch_stun`, `ec_punch_knockback`; `Api.GetLevel` is read crew-wide.
 - **Lategame Upgrades alone**: no punch upgrade, by the owner's choice (dropped 2026-12-12); fists stay at their base.
 
+### Carried weight (0.4.38)
+The game keeps what a player carries as a running sum (`carryWeight`, clamped 1 to 10): it adds `itemProperties.weight - 1` on pick-up
+and takes it off on drop. A monster's drop can weigh other than its `Item` (Drops/DropWeightFollowsMonster), so since 0.4.28 the game's
+seven sums read `DropWeight.Of(piece)`. Anything that adds one number and takes off another leaves the sum wrong: too low, and a loaded
+player moves like an empty-handed one. So:
+- A weight that changes while held changes the holder's sum too (`Weights.Changed`: every player with it in a slot, or mid-grab).
+- Host settings (`HostRules`, named message `ExterminationCrew.HostRules`, by "Section/Key", sent on join and on every change) include
+  `Bodies/BodyWeightMultiplier`.
+- Other mods' copies of the sums get the same swap (`Weights.PatchOthers`, at `GameNetworkManager.Start`, only if installed): Lategame
+  Upgrades `PlayerControllerBExtensions.GetCurrentWeightFromInventory` and `BackMuscles.UpdatePlayerWeight`, SnowyLib
+  `PlayerControllerBExtensions.GrabGrabbableObject`, Brutal Company Minus `RealityShift.GrabShiftedObject`, Company R&D `Runner.ClearSlot`.
+  Mods can call `Api.WeightOf(item)` themselves.
+
 ## Public API
-`ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `KilledToday`, `MonstersLeft`, `SpawningOver`,
+`ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `WeightOf(item)` (0.4.38), `KilledToday`, `MonstersLeft`, `SpawningOver`,
 `MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`, `IsTrap(enemyType)` / `IsTrap(mob)`
 (0.4.20: can't move at all, so a trap, not a monster; other mods use it to treat it as one); host: `SetTier(name, tier)`,
 `AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `BodyLeft`, `MoonClearedEvent`,
