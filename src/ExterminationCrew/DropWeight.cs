@@ -45,8 +45,11 @@ namespace ExterminationCrew
         /// <summary>The weight (the game's Item.weight units: 1 + pounds/105) of this piece: its own if it's a lighter drop, else its Item's.</summary>
         public static float Of(GrabbableObject g)
         {
-            if (weights.Count > 0 && g != null && weights.TryGetValue(g, out float w)) return w;
-            return g.itemProperties.weight;
+            // 0.4.38: never throws. The game's sums call this with whatever slot they read, and a guest's DestroyItemInSlotClientRpc
+            // can reach it with an empty slot or an item whose Item is gone: that adds and takes away nothing (1 = no weight)
+            if (g == null) return 1f;
+            if (weights.Count > 0 && weights.TryGetValue(g, out float w)) return w;
+            return g.itemProperties != null ? g.itemProperties.weight : 1f;
         }
 
         /// <summary>Body-share pounds for a drop from this kind of monster.</summary>

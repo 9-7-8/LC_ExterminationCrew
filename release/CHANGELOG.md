@@ -4,6 +4,7 @@
 - Monster bodies weigh half as much (new setting `Bodies/BodyWeightMultiplier`, 0.5): every body, from the lists, the monster table or by power level, the Urchin's too. The scrap a kill drops keeps its weight. The host's setting counts, and changing it (or the body weight lists) in LethalConfig mid-game reweighs bodies at once, including ones being carried.
 - What you carry can no longer drift lighter than it is (a loaded player moving as fast as an empty-handed one). A body's or a drop's weight that changes while someone holds it (a guest who picked it up before its kind or weight arrived, a setting changed mid-round) now changes what they carry by the same amount. A body held during a save that failed partway no longer weighs 42 lb when dropped. Other mods' own copies of the game's weight sums now read a dropped piece's real weight: Lategame Upgrades (Back Muscles, the teleporter keeping your items), SnowyLib's grab, Brutal Company Minus' Reality Shift and Company R&D's research. Each is only patched if installed; the log lists them ("Weight: other mods' carried-weight sums...").
 - A drop heavier than its item (since 0.4.31 a big monster's can be) keeps its weight through a save; it was capped at the item's weight.
+- Fixed an error on guests (a NullReferenceException in `DestroyItemInSlotClientRpc`, from Extermination Crew's weight sums): an empty slot or an item without its Item now counts as weighing nothing instead of throwing.
 - API: `Api.WeightOf(item)`, what an item weighs now, for mods that add or take away carried weight.
 
 ## 0.4.37
