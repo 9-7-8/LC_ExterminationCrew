@@ -368,6 +368,35 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `HUDManager.FillEndGameStats` (postfix): a copy of the screen's own scrap-total text, one line lower.
 - `RoundManager.LoadNewLevel` (prefix) and `StartOfRound.ShipHasLeft` (postfix): a new day; the day's summary in the log.
 
+### Gear (0.4.39): Witchstone, Pheromones, their ship versions, HUNT
+- Items (`Gear/GearItems.cs`): two `PhysicsProp` scrap items built in code like the bodies (fixed `GlobalObjectIdHash` 0x45431B0E and
+  0x45431B0F, prefabs added in `GameNetworkManager.Start`, Items in `allItemsList` in `StartOfRound.Awake`, icons and sounds borrowed from
+  the Magnifying glass and the Perfume bottle). Looks: placeholder meshes made in code (a six-sided crystal, an eight-sided bottle) on a
+  copy of a vanilla HDRP/Lit material, tinted. The host adds both to each moon's `spawnableScrap` at its rarity in
+  `RoundManager.LoadNewLevel` (prefix). Values are the settings × 2.5 (the game's 0.4 scrap multiplier brings them back).
+- Witchstone: `requiresBattery` + `itemIsTrigger`, `batteryUsage` = 1 / Charges, so each use takes a charge and the ship's charger fills it.
+  Use (owner only, `syncUseFunction` off) → `Sight.Show(Seconds)`. `Gear/Sight.cs`: twice a second, every live, non-trap monster with
+  `isOutside` opposite to the watcher's `isInsideFactory` (the spectated player when dead) gets a copy of each visible renderer (16 at most,
+  600 in all) sharing its mesh and bones, with one HDRP/Unlit transparent white material whose depth test is Always (drawn through walls).
+  Copies are named "EC glow" and left out of body snapshots.
+- Pheromones: `syncUseFunction` on, so the host's `ItemActivate` runs on any use; the host marks the bottle spent (saved with the ship)
+  and lists it. `Gear/Lure.cs`: while any are out (or Ship Pheromones), each monster kind's most-derived `DoAIInterval` gets a postfix
+  (patched once, the first time pheromones are out) that only queues the monster if it's ours (the game that owns a monster runs its AI),
+  alive, on a nav mesh, not stunned or in a special animation, with no `targetPlayer` and not `movingTowardsTargetPlayer`. `Lure.Tick`
+  gives at most `OrdersPerFrame` queued monsters an order each frame: nearest pheromone spot on its side (nav-mesh positions refreshed once a
+  second), skipped if it's within 2.5 m or `CheckLineOfSightForPlayer(60, 30, 2)` finds a player; else its search stops and
+  `SetDestinationToPosition`. Its own state keeps its speed. Ship Pheromones' spots: the ship's door node (outside) and the main entrance's
+  inside teleport point.
+- Ship upgrades and HUNT (`Gear/Gear.cs`): with Company R&D, `Api.AddUnlock` in Awake (`ec_ship_witchstone`, `ec_ship_pheromones`,
+  `ec_hunt_list`, section `gear`), read with `IsResearched`; `ec_hunt_list` is hidden (`HideProject`) unless `HuntListUnlock` is CompanyRnD.
+  Without it, store lines added to `[buyableItemsList]` (`TextPostProcess` prefix; Store Sections puts them under EXTERMINATION, order 615),
+  bought through the terminal (`ParsePlayerSentence` prefix, `HarmonyPriority.High`): the host takes the credits, saves the purchase
+  (`ExterminationCrew_ShipWitchstone` and so on) and loses it on `StartOfRound.ResetShip`. Uses are asked of the host
+  (`ExterminationCrew.GearAsk`), which checks unlock, landed and uses left and sends the effect to everyone (`ExterminationCrew.GearFx`).
+  The host's state (purchases, uses today, released bottles, Ship Pheromones' time left, and the ids of the monsters still to clear) goes
+  out as `ExterminationCrew.Gear` when it changes (at most every 0.25 s) and to a joiner.
+- HUNT lists `Hunt.Counts` monsters alive (the reward's own test), grouped by scan name, under INSIDE and OUTSIDE.
+
 ## Other mods
 
 - **Crew Expendable** (0.3.0 or later; soft dependency, found by reflection): `CrewExpendable.Api.SetCategoryWeight("Extermination Crew", "weapons", CrewExpendableWeapons)` at load and whenever the setting or `Enabled` changes; 1 clears it.
@@ -389,7 +418,9 @@ player moves like an empty-handed one. So:
   Mods can call `Api.WeightOf(item)` themselves.
 
 ## Public API
-`ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): `WeightOf(item)` (0.4.38), `KilledToday`, `MonstersLeft`, `SpawningOver`,
+`ExterminationCrew.Api` (soft-depend on `nine78.exterminationcrew`): gear (0.4.39): `MonstersToClear()`, `MonstersGlowing`,
+`ShowMonsters(seconds)`, `PheromonesOut`, `Pheromones()`, `ShipWitchstoneUnlocked`, `ShipPheromonesUnlocked`, `HuntListUnlocked`, host
+`ShipWitchstone(seconds)` / `ShipPheromones(seconds)`, events `WitchstoneUsed`, `PheromonesReleased`; `WeightOf(item)` (0.4.38), `KilledToday`, `MonstersLeft`, `SpawningOver`,
 `MoonCleared`, `RewardWaiting`, `LastSpawnHour(moon)`, `Counts(monster)`, `Tier(monster)`, `IsTrap(enemyType)` / `IsTrap(mob)`
 (0.4.20: can't move at all, so a trap, not a monster; other mods use it to treat it as one); host: `SetTier(name, tier)`,
 `AlwaysCount(name)`, `Killable(name)`, `AddReward(credits)`; events `MonsterKilled`, `ScrapDropped`, `BodyLeft`, `MoonClearedEvent`,
@@ -537,4 +568,4 @@ selling a body by hand haven't been tried. Not yet played by two people.
 
 
 ## Credits
-Code: GPL-3.0. Body prices, weights and hands default to Sell Bodies' settings (malco's SellBodies, updated by Entity378 as SellBodiesFixed, MIT); none of its code or art is used. The drop tiers come from a table made for GetLootForKills's config; no code from it or any other mod.
+Code: GPL-3.0. Body prices, weights and hands default to Sell Bodies' settings (malco's SellBodies, updated by Entity378 as SellBodiesFixed, MIT); none of its code or art is used. The drop tiers come from a table made for GetLootForKills's config; no code from it or any other mod. The Witchstone and Pheromones models are simple shapes made in code by this mod (placeholders); their icons and sounds are borrowed at run time from the game's own Magnifying glass and Perfume bottle, nothing is shipped.

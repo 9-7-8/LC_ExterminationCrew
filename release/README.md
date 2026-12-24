@@ -18,6 +18,10 @@ to the Company.
 - **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as
   silver bars by dropship the next time you land at the Company (Silver Bars, installed with this mod), a few drops if it's big, with a
   message when it's all here. Minus moons (A-, D-) spawn half the dangerous monsters: easier to clear, smaller reward. It's saved with your game.
+- **Hunter's gear.** Find a **Witchstone** and every monster on your side of the walls glows through walls for a while (it
+  recharges at the ship's charger). Release a bottle of **Pheromones** and monsters that aren't chasing anyone come to it for the rest
+  of the day. Their ship versions work for the whole crew from the terminal: researched with Company R&D if you have it, bought in the
+  store if you don't. Type `hunt` to see exactly which monsters are left to kill for the full clear, inside and outside.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that

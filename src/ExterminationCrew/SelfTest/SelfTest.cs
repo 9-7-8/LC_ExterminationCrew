@@ -801,6 +801,28 @@ namespace ExterminationCrew
                 Plugin.MoonSpawnHours.Value = $"Titan = 23, {StartOfRound.Instance.currentLevel.PlanetName} = 19";
                 Check(Spawning.LastHour(rm.currentLevel) == 19, "a moon's own last spawn hour beats the default", Plugin.MoonSpawnHours.Value);
                 Plugin.MoonSpawnHours.Value = was;
+                // 0.4.39: the gear
+                {
+                    var items = StartOfRound.Instance.allItemsList.itemsList;
+                    Check(items.Contains(GearItems.WitchItem) && items.Contains(GearItems.PheroItem), "the Witchstone and Pheromones are in the game's item list (saved with the ship)");
+                    Check(rm.currentLevel.spawnableScrap.Any(x => x.spawnableItem == GearItems.WitchItem) == (Gear.WitchRarity.Value > 0), "the Witchstone is in the moon's scrap list at its rarity", Gear.WitchRarity.Value.ToString());
+                    Check(rm.currentLevel.spawnableScrap.Any(x => x.spawnableItem == GearItems.PheroItem) == (Gear.PheroRarity.Value > 0), "the Pheromones are in the moon's scrap list at its rarity", Gear.PheroRarity.Value.ToString());
+                    var page = Gear.HuntPage();
+                    Fact("hunt page:\n" + page);
+                    Check(Gear.Unlock() != "Free" || page.Contains("INSIDE") && page.Contains("OUTSIDE"), "the HUNT page lists inside and outside");
+                    Check(Gear.MonstersToClear().All(Hunt.Counts), "the HUNT page lists only monsters that count");
+                    var me = GameNetworkManager.Instance.localPlayerController;
+                    var any = me.ItemSlots.FirstOrDefault(i => i != null);
+                    if (any != null)
+                    {
+                        float cw = me.carryWeight;
+                        Weights.Changed(any, 1.1f, 1.2f);
+                        Check(Mathf.Abs(me.carryWeight - Mathf.Clamp(cw + 0.1f, 1f, 10f)) < 0.0001f, "a held item's weight change moves the holder's carried weight by the same amount (0.4.38)", $"{cw:0.000} -> {me.carryWeight:0.000}");
+                        me.carryWeight = cw;
+                    }
+                    else Fact("SKIPPED carried-weight follow check: nothing held");
+                    Check(DropWeight.Of(null) == 1f, "DropWeight.Of(null) weighs nothing instead of throwing (0.4.38)");
+                }
                 // 0.4.28: worth-scaled weight of monster drops
                 Check(DropWeight.swappedAtStart == 7, "all 7 carried-weight sums read a piece's own weight", DropWeight.swappedAtStart.ToString());
                 // 0.4.31: body-share weight

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace ExterminationCrew
@@ -52,6 +53,33 @@ namespace ExterminationCrew
         /// <summary>Host: add to the full-clear reward waiting at the Company (since 0.4.23 it comes as Silver Bars' bars, under the reason
         /// "full clear"; for your own payouts call SilverBars.Api.DeliverAtCompany directly).</summary>
         public static void AddReward(int credits) => Reward.Add(credits, null);
+
+        // ---------------- gear (0.4.39) ----------------
+        /// <summary>The monsters still to kill for the full clear (the ones that count, alive), as the HUNT page lists them. On a guest,
+        /// the host's list as last sent (everyone's computer).</summary>
+        public static List<EnemyAI> MonstersToClear() => Gear.MonstersToClear();
+        /// <summary>Is the Witchstone's glow on, on this computer?</summary>
+        public static bool MonstersGlowing => Sight.On;
+        /// <summary>Show this player the monsters on their side of the walls (the Witchstone's glow) for a while (this computer only).</summary>
+        public static void ShowMonsters(float seconds) => Sight.Show(seconds);
+        /// <summary>Are any pheromones (a bottle, or Ship Pheromones) drawing monsters now? (everyone's computer)</summary>
+        public static bool PheromonesOut => Lure.Any;
+        /// <summary>The bottles of Pheromones released today (everyone's computer).</summary>
+        public static List<GrabbableObject> Pheromones() => Lure.Items.ToList();
+        /// <summary>Has the ship Ship Witchstone, Ship Pheromones, the HUNT page? (researched with Company R&amp;D or bought; everyone's computer)</summary>
+        public static bool ShipWitchstoneUnlocked => Gear.ShipWitchUnlocked;
+        public static bool ShipPheromonesUnlocked => Gear.ShipPheroUnlocked;
+        public static bool HuntListUnlocked => Gear.HuntUnlocked;
+        /// <summary>Host: everyone sees the monsters glow for a while, as with Ship Witchstone (no daily limit).</summary>
+        public static void ShipWitchstone(float seconds) => Gear.HostFx(true, seconds);
+        /// <summary>Host: monsters are drawn to the ship and the main entrance, as with Ship Pheromones (0 = the rest of the day; no daily limit).</summary>
+        public static void ShipPheromones(float seconds) => Gear.HostFx(false, seconds);
+        /// <summary>Someone used a Witchstone (the item, on their computer), or Ship Witchstone went off (null, everyone's computer).</summary>
+        public static event Action<GrabbableObject> WitchstoneUsed;
+        /// <summary>Pheromones were released (host): the bottle, or null and true for Ship Pheromones.</summary>
+        public static event Action<GrabbableObject, bool> PheromonesReleased;
+        internal static void RaiseWitchstone(GrabbableObject g) { if (WitchstoneUsed != null) Safe(() => WitchstoneUsed(g), nameof(WitchstoneUsed)); }
+        internal static void RaisePheromones(GrabbableObject g, bool ship) { if (PheromonesReleased != null) Safe(() => PheromonesReleased(g, ship), nameof(PheromonesReleased)); }
 
         // ---------------- events ----------------
         /// <summary>A monster died (host). Bool: it counted towards clearing the moon.</summary>

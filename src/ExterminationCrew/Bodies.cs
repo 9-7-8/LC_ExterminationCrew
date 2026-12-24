@@ -317,10 +317,10 @@ namespace ExterminationCrew
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameNetworkManager), "Start")]
-        static void RegisterPrefab() { MonsterBody.AddPrefab(); Weights.PatchOthers(Plugin.Harmony); }   // every mod has loaded by now
+        static void RegisterPrefab() { MonsterBody.AddPrefab(); GearItems.AddPrefabs(); Weights.PatchOthers(Plugin.Harmony); }   // every mod has loaded by now
 
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Awake")]
-        static void RegisterItem() => MonsterBody.AddItem();
+        static void RegisterItem() { MonsterBody.AddItem(); GearItems.AddItems(); }
 
         /// <summary>Everyone: a monster removed at the moment it dies leaves nothing to copy later, so its look is kept now.</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.KillEnemy))]
@@ -430,7 +430,7 @@ namespace ExterminationCrew
             int seen = cam != null ? cam.cullingMask : ~0, radar = LayerMask.NameToLayer("MapRadar");
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
-                if (r == null || skip.Contains(r) || !r.enabled || !Shown(r.transform, rt)) continue;
+                if (r == null || skip.Contains(r) || !r.enabled || !Shown(r.transform, rt) || r.gameObject.name == "EC glow") continue;   // not the Witchstone's glow
                 if (r.gameObject.layer == radar || (seen & (1 << r.gameObject.layer)) == 0) continue;
                 if (r.sharedMaterials == null || r.sharedMaterials.Length == 0 || r.sharedMaterials.All(m => m == null)) continue;
                 if (r.GetComponent<ScanNodeProperties>() != null) continue;

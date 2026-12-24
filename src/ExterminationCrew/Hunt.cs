@@ -228,7 +228,7 @@ namespace ExterminationCrew
                     Clear();
             }
             send:
-            if (dirty && IsServer) { dirty = false; Now.Pending = Reward.Pending; Send(null); }
+            if (dirty && IsServer) { dirty = false; Now.Pending = Reward.Pending; Send(null); Gear.Changed(); }   // 0.4.39: the hunt list follows
             AskOnce();
             Values.Tick();
             DropWeight.Tick();
@@ -259,7 +259,7 @@ namespace ExterminationCrew
             {
                 Reward.Load();
                 Now = new Tally { Day = day, Pending = Reward.Pending };
-                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { HostRules.Send(c); Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); AutoBalance.Send(c); });
+                msg.RegisterNamedMessageHandler(AskMsg, (c, _) => { HostRules.Send(c); Gear.Send(c); Send(c); DropWeight.SendAll(c); NoInstantKills.SendRules(c); AutoBalance.Send(c); });
                 Bodies.Hook(true);
                 DropWeight.Hook(true);
                 HostRules.Hook(true);
