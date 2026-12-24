@@ -386,6 +386,29 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   one unstuck itself.
 - Logs: one debug line per nudge or give-up; one info line per day (`StartOfRound` back in orbit) with the count.
 
+### Holds (0.4.43, `Hold.cs`)
+- Used by the stuck nudge and the Masked hunt. While held (host's monster, until a time): a postfix on its most-derived `DoAIInterval`
+  (patched once per kind) stops its search and calls `SetDestinationToPosition(goal)` again, and a prefix on
+  `EnemyAI.SetDestinationToPosition` (priority first) answers `true` without changing anything to every other call for it. A
+  `targetPlayer` or `movingTowardsTargetPlayer` ends the hold at once. Needed for SCP-939 (state 1 sends `SetDestinationClientRpc` to its
+  noise spot every AI tick; the host's copy calls `SetDestinationToPosition`).
+
+### Masked prey (0.4.43, `MaskedPrey.cs`)
+- Not through the player helpers: `TargetClosestPlayer`, `CheckLineOfSightForPlayer`, `GetClosestPlayer`, `PlayerIsTargetable` and the
+  rest deal in `PlayerControllerB`; a Masked is an `EnemyAI`, so a monster's own player code can't be given one without making it a player
+  for everything else. The Masked stays a monster everywhere (quota, deaths, players alive, our own player logic untouched).
+- Host, every 0.5 s, its own monsters. A hunter: agent on and on the mesh, no special animation, not stunned, not a trap, not harmless
+  (`Bodies.Harmless`: tier F or `Bodies/HarmlessMonsters`), not a Masked, not `Unstick.StillByDesign`, not `BaboonBirdAI`, `RadMechAI`,
+  `GiantKiwiAI` (they fight other monsters through the game's `IVisibleThreat` code; the Masked is one), `SCP682AI` (its own
+  `AttackEnemyState`), `SandWormAI`, `DressGirlAI`. With no `targetPlayer`, not `movingTowardsTargetPlayer`, and no player from
+  `CheckLineOfSightForPlayer(120, PlayerFirstMetres, 2)`: the nearest live Masked on its side within `SightMetres` that
+  `CheckLineOfSightForPosition(masked + 1.2 m, 120, range, 3)` sees becomes its prey.
+- Kept until the prey dies, changes side, is over 30 m away or unseen for 5 s; never switched while held. Any player condition above ends
+  it at once. The chase is a 1.2 s `Hold` on the prey's nav mesh spot, renewed each check. Within reach (1.2 m + both agent radii, 2 m in
+  height), every `HitSeconds`: `HitEnemyOnLocalClient(HitDamage, dir, null, true)` on the Masked (synced; its own `HitEnemy` flinches,
+  maybe runs, `KillEnemyOnOwnerClient` at 0). No attack animation of the hunter is played (each monster's is its own code).
+- Pheromones and the stuck nudge leave a hunting monster alone.
+
 ### Gear (0.4.39): Witchstone, Pheromones, their ship versions, HUNT
 - Items (`Gear/GearItems.cs`): two `PhysicsProp` gear items (scrap until 0.4.40; `isScrap` false since) built in code like the bodies (fixed `GlobalObjectIdHash` 0x45431B0E and
   0x45431B0F, prefabs added in `GameNetworkManager.Start`, Items in `allItemsList` in `StartOfRound.Awake`, icons and sounds borrowed from

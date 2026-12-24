@@ -88,7 +88,7 @@ namespace ExterminationCrew
         /// <summary>Free to be drawn: alive, ours to move, on a nav mesh, chasing nobody.</summary>
         static bool Wants(EnemyAI e) =>
             e != null && !e.isEnemyDead && e.IsOwner && e.agent != null && e.agent.enabled && e.agent.isOnNavMesh && !e.inSpecialAnimation
-            && e.stunNormalizedTimer <= 0f && e.targetPlayer == null && !e.movingTowardsTargetPlayer && !Traps.Is(e);
+            && e.stunNormalizedTimer <= 0f && e.targetPlayer == null && !e.movingTowardsTargetPlayer && !Traps.Is(e) && !MaskedPrey.Hunting(e);
 
         static float nextLook;
         static readonly List<(Vector3 at, bool inside)> spots = new List<(Vector3, bool)>();

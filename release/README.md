@@ -27,6 +27,7 @@ to the Company.
 - **Fewer monsters stuck in the back.** Now and then the host looks for inside monsters that could walk but have stood in one
   spot for a while, and walks them toward the main entrance for a few seconds. Monsters that are still on purpose (a snare flea on
   the ceiling, a watched coil-head, a winding jester, ambushers) are left alone, and a player always comes first. Settings in `Stuck monsters`.
+- **Monsters hunt the Masked.** A monster with no player to chase that sees a Masked goes for it and hurts it. A player in sight always comes first. Settings in `Masked prey`.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that

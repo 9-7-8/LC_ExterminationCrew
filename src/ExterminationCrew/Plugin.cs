@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.42";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.43";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -237,12 +237,13 @@ namespace ExterminationCrew
             HitMarkers.Bind(Config);
             Punching.Bind(Config);
             Unstick.Bind(Config);
+            MaskedPrey.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
             Gear.Start();   // 0.4.39: the Witchstone and Pheromones, and Company R&D's projects (in Awake, as it asks)
             MonsterTable.Scan();   // BepInEx/plugins/**/ecstats.json (again at each lobby, for late mods)
             Storage.RegisterWithDawn();
 
-            LethalConfigSupport.TryRegister(Config, Description, Logger, Gear.LiveKeys.Concat(Unstick.LiveKeys).Concat(new[] {
+            LethalConfigSupport.TryRegister(Config, Description, Logger, Gear.LiveKeys.Concat(Unstick.LiveKeys).Concat(MaskedPrey.LiveKeys).Concat(new[] {
                 "General/ShowOnEndOfDayScreen", "Scrap/KillsDropScrap", "Counting/NeverCount", "Counting/AlwaysCount", "Counting/Traps", "Counting/NotTraps", "Drops/NoDrop", "Bodies/GreyBodies", "Drops/UnknownMonsterTier",
                 "Reward/RewardItems", "Spawning/LastSpawnHour", "Spawning/LastSpawnHourPerMoon", "Spawning/InsideLastSpawnHour", "Spawning/InsideLastSpawnHourPerMoon", "Spawning/EclipseAllAtLanding", "Spawning/EclipseSpawnsPerFrame", "Spawning/SpawnAmount", "Spawning/DangerTiers", "Spawning/MoonLetterRule", "Terminal/MoonListByTier", "Spawning/MoonLetterOverrides", "Spawning/EarlyTier", "Spawning/OneHitMonsters", "Spawning/AutoBalanceDamage", "Spawning/EarlyMonsters", "Spawning/EarlyMonstersEach", "Spawning/EarlyMonstersChance", "Scrap/FloorScrap", "Reward/ClearRewardPerDangerPoint",
                 "Drops - Tier 0/Monsters", "Drops - Tier 1/Monsters", "Drops - Tier 2/Monsters", "Drops - Tier 3/Monsters", "Drops - Tier 4/Monsters",
@@ -299,6 +300,6 @@ namespace ExterminationCrew
         static Ticker me;
         void Awake() { me = this; }
         public static void Run(System.Collections.IEnumerator c) { if (me != null) me.StartCoroutine(c); }
-        void Update() { Hunt.Tick(); Bodies.Tick(); Punching.Tick(); Gear.Tick(); Unstick.Tick(); }
+        void Update() { Hunt.Tick(); Bodies.Tick(); Punching.Tick(); Gear.Tick(); Unstick.Tick(); MaskedPrey.Tick(); }
     }
 }

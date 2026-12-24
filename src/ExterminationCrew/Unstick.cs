@@ -57,8 +57,6 @@ namespace ExterminationCrew
 
         static readonly Dictionary<EnemyAI, Track> tracks = new Dictionary<EnemyAI, Track>();
         static readonly Dictionary<Type, bool> otherFixes = new Dictionary<Type, bool>();
-        static readonly Dictionary<Type, MethodBase> step = new Dictionary<Type, MethodBase>();
-        static readonly HashSet<MethodBase> patched = new HashSet<MethodBase>();
         static readonly List<EnemyAI> gone = new List<EnemyAI>();
         static NavMeshPath path;
         static float next;
@@ -85,6 +83,7 @@ namespace ExterminationCrew
             if (nudgedToday > 0) Plugin.Log.LogInfo($"Stuck monsters: {nudgedToday} nudges toward the main entrance today{(gaveUpToday > 0 ? $", {gaveUpToday} monsters left alone after 3 tries" : "")}");
             nudgedToday = gaveUpToday = 0;
             tracks.Clear();
+            Hold.ClearAll();
         }
 
         static void Check()
@@ -101,7 +100,7 @@ namespace ExterminationCrew
                 var at = e.transform.position;
                 if (t.nudgeUntil > 0f)
                 {
-                    if (now < t.nudgeUntil && Free(e) && (at - t.goal).sqrMagnitude > 3f * 3f) continue;   // still on its way
+                    if (now < t.nudgeUntil && Hold.Has(e) && Free(e) && (at - t.goal).sqrMagnitude > 3f * 3f) continue;   // still on its way
                     EndNudge(e, t, (at - t.nudgeFrom).sqrMagnitude < min * min);
                     continue;
                 }
@@ -115,7 +114,7 @@ namespace ExterminationCrew
         static void EndNudge(EnemyAI e, Track t, bool failed)
         {
             t.nudgeUntil = -1f; t.since = -1f;
-            if (e.moveTowardsDestination && (e.destination - t.goal).sqrMagnitude < 0.01f) e.moveTowardsDestination = false;   // its own AI picks its next spot
+            Hold.Clear(e);   // its own AI picks its next spot
             if (!failed) { t.fails = 0; return; }
             Fail(e, t, "it didn't get anywhere");
         }
@@ -143,10 +142,10 @@ namespace ExterminationCrew
                     e.agent.Warp(hit.position);
                 else { Fail(e, t, "no way toward the main entrance"); return; }
             }
-            Patch(e);
-            t.goal = goal; t.nudgeFrom = e.transform.position; t.nudgeUntil = Time.time + HostRules.Value(NudgeSeconds);
+            float secs = HostRules.Value(NudgeSeconds);
+            t.goal = goal; t.nudgeFrom = e.transform.position; t.nudgeUntil = Time.time + secs;
             nudgedToday++;
-            Order(e, t);
+            Hold.Set(e, goal, secs);   // 0.4.43: held against the monster's own per-tick destinations (SCP-939)
             Plugin.Log.LogDebug($"Stuck monsters: {Names.Describe(e)} hadn't moved for {Time.time - t.since:0} s; walking it {Vector3.Distance(from, goal):0} m toward the main entrance");
         }
 
@@ -178,36 +177,6 @@ namespace ExterminationCrew
             return false;
         }
 
-        static void Order(EnemyAI e, Track t)
-        {
-            if (e.currentSearch != null && e.currentSearch.inProgress) e.StopSearch(e.currentSearch, false);
-            e.SetDestinationToPosition(t.goal, false);
-        }
-
-        // ---------------- the monster's own step, while nudged ----------------
-        static MethodBase Step(Type ty)
-        {
-            if (!step.TryGetValue(ty, out var m)) step[ty] = m = AccessTools.Method(ty, nameof(EnemyAI.DoAIInterval));
-            return m;
-        }
-
-        static void Patch(EnemyAI e)
-        {
-            var m = Step(e.GetType());
-            if (m == null || patched.Contains(m)) return;
-            patched.Add(m);
-            try { Plugin.Harmony.Patch(m, postfix: new HarmonyMethod(typeof(Unstick), nameof(After)) { priority = Priority.Last }); }
-            catch (Exception x) { Plugin.Log.LogWarning($"Stuck monsters: couldn't follow {e.GetType().Name}'s AI: {x.Message}"); }
-        }
-
-        static void After(EnemyAI __instance, MethodBase __originalMethod)
-        {
-            if (__instance == null || !tracks.TryGetValue(__instance, out var t) || t.nudgeUntil < 0f) return;
-            if (Step(__instance.GetType()) != __originalMethod) return;   // the base step inside an override: wait for the monster's last word
-            if (Time.time >= t.nudgeUntil || !Free(__instance)) return;   // Check ends it
-            try { Order(__instance, t); } catch (Exception x) { Plugin.Log.LogDebug($"Stuck monsters: {Names.Describe(__instance)}: {x.Message}"); }
-        }
-
         // ---------------- who may be nudged ----------------
         /// <summary>Free to walk and walking nowhere: alive, ours, on the mesh, a speed, nobody to chase, not still by design.</summary>
         static bool Free(EnemyAI e)
@@ -216,13 +185,13 @@ namespace ExterminationCrew
             if (a == null || !a.enabled || !a.isOnNavMesh || a.isStopped || a.speed <= 0.1f) return false;
             if (e.inSpecialAnimation || e.inSpecialAnimationWithPlayer != null || e.stunNormalizedTimer > 0f) return false;
             if (e.targetPlayer != null || e.movingTowardsTargetPlayer) return false;
-            if (Traps.Is(e) || Names.In(e, Skip) || OtherFix(e)) return false;
+            if (Traps.Is(e) || Names.In(e, Skip) || OtherFix(e) || MaskedPrey.Hunting(e)) return false;
             return !StillByDesign(e);
         }
 
         /// <summary>The game's monsters that stand still on purpose, by state (read in each one's code, v81). Checked by class, so
         /// reskins built on these classes count too.</summary>
-        static bool StillByDesign(EnemyAI e)
+        internal static bool StillByDesign(EnemyAI e)
         {
             int s = e.currentBehaviourStateIndex;
             switch (e)
