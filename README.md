@@ -369,6 +369,23 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
 - `HUDManager.FillEndGameStats` (postfix): a copy of the screen's own scrap-total text, one line lower.
 - `RoundManager.LoadNewLevel` (prefix) and `StartOfRound.ShipHasLeft` (postfix): a new day; the day's summary in the log.
 
+### Stuck monsters (0.4.42, `Unstick.cs`)
+- Host only, inside only, the host's own monsters. Every `CheckSeconds` (15) each one that is free to walk (agent on, on the mesh, `speed` > 0.1,
+  not `isStopped`, no special animation, not stunned, no `targetPlayer`, not `movingTowardsTargetPlayer`, not a trap, not in `SkipMonsters`, not
+  still by design) keeps an anchor; more than `MinMetres` (2) away moves it, a check where it isn't free drops it. `WindowSeconds` (45) at its
+  anchor = stuck.
+- Still by design, read in the game's code (by class, so reskins count): snare flea not in state 0 or on the ceiling; spider always (its webs);
+  jester, nutcracker, coil-head, hoarding bug, spore lizard, bracken (also carrying a body) and masked (also crouching) when not in state 0; the
+  ghost girl always; the maneater while a baby. Modded ambushers and sleepers are in the `SkipMonsters` default.
+- Goal: the main entrance's standing point inside with a full path; else the end of a partial path that's real progress; else the nearest of
+  8 inside AI nodes closer to main with a full path; else one `Warp` to the nearest mesh point (2 m) and try again. For `NudgeSeconds` (20) a
+  postfix on the monster's most-derived `DoAIInterval` (patched once per kind, as the Pheromones do) stops its search and sets the goal; a
+  target or any other reason it isn't free ends the nudge at the next check. A nudge that moves it less than `MinMetres`, or no way found, is a
+  failure; 3 failures = left alone for 5 minutes. Off while pheromones are out.
+- A monster with a component whose class name ends in `Unstick` is skipped: Modpack Harmonizer 0.1.54's SCP-682 fix (`Scp682Unstick`) keeps that
+  one unstuck itself.
+- Logs: one debug line per nudge or give-up; one info line per day (`StartOfRound` back in orbit) with the count.
+
 ### Gear (0.4.39): Witchstone, Pheromones, their ship versions, HUNT
 - Items (`Gear/GearItems.cs`): two `PhysicsProp` gear items (scrap until 0.4.40; `isScrap` false since) built in code like the bodies (fixed `GlobalObjectIdHash` 0x45431B0E and
   0x45431B0F, prefabs added in `GameNetworkManager.Start`, Items in `allItemsList` in `StartOfRound.Awake`, icons and sounds borrowed from

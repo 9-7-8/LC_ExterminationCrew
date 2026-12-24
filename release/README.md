@@ -24,6 +24,9 @@ to the Company.
   recharges at the ship's charger). Release a bottle of **Pheromones** and monsters that aren't chasing anyone come to it for the rest
   of the day. Both are gear: researched with Company R&D and then sold in its store, or bought in the store, or turned off, one
   setting each. Their ship versions work for the whole crew from the terminal: researched, bought, on from the start, or off. Type `hunt` to see exactly which monsters are left to kill for the full clear, inside and outside.
+- **Fewer monsters stuck in the back.** Now and then the host looks for inside monsters that could walk but have stood in one
+  spot for a while, and walks them toward the main entrance for a few seconds. Monsters that are still on purpose (a snare flea on
+  the ceiling, a watched coil-head, a winding jester, ambushers) are left alone, and a player always comes first. Settings in `Stuck monsters`.
 - **Know how many are left.** Type `monsters` on the terminal: kills today, monsters left, whether more can still come. The
   end-of-day screen shows "Monsters killed: 4 of 6".
 - **Fair counting.** Monsters that can't hurt you (Manticoils, roaming locusts) never count, and neither do monsters that

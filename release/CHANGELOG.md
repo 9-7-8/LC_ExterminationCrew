@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.42
+- **Stuck monsters walk toward the main entrance** (the owner, 2026-12-23). Every 15 s the host looks at its inside monsters. One that could walk (it has a move speed, nobody to chase, no special animation) but has stayed within 2 m of one spot for 45 s walks toward the main entrance for 20 s, through its own AI step; a player it finds comes first. Monsters still on purpose are left alone: the snare flea on the ceiling, a watched coil-head, the jester winding, the nutcracker guarding, the spider by its webs, the hoarding bug at its nest, the masked when idle, the bracken in its spot, the ghost girl, the maneater baby, and the ambushers in `SkipMonsters`. With no full path to main it takes a partial path or an AI node closer to main; after 3 tries that get nowhere, that monster is left alone for 5 minutes.
+- New settings in `Stuck monsters`: `NudgeStuckMonsters` (on), `CheckSeconds` (15), `WindowSeconds` (45), `MinMetres` (2), `NudgeSeconds` (20), `SkipMonsters`. Only the host's count; LethalConfig changes take effect at once.
+- SCP-682 is left to Modpack Harmonizer 0.1.54 when it's installed (its own stuck fix for that big model).
+
 ## 0.4.41
 - **Our own punch animation.** Our fists now throw a real boxing combination instead of the game's throwing motion: from a guard (elbows down, fists up by the chin), a left jab and a right cross, in turn. The cross turns the chest and shoulder into the punch and the fist turns over at full reach. Made in code by Extermination Crew (nothing from another mod, no emote library). You see it on your own first-person arms, and everyone sees it on your body. Each punch takes the punch time, so Quick Hands speeds it up.
 - New setting `Punching/Animation`: Own (default), VanillaThrow (the 0.4.40 throwing motion) or None. Each player's own setting decides how punches look on their screen.
