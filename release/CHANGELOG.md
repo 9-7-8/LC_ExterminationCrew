@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.41
+- **Our own punch animation.** Our fists now throw a real boxing combination instead of the game's throwing motion: from a guard (elbows down, fists up by the chin), a left jab and a right cross, in turn. The cross turns the chest and shoulder into the punch and the fist turns over at full reach. Made in code by Extermination Crew (nothing from another mod, no emote library). You see it on your own first-person arms, and everyone sees it on your body. Each punch takes the punch time, so Quick Hands speeds it up.
+- New setting `Punching/Animation`: Own (default), VanillaThrow (the 0.4.40 throwing motion) or None. Each player's own setting decides how punches look on their screen.
+- With Lethal Hands installed, nothing changes: its punch is used and ours stays off.
+
 ## 0.4.40
 - **Our own fists: Lethal Hands is no longer needed.** Without Lethal Hands, an empty hand and a left click punches: the arm swings forward (the game's own throwing motion, seen by everyone), and a moment later whatever is in front of you is hit the way a shovel finds what it hits (a monster, a player, or a wall), with the game's own shovel hit sounds. Same damage, speed and settings as before (`Punching/*`), and the four Company R&D projects (Knuckle Dusters, Quick Hands, Stunning Blows, Heavy Hitter) work as before. A punch costs a little stamina. It never touches picking up, dropping or throwing items.
 - With Lethal Hands still installed, Extermination Crew sees it and uses its punch as before; our own fists stay off, so there is never a double punch. The log says which fists are used.

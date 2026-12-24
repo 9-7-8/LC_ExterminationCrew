@@ -18,7 +18,7 @@ to the Company.
 - **The clear reward.** Paid for the monsters you had to clear: the more and the deadlier, the more it's worth. It comes as
   silver bars by dropship the next time you land at the Company (Silver Bars, installed with this mod), a few drops if it's big, with a
   message when it's all here. Minus moons (A-, D-) spawn half the dangerous monsters: easier to clear, smaller reward. It's saved with your game.
-- **Your own fists.** An empty hand and a left click punches monsters (and players). Lethal Hands is no longer needed; if it's
+- **Your own fists.** An empty hand and a left click punches monsters (and players): a left jab and a right cross from a boxing guard, our own animation. Lethal Hands is no longer needed; if it's
   still installed, its punch is used instead, never both.
 - **Hunter's gear.** Use a **Witchstone** and every monster on your side of the walls glows through walls for a while (it
   recharges at the ship's charger). Release a bottle of **Pheromones** and monsters that aren't chasing anyone come to it for the rest

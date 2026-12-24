@@ -41,6 +41,7 @@ namespace ExterminationCrew
         internal const float ShovelDamage = 1f, ShovelSeconds = 0.78f, ShovelPlayerDamage = 20f, SpeedStep = 0.8f, MinSeconds = 0.12f;
 
         static ConfigEntry<bool> EmptyHand;
+        static ConfigEntry<PunchLook> Look;
         static ConfigEntry<float> DamageShare, SpeedShare, StunPerLevel, KnockPerLevel;
 
         internal static bool Hands { get; private set; }
@@ -61,6 +62,8 @@ namespace ExterminationCrew
             DamageShare = c.Bind(S, "PunchDamage", 0.25f, new ConfigDescription(
                 "A punch's damage as a share of a shovel's (0.25 = a quarter: 1 damage every 4 punches to a monster, 5 to a player). Research adds the same again each level.",
                 new AcceptableValueRange<float>(0.05f, 2f)));
+            Look = c.Bind(S, "Animation", PunchLook.Own,
+                "How our own fists look (without Lethal Hands): Own = Extermination Crew's guard, left jab and right cross, made in code, on your first-person arms and on your body for everyone; VanillaThrow = the game's throwing motion (0.4.40); None = no arm movement. Each player's own setting decides how punches look on their screen.");
             SpeedShare = c.Bind(S, "PunchTime", 0.5f, new ConfigDescription(
                 "Time between punches as a share of a shovel's swing (0.78 s): 0.5 = 0.39 s. Research takes it down to 0.8 of that each level.",
                 new AcceptableValueRange<float>(0.2f, 2f)));
@@ -79,6 +82,8 @@ namespace ExterminationCrew
             if (!Chainloader.PluginInfos.TryGetValue(HandsGuid, out var info) || info.Instance == null)
             {
                 Own = true;   // 0.4.40 (the owner, 2026-12-23): our own fists, so Lethal Hands can leave the pack
+                try { PunchAnimation.Start(harmony); }   // 0.4.41: our own punch animation
+                catch (Exception e) { Plugin.Log.LogWarning("Punch animation off: " + e.Message); }
                 Plugin.Log.LogInfo($"Punching: Extermination Crew's own fists (Lethal Hands isn't installed){(crdLevel != null ? ", with Company R&D research" : "")}");
                 return;
             }
@@ -342,7 +347,7 @@ namespace ExterminationCrew
         {
             NetworkManager.Singleton?.CustomMessagingManager?.RegisterNamedMessageHandler(EffectMsg, Got);
             NetworkManager.Singleton?.CustomMessagingManager?.RegisterNamedMessageHandler(SwingMsg, GotSwing);
-            carry.Clear(); nextPunch = 0f;
+            carry.Clear(); nextPunch = 0f; PunchAnimation.Clear();
         }
 
         static void Unhook()
@@ -352,8 +357,8 @@ namespace ExterminationCrew
         }
 
         // ---------- 0.4.40: our own fists (only without Lethal Hands) ----------
-        // A left click with an empty hand: the arm swings forward (the game's own empty-hand throw motion on the player's animator,
-        // played on every screen), and a moment later a sphere is cast from the eyes the way a shovel's swing is (0.8 m wide, 1.5 m
+        // A left click with an empty hand: a left jab or a right cross, in turn (PunchAnimation, 0.4.41; `Punching/Animation`),
+        // played on every screen, and a moment later a sphere is cast from the eyes the way a shovel's swing is (0.8 m wide, 1.5 m
         // long, the shovel's layers). The first monster or player in it that no wall hides is hit: a monster takes the punch's
         // damage through the game's normal hit (fractions carry over, as before), a player takes PlayerDamage. A hit or a wall plays
         // a vanilla shovel hit sound and makes a little noise. Costs a little stamina. Nothing here touches picking up, dropping or
@@ -373,17 +378,22 @@ namespace ExterminationCrew
                 if (p == null || !CanPunch(p) || Time.time < nextPunch || p.sprintMeter < StaminaCost + 0.02f) return;
                 nextPunch = Time.time + Seconds;
                 p.sprintMeter = Mathf.Max(0f, p.sprintMeter - StaminaCost);
-                Swing(p);
-                SendSwing((int)p.playerClientId, -1);
+                bool right = nextRight;   // left jab, right cross, in turn
+                nextRight = !nextRight;
+                Swing(p, right);
+                SendSwing((int)p.playerClientId, right ? SwingRight : SwingLeft);
                 Ticker.Run(Land(p, Mathf.Min(0.12f, Seconds * 0.3f)));
             }
             catch (Exception e) { Plugin.Log.LogWarning("Punch failed: " + (e.InnerException ?? e).Message); }
         }
 
-        /// <summary>The arm swing, on any player's body: the game's "Throw" trigger, taken back shortly after so it can't fire later.</summary>
-        static void Swing(PlayerControllerB p)
+        /// <summary>The arm swing, on any player's body, as this player's `Punching/Animation` says: our own jab (left) or cross
+        /// (right), or the game's "Throw" trigger, taken back shortly after so it can't fire later, or nothing.</summary>
+        static void Swing(PlayerControllerB p, bool right)
         {
-            if (p?.playerBodyAnimator == null) return;
+            if (p == null) return;
+            if (Look.Value == PunchLook.Own) { PunchAnimation.Play(p, right); return; }
+            if (Look.Value != PunchLook.VanillaThrow || p.playerBodyAnimator == null) return;
             p.playerBodyAnimator.SetTrigger("Throw");
             Ticker.Run(Unset(p));
         }
@@ -458,7 +468,9 @@ namespace ExterminationCrew
             if (p?.movementAudio != null && clip >= 0 && clip < s.Length && s[clip] != null) p.movementAudio.PlayOneShot(s[clip], 0.8f);
         }
 
-        // puncher -> host -> every other player: (player, clip) with clip -1 = the swing, else the hit sound
+        // puncher -> host -> every other player: (player, clip) with clip -1 = a left swing, -2 = a right swing (0.4.41; 0.4.40 sent
+        // -1 for every swing and takes any negative as one), else the hit sound
+        const int SwingLeft = -1, SwingRight = -2;
         static void SendSwing(int player, int clip)
         {
             var nm = NetworkManager.Singleton;
@@ -485,7 +497,7 @@ namespace ExterminationCrew
                 }
             var p = all[player];
             if (p == null || p == GameNetworkManager.Instance?.localPlayerController) return;
-            if (clip < 0) { if (!p.isHoldingObject) Swing(p); } else Thud(p, clip);
+            if (clip < 0) { if (!p.isHoldingObject) Swing(p, clip == SwingRight); } else Thud(p, clip);
         }
     }
 }
