@@ -94,6 +94,14 @@ namespace ExterminationCrew
         {
             why = null;
             own = Math.Max(1, own);
+            // 0.4.44: a monster EC rebalanced (monsters.json balanceHealth) gets that health by default, unless its mod's author or the pack
+            // wrote one in the monster table (the owner, 2026-12-23, on Observer's chasers: "taking six shots each to kill ... they definitely
+            // need rebalancing within EC")
+            if (Active && t != null && !Traps.Is(t) && MonsterTable.For(t)?.Health == null)
+            {
+                var bal = MonsterDatabase.Of(t);
+                if (bal != null && bal.balanceHealth > 0) { why = $"rebalanced by Extermination Crew (own health {own})"; return Mathf.Clamp(bal.balanceHealth, 1, 500); }
+            }
             if (!Active || UnkillableOn == null || !UnkillableOn.Value || t == null || Traps.Is(t) || !ShippedUnkillable(t, r)) return own;
             if (MonsterTable.For(t)?.Health != null) return own;   // hand-written health (API or ecstats.json) is the author's
             if (own >= KeepOwnFrom.Value && own < Placeholder) { why = $"ships unkillable; keeps its own health {own}"; return own; }

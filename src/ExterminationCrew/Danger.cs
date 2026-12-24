@@ -90,7 +90,7 @@ namespace ExterminationCrew
             // 0.4.37: a monster that ships unkillable gets EC's health for it by default (its own is often 1); the older defaults move along
             r.DefaultHealth = Killable.DefaultHealth(type, r.OwnHealth, r, out var unkillableWhy);
             if (unkillableWhy != null) r.How += "; " + unkillableWhy;
-            if (Killable.TryHealth(type, r.DefaultHealth, out int ecHp, r.TableHealth, r.OwnHealth)) { r.CanDie = true; r.Health = ecHp; }
+            if (Killable.TryHealth(type, r.DefaultHealth, out int ecHp, r.TableHealth, r.OwnHealth, MonsterDatabase.Of(type)?.health ?? 0)) { r.CanDie = true; r.Health = ecHp; }
             else if (Killable.EcdaInstalled && EcdaHealth(type.enemyName, out bool killable, out float hp))   // only when EC's own killing is off
             {
                 r.CanDie = killable; r.Health = Math.Max(1, Mathf.CeilToInt(hp)); r.FromEcda = true;

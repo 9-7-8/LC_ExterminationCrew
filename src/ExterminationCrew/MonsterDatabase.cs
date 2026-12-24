@@ -29,6 +29,7 @@ namespace ExterminationCrew
             public string source, notes;          // where the numbers came from
             // 0.4.37 (the owner, 2026-12-23): EC's own numbers for a monster that ships unkillable, used whatever the mod's version
             public int ecHealth;                  // its health under EC (0 = none; see Killable.DefaultHealth)
+            public int balanceHealth;             // 0.4.44: EC's health for a killable monster that's too tough in the pack (0 = its own)
             public string bodyValue;              // its body's worth "least-most" before the multipliers (empty = BodyValues / by power level)
         }
 

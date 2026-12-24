@@ -26,7 +26,8 @@ namespace ExterminationCrew
         internal static ConfigEntry<bool> On, NoRepeat;
         internal static ConfigEntry<int> MaxPerType;
         internal static ConfigEntry<float> Decay;
-        internal static readonly string[] LiveKeys = { S + "/SpreadPicks", S + "/NoRepeat", S + "/MaxPerTypePerDay", S + "/DecayPerPick" };
+        internal static ConfigEntry<string> MaxAlive;
+        internal static readonly string[] LiveKeys = { S + "/SpreadPicks", S + "/NoRepeat", S + "/MaxPerTypePerDay", S + "/DecayPerPick", S + "/MaxAlive" };
 
         internal enum Group { None = -1, Inside = 0, Outside = 1, Daytime = 2 }
         static readonly Dictionary<EnemyType, int>[] picks = { new Dictionary<EnemyType, int>(), new Dictionary<EnemyType, int>(), new Dictionary<EnemyType, int>() };
@@ -43,6 +44,8 @@ namespace ExterminationCrew
                 "Most times one monster type can be picked in a day, in each of inside, outside and daytime (0 = no cap). When every type has reached it, the cap is lifted for that pick rather than nothing spawning.", new AcceptableValueRange<int>(0, 50)));
             Decay = c.Bind(S, "DecayPerPick", 0.5f, new ConfigDescription(
                 "Each time a type is picked today, its weight for the next picks is multiplied by this (1 = no change, 0.5 = half each time).", new AcceptableValueRange<float>(0.05f, 1f)));
+            MaxAlive = c.Bind(S, "MaxAlive", "Observer:2",
+                "Most of a monster type alive at once (counting ones waiting in a vent), as name:number, comma-separated (the game's or the scan's name; spaces and capitals don't matter). A type at its limit isn't picked unless nothing else can spawn. Empty = no limits.");
         }
 
         static bool Active => On != null && On.Value && Plugin.On && Hunt.IsServer;
@@ -107,6 +110,33 @@ namespace ExterminationCrew
             Plugin.Log.LogDebug($"Spawn variety: {g} pick {t.enemyName} (#{n + 1} today)");
         }
 
+        static string limitsText; static Dictionary<string, int> limitsParsed = new Dictionary<string, int>();
+
+        static Dictionary<string, int> Limits()
+        {
+            string v = MaxAlive?.Value ?? "";
+            if (v == limitsText) return limitsParsed;
+            limitsText = v; limitsParsed = new Dictionary<string, int>();
+            foreach (var part in v.Split(','))
+            {
+                int c = part.LastIndexOf(':');
+                if (c <= 0 || !int.TryParse(part.Substring(c + 1).Trim(), out int lim) || lim < 0) continue;
+                limitsParsed[Names.Norm(part.Substring(0, c))] = lim;
+            }
+            return limitsParsed;
+        }
+
+        /// <summary>Is this type at its MaxAlive limit (alive now, plus waiting in a vent)?</summary>
+        static bool AtLimit(EnemyType t, Dictionary<string, int> limits, int g)
+        {
+            if (t == null || limits.Count == 0 || !limits.TryGetValue(Names.Norm(t.enemyName), out int lim)) return false;
+            var rm = RoundManager.Instance;
+            int n = 0;
+            if (rm?.SpawnedEnemies != null) foreach (var e in rm.SpawnedEnemies) if (e != null && !e.isEnemyDead && e.enemyType == t) n++;
+            if (rm?.allEnemyVents != null) foreach (var v in rm.allEnemyVents) if (v != null && v.occupied && v.enemyType == t) n++;
+            return n >= lim;
+        }
+
         /// <summary>The weights to roll with, or null to leave the game's.</summary>
         internal static int[] Reshape(int[] orig, List<SpawnableEnemyWithRarity> list, int g)
         {
@@ -115,6 +145,7 @@ namespace ExterminationCrew
             bool noRepeat = NoRepeat.Value;
             var prev = last[g];
             var full = new int[n]; var capped = new int[n];
+            var limits = Limits();
             bool otherEligible = false;
             for (int i = 0; i < n; i++)
             {
@@ -124,7 +155,7 @@ namespace ExterminationCrew
                 if (t != null) picks[g].TryGetValue(t, out k);
                 int w = k <= 0 || decay >= 1f ? orig[i] : Mathf.Max(1, (int)(orig[i] * Mathf.Pow(decay, k)));
                 full[i] = w;
-                capped[i] = max > 0 && k >= max ? 0 : w;
+                capped[i] = (max > 0 && k >= max) || AtLimit(t, limits, g) ? 0 : w;
                 if (t != prev) otherEligible = true;
             }
             int[] Without(int[] a)
