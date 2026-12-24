@@ -33,6 +33,7 @@ namespace ExterminationCrew
 
         internal static Tally Now;
         static readonly Dictionary<EnemyAI, Tracked> tracked = new Dictionary<EnemyAI, Tracked>();
+        static readonly List<Tracked> ticking = new List<Tracked>();
         static int day, killedCounted, killedAll;
         internal static int DangerSum;   // danger points of today's kills that counted (Reward.Points)
         static bool dirty, active;
@@ -173,7 +174,7 @@ namespace ExterminationCrew
             if (e?.enemyType == null || Names.In(e, Plugin.Blacklist)) return false;
             if (Traps.Is(e)) return false;   // a trap (can't move) is not a monster to clear (the owner's rule 2026-12-13)
             if (!e.enemyType.canDie && !Api.KillableAnyway(e)) return false;
-            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || (Danger.Ratings.Any(r => r.Type == e.enemyType) ? !Danger.IsF(e.enemyType) : MonsterTable.For(e)?.CanHurt ?? Harm.CanHurt(e));
+            return Names.In(e, Plugin.AlwaysCount) || Api.CountsAnyway(e) || (Danger.ByType.ContainsKey(e.enemyType) ? !Danger.IsF(e.enemyType) : MonsterTable.For(e)?.CanHurt ?? Harm.CanHurt(e));
             // tier F never counts for the clear (her rule 2026-12-12: "they should not be required to kill F-tier monsters, only D-tier and above"); the
             // tier comes from the checked numbers (monster database), and a monster not rated yet falls back to reading its code
         }
@@ -257,13 +258,16 @@ namespace ExterminationCrew
             {
                 var rm = RoundManager.Instance;
                 if (rm != null) foreach (var e in rm.SpawnedEnemies) if (e != null && !tracked.ContainsKey(e)) Track(e);
-                foreach (var t in tracked.Values.ToList())
+                // a copy, since a death's drops and other mods' handlers can add monsters; one list reused, not a new one each frame
+                ticking.Clear(); ticking.AddRange(tracked.Values);
+                foreach (var t in ticking)
                 {
                     if (t.Dead) continue;
                     if (t.Ai == null) { t.Dead = true; dirty = true; Plugin.Log.LogInfo($"{t.Name} is gone (not a kill)"); continue; }
                     t.At = t.Ai.transform.position;
                     if (t.Ai.isEnemyDead) Died(t);
                 }
+                ticking.Clear();
                 if (Time.time < nextCount) goto send;
                 nextCount = Time.time + 0.5f;
                 int left = tracked.Values.Count(t => !t.Dead && t.Ai != null && Required(t.Ai));

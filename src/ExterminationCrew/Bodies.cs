@@ -398,9 +398,24 @@ namespace ExterminationCrew
     {
         static readonly Dictionary<ulong, Snapshot> kept = new Dictionary<ulong, Snapshot>();
 
-        internal static void Take(EnemyAI e) { var s = Of(e.gameObject, live: true); if (s.Parts.Count > 0) { s.Until = Time.time + 60f; kept[e.NetworkObject.NetworkObjectId] = s; } }
+        internal static void Take(EnemyAI e)
+        {
+            var s = Of(e.gameObject, live: true);
+            if (s.Parts.Count == 0) return;
+            ulong id = e.NetworkObject.NetworkObjectId;
+            if (kept.TryGetValue(id, out var old)) Free(old);   // KillEnemy ran twice for it
+            s.Until = Time.time + 60f;
+            kept[id] = s;
+        }
 
-        internal static Snapshot Kept(ulong id) => kept.TryGetValue(id, out var s) ? s : null;
+        /// <summary>Hands a kept look over to the body that will show it, or null. It is the body's from then on (0.4.47): left here, its
+        /// meshes were destroyed 60 s later while the body still showed them.</summary>
+        internal static Snapshot Claim(ulong id)
+        {
+            if (!kept.TryGetValue(id, out var s)) return null;
+            kept.Remove(id);
+            return s;
+        }
 
         internal static void Tick()
         {
@@ -410,7 +425,8 @@ namespace ExterminationCrew
 
         internal static void Clear() { foreach (var s in kept.Values) Free(s); kept.Clear(); }
 
-        internal static void Free(Snapshot s) { foreach (var p in s.Parts) if (p.own && p.mesh != null) Object.Destroy(p.mesh); }
+        /// <summary>Destroys the meshes a snapshot made itself (a live monster's posed parts). The monster's own shared meshes are left alone.</summary>
+        internal static void Free(Snapshot s) { if (s != null) foreach (var p in s.Parts) if (p.own && p.mesh != null) Object.Destroy(p.mesh); }
 
         /// <summary>The visible parts of a model, placed relative to its root (with the root's own scale). A live monster's skinned
         /// parts are copied in the pose they're in; a prefab's are in their resting pose.</summary>
@@ -478,6 +494,7 @@ namespace ExterminationCrew
         public int Kind;        // which monster (Kinds); saved with the ship
         public ulong Source;    // the monster it came from, while that still exists
         GameObject model;
+        Snapshot shown;         // the look the model is built from; its posed meshes are this body's to destroy (0.4.47)
         int dressedAs;
         float askAgain;
 
@@ -626,7 +643,7 @@ namespace ExterminationCrew
             Dress();
         }
 
-        public override void OnDestroy() { All.Remove(this); base.OnDestroy(); }
+        public override void OnDestroy() { All.Remove(this); Snapshots.Free(shown); shown = null; base.OnDestroy(); }
 
         public override void Update()
         {
@@ -664,12 +681,13 @@ namespace ExterminationCrew
                 corpse = no.gameObject;
                 look = Snapshots.Of(corpse, live: true);
             }
-            if ((look == null || look.Parts.Count == 0) && Source != 0) look = Snapshots.Kept(Source);
+            if ((look == null || look.Parts.Count == 0) && Source != 0) look = Snapshots.Claim(Source);
             // a monster that shrinks as it dies (the Urchin) would leave a body too small to see: under half its own size, use its prefab's look
             Snapshot whole = type.enemyPrefab != null ? Snapshots.Of(type.enemyPrefab, live: false) : null;
             if (look != null && look.Parts.Count > 0 && whole != null && whole.Parts.Count > 0 && Longest(look) < 0.5f * Longest(whole))
             {
                 Plugin.Log.LogInfo($"{type.enemyName}'s dead model is under half its size (it shrinks as it dies): its body uses its full-size look.");
+                Snapshots.Free(look);
                 look = whole;
             }
             if ((look == null || look.Parts.Count == 0) && whole != null) look = whole;
@@ -723,6 +741,8 @@ namespace ExterminationCrew
         void Build(Snapshot look)
         {
             if (model != null) Destroy(model);
+            if (shown != look) Snapshots.Free(shown);
+            shown = look;
             model = new GameObject("Model");
             model.transform.SetParent(transform, false);
             var inner = new GameObject("Parts");

@@ -72,12 +72,12 @@ namespace ExterminationCrew
             r.OwnHealth = Math.Max(1, ai.enemyHP); r.OwnCanDie = type.canDie && !Killable.WasMarked(type);   // its own flag, before EC marked it
             var agent = type.enemyPrefab.GetComponentInChildren<UnityEngine.AI.NavMeshAgent>(true);
             if (agent != null) r.Speed = agent.speed;
-            r.CanHurt = Harm.CanHurt(ai);
-            if (!r.CanHurt) r.How = "can't hurt players";
-            else
+            // 0.4.47: a monster the database has at this very version of its mod takes every number from it (Merge), so its code isn't read
+            if (!MonsterDatabase.Checked(r.Name, r.Mod, r.ModVersion))
             {
-                try { ReadDamage(t, ai, r); }
-                catch (Exception x) { r.How = "couldn't read its code: " + x.Message; }
+                r.CanHurt = Harm.CanHurt(ai);
+                if (!r.CanHurt) r.How = "can't hurt players";
+                else Apply(CodeOf(type, t, ai), r);
             }
             // the shipped database: its numbers when the mod's version matches, or where reading the code failed
             MonsterDatabase.Merge(r);
@@ -164,8 +164,44 @@ namespace ExterminationCrew
             return m.Name == "SpawnExplosion" || m.Name == "CreateExplosion" ? 2 : 0;
         }
 
-        static void ReadDamage(Type t, EnemyAI prefab, Rating r)
+        /// <summary>What a monster's code says about its hits. Reading it is the slow part of rating (seconds in a big pack), and neither
+        /// the code nor the prefab's numbers change while the game runs, so each kind is read once a session, not at every lobby.</summary>
+        class CodeRead
         {
+            public bool Kills, SomeUnreadable, CooldownFound;
+            public int Damage;            // the biggest hit read, at most 100; 0 = none readable
+            public float Cooldown = 1f;
+            public string Error;          // set when the code couldn't be read at all
+        }
+
+        static readonly Dictionary<EnemyType, CodeRead> codeReads = new Dictionary<EnemyType, CodeRead>();
+        /// <summary>How many monsters' code was read (not remembered) since the last <see cref="RateAll"/> began.</summary>
+        static int codeReadsNow;
+
+        static CodeRead CodeOf(EnemyType type, Type t, EnemyAI prefab)
+        {
+            if (codeReads.TryGetValue(type, out var c)) return c;
+            codeReadsNow++;
+            try { c = ReadDamage(t, prefab); }
+            catch (Exception x) { c = new CodeRead { Error = x.Message }; }
+            return codeReads[type] = c;
+        }
+
+        static void Apply(CodeRead c, Rating r)
+        {
+            if (c.Error != null) { r.How = "couldn't read its code: " + c.Error; return; }
+            r.Kills = c.Kills;
+            if (c.Kills) r.Damage = NoInstantKills.Active ? Math.Min(100, NoInstantKills.Damage) : 100;   // an instant kill = its damage (queue 24)
+            else r.Damage = c.Damage;
+            if (c.CooldownFound) { r.Cooldown = c.Cooldown; r.CooldownFound = true; }
+            r.How = (c.Kills ? "kills outright" : c.Damage > 0 ? $"hits for {r.Damage}" : "damage not readable")
+                + (c.SomeUnreadable && !c.Kills && c.Damage > 0 ? " (some hits not readable)" : "")
+                + (r.CooldownFound ? $", every {r.Cooldown.ToString("0.##", CultureInfo.InvariantCulture)} s" : ", no cooldown found (1 s)");
+        }
+
+        static CodeRead ReadDamage(Type t, EnemyAI prefab)
+        {
+            var r = new CodeRead();
             var game = typeof(EnemyAI).Assembly;
             var todo = new Queue<(MethodBase m, int depth)>();
             for (var c = t; c != null && c != typeof(EnemyAI); c = c.BaseType)
@@ -176,7 +212,6 @@ namespace ExterminationCrew
             var damages = new List<int>();
             var cooldowns = new List<float>();
             var typeCooldowns = new List<float>();
-            bool unknown = false;
             while (todo.Count > 0)
             {
                 var (m, depth) = todo.Dequeue();
@@ -199,7 +234,7 @@ namespace ExterminationCrew
                             int n = callee.GetParameters().Length;
                             object amount = stack.Count >= n ? stack[stack.Count - n] : null;
                             int? v = Value(amount, prefab);
-                            if (v.HasValue && v.Value > 0) damages.Add(v.Value); else unknown = true;
+                            if (v.HasValue && v.Value > 0) damages.Add(v.Value); else r.SomeUnreadable = true;
                         }
                         else if (depth < 2 && callee.DeclaringType != null && callee.DeclaringType.Assembly == t.Assembly && t.Assembly != game)
                             todo.Enqueue((callee, depth + 1));
@@ -208,13 +243,10 @@ namespace ExterminationCrew
                 }
                 foreach (var c in Cooldowns(body, prefab)) (hitsHere ? cooldowns : typeCooldowns).Add(c);
             }
-            if (r.Kills) r.Damage = NoInstantKills.Active ? Math.Min(100, NoInstantKills.Damage) : 100;   // an instant kill = its damage (queue 24)
-            else if (damages.Count > 0) r.Damage = Math.Min(100, damages.Max());
+            if (damages.Count > 0) r.Damage = Math.Min(100, damages.Max());
             var cds = cooldowns.Count > 0 ? cooldowns : typeCooldowns;
             if (cds.Count > 0) { r.Cooldown = cds.Min(); r.CooldownFound = true; }
-            r.How = (r.Kills ? "kills outright" : damages.Count > 0 ? $"hits for {r.Damage}" : "damage not readable")
-                + (unknown && !r.Kills && damages.Count > 0 ? " (some hits not readable)" : "")
-                + (r.CooldownFound ? $", every {r.Cooldown.ToString("0.##", CultureInfo.InvariantCulture)} s" : ", no cooldown found (1 s)");
+            return r;
         }
 
         /// <summary>A stack slot's int value: a constant, or a field read from the prefab (or a static field).</summary>
@@ -562,8 +594,11 @@ namespace ExterminationCrew
             var types = new HashSet<EnemyType>();
             foreach (var l in sor.levels)
                 if (l != null) for (int side = 0; side < 2; side++) foreach (var e in SideList(l, side)) types.Add(e.enemyType);
+            codeReadsNow = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             Ratings = types.Select(Rate).OrderBy(x => x.Name).ToList();
             ByType = Ratings.ToDictionary(x => x.Type);
+            Plugin.Log.LogInfo($"Monster numbers: {Ratings.Count} monsters rated in {clock.ElapsedMilliseconds} ms; code read for {codeReadsNow} (the rest come from monsters.json or were read earlier this session).");
             SourceLinesLogged++;
             Plugin.Log.LogInfo("Monster numbers by source: " + string.Join("; ", Ratings.GroupBy(x => x.Source.Contains("hand-written") ? "hand-written (API or ecstats.json)"
                 : x.Source.StartsWith("database") ? "monsters.json" : x.CanHurt && x.Damage == 0 ? "power-level guess" : "read from code")
@@ -572,7 +607,7 @@ namespace ExterminationCrew
             foreach (var l in sor.levels)
                 if (l != null)
                     for (int side = 0; side < 2; side++)
-                        foreach (var e in SideList(l, side)) { var r = Ratings.First(x => x.Type == e.enemyType); r.On[side] = true; }
+                        foreach (var e in SideList(l, side)) ByType[e.enemyType].On[side] = true;
 
             Harmless.Clear();
             foreach (var r in Ratings.Where(x => x.Trap)) for (int side = 0; side < 2; side++) if (r.On[side]) r.Tier[side] = Trap;
@@ -665,7 +700,7 @@ namespace ExterminationCrew
                 if (mt < 0) continue;
                 var cols = new string[2];
                 for (int side = 0; side < 2; side++)
-                    cols[side] = string.Join(", ", SideList(l, side).Where(e => e.rarity > 0).Select(e => Ratings.FirstOrDefault(r => r.Type == e.enemyType))
+                    cols[side] = string.Join(", ", SideList(l, side).Where(e => e.rarity > 0).Select(e => ByType.TryGetValue(e.enemyType, out var r) ? r : null)
                         .Where(r => r != null && r.Tier[side] > mt).Select(r => r.Name).Distinct().OrderBy(x => x));
                 sb.AppendLine($"{l.PlanetName} | {l.riskLevel} | {Letters[mt]} | {cols[0]} | {cols[1]}");
             }

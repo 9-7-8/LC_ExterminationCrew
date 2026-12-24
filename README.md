@@ -97,7 +97,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   layers the player camera doesn't draw are left out. Scaled so the longest side is at most `BodyMaxSize`, standing on
   the floor; collider and scan node fitted. The corpse's renderers are hidden.
 - A monster removed as it dies (`EnemyAI.KillEnemy` prefix with `destroy`, e.g. Everything Can Die): its look is baked at
-  that moment on every computer and kept 60 s.
+  that moment on every computer and kept 60 s, or until its body takes it (`Snapshots.Claim`).
+- The baked meshes belong to the body (0.4.47): `MonsterBody.OnDestroy` destroys them (sold, despawned, lobby closed), as does a
+  rebuild of its model. Before, nothing destroyed them, and a look kept from a removed monster was destroyed 60 s later while its
+  body still showed it. The monster's own shared meshes and materials are never destroyed.
 - A body loaded with the ship, or seen by someone who joined later (they ask the host), takes the monster's resting model
   (from its prefab).
 - Each kind of body has its own `Item` copy (name "<scan name> body", weight × `BodyWeightMultiplier` (0.4.38, 0.5, the host's value), hands).
@@ -285,7 +288,10 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   can-die where its code overrides the prefab; plus the prefab's NavMeshAgent speed, PowerLevel and MaxCount. Keyed by the monster's
   name and the assembly it comes from, with the plugin's version (`game <gameVersionNum>` for vanilla). Same version: the database's
   numbers. Other version: read from the code; the database's numbers only where that fails (damage not found, or "can't hurt" for a
-  monster the database says can). Not in it: read from the code. Every launch writes `BepInEx/ExterminationCrew-monsters.json` in the
+  monster the database says can). Not in it: read from the code. Since 0.4.47 a monster the database has at the same version isn't
+  read from its code at all (`MonsterDatabase.Checked`; the reading was thrown away), and what is read is kept per monster kind for the
+  session (`Danger.CodeOf`), so a second lobby reads nothing; the log line `Monster numbers: N monsters rated in X ms; code read for M`
+  shows it. Every launch writes `BepInEx/ExterminationCrew-monsters.json` in the
   same shape, which is how new entries are made. EverythingCanDie Alternative's health still wins. Run:
   [test-logs/2026-12-12-monster-database](test-logs/2026-12-12-monster-database) (all 88 from the database).
 - Inside and outside apart (0.4.2): inside = the moons' `Enemies` lists, outside = `OutsideEnemies` and

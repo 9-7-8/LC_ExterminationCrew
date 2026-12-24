@@ -80,6 +80,10 @@ namespace ExterminationCrew
             return t.Assembly.GetName().Version?.ToString() ?? "?";
         }
 
+        /// <summary>The database has this monster's numbers, checked against this very version of its mod. <see cref="Merge"/> then
+        /// takes every number from the database, so the caller needn't read the monster's code first.</summary>
+        internal static bool Checked(string name, string mod, string modVersion) => Find(name, mod)?.modVersion == modVersion;
+
         /// <summary>Puts the database's numbers into a rating read from code: all of them when the mod's version matches the one they were
         /// checked against; otherwise only where the code reading failed (damage not found, or "can't hurt" for a monster the database
         /// says can).</summary>

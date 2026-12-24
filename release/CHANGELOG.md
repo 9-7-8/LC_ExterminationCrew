@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.47
+- **Starting a lobby is faster.** The mod used to read every monster's code each time a lobby started, then throw most of it away because the monster was already in its database (2 to 7 seconds in a big pack, every lobby). Now a monster in the database at the same version of its mod isn't read at all, and the others are read once per game session. The tiers and numbers come out the same. The log says how long it took: `Monster numbers: N monsters rated in X ms; code read for M`.
+- **Bodies no longer pile up in memory.** A body's posed model was never freed when the body was sold or the lobby closed (about 0.5 to 3 MB a body, estimated). Each body now frees its own model when it goes.
+- **Fixed: a body could lose its model after a minute.** The body of a monster that is removed the moment it dies (Everything Can Die and similar) used a look that was cleaned up 60 seconds later. The body now keeps it for as long as it exists.
+- A little less work every frame on the host while monsters are tracked.
+
 ## 0.4.46
 - **Fists match a shovel at the start** (the owner, 2026-12-23: "punches should be equal to a shovel at the beginning of the game"). `Punching/PunchDamage` is now 0.5 (was 0.25): half a shovel hit every 0.39 s, half a shovel's 0.78 s swing, is exactly an un-upgraded shovel's damage a second (1.28 a second to a monster; 25.6 to a player, 10 a punch). The game counts damage in whole points, so a monster takes 1 every second punch; the half carries over. A settings file still on the old 0.25 moves to 0.5 once; a value you chose stays. Research (Knuckle Dusters, Quick Hands) works as before.
 - **Every punch that lands shows it**: a punch that only adds half a point still gives the hit marker and tick (no damage line), and the monster still gets the game's hit (a Snare Flea shrieks and lets go or runs, as before).
