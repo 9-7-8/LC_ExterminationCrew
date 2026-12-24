@@ -24,7 +24,7 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.44";
+        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.45";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -60,13 +60,23 @@ namespace ExterminationCrew
         // (friends-pack/getlootforkills-draft-2026-12-05.cfgblock): five tiers by how dangerous a monster is.
         // 0.4.37 (the owner, 2026-12-23): the monsters that ship unkillable got real health, so most moved up a tier by their new danger
         // score (docs/unkillable-health.md); the 0.4.36 lists are Tiers0436 below, and a tier list still exactly at them updates by itself
+        // 0.4.45: Chicken Jockey (tier 1), Shiba (tier 2), Beacon angler (tier 3)
         static readonly string[] DefaultTiers =
+        {
+            "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy, Scary",
+            "BellCrab, KamikazieBug, MysteryButton, SCP939, scp1507Alpha, scp1507, BigMouth, Peeper, ButlerBees, LavaStingray, AquaStingray, Honeystinger, OilStingray, CryoStingray, Baboonhawk, CadaverGrowths, Centipede, Hoardingbug, Lasso, Stingray, Cleaner, BabyLurker, ScrapBunny, ChickenJockey",
+            "BagpipeGhost, HarpGhost, EnforcerGhost, Nemo, MantisShrimp, MobileTurret, SCP106, SCP3231, SCP4271, SCP682, BloodWitch, Skull, Menstalker, SoulDevourerInside, SoulDevourer, VoodooEnemy, Arachnohead, Creaker, InfectedBunkerSpider, CosmicFlowerman, Snatcher, Masked, BushWolf, Butler, CadaverBloom, Maneater, Crawler, Flowerman, GiantKiwi, MouthDog, Nutcracker, Redpill, BunkerSpider, CoilCrab, Aloe, WalkerTurret, Blob, CorpseCrawler, Puffer, RedLocustBees, Prototax, HuggyWuggy, SCP3166, Roller, GhostKnight, Knight, DoctorsCorpse, Shiba",
+            "TheFiend, NutSlayer, VileVendingMachine, Shyguy, Cabinet, Floatinghead, Hailey, Assimilatedemployee, Emma, Elder, Girl, ForestGiant, Jester, Feiopar, RadMech, EarthLeviathan, Ogopogo, ClaySurgeon, DarkSpring, IceLeviathan, Spring, BigEyes, CountryRoadCreature, Football, Herobrine, ImmortalSnail, SirenHead, Locker, BoxyBoo, MissDelight, scp173, RollingGiant, SCP053, SlendermanEnemy, Bruce, Chair, Thing, Enforcer, EyeSecurity, DroopMan, Gildedjester, Smile, Tourist, BeaconAngler",
+            "",   // 0.4.28: Surfaced's Scary (it never hurts anyone) moved to tier 0; it was alone here and dropped gold bars
+        };
+        // 0.4.45: the 0.4.37-0.4.44 lists; a tier list still exactly at them updates by itself
+        static readonly string[] Tiers0444 =
         {
             "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy, Scary",
             "BellCrab, KamikazieBug, MysteryButton, SCP939, scp1507Alpha, scp1507, BigMouth, Peeper, ButlerBees, LavaStingray, AquaStingray, Honeystinger, OilStingray, CryoStingray, Baboonhawk, CadaverGrowths, Centipede, Hoardingbug, Lasso, Stingray, Cleaner, BabyLurker, ScrapBunny",
             "BagpipeGhost, HarpGhost, EnforcerGhost, Nemo, MantisShrimp, MobileTurret, SCP106, SCP3231, SCP4271, SCP682, BloodWitch, Skull, Menstalker, SoulDevourerInside, SoulDevourer, VoodooEnemy, Arachnohead, Creaker, InfectedBunkerSpider, CosmicFlowerman, Snatcher, Masked, BushWolf, Butler, CadaverBloom, Maneater, Crawler, Flowerman, GiantKiwi, MouthDog, Nutcracker, Redpill, BunkerSpider, CoilCrab, Aloe, WalkerTurret, Blob, CorpseCrawler, Puffer, RedLocustBees, Prototax, HuggyWuggy, SCP3166, Roller, GhostKnight, Knight, DoctorsCorpse",
             "TheFiend, NutSlayer, VileVendingMachine, Shyguy, Cabinet, Floatinghead, Hailey, Assimilatedemployee, Emma, Elder, Girl, ForestGiant, Jester, Feiopar, RadMech, EarthLeviathan, Ogopogo, ClaySurgeon, DarkSpring, IceLeviathan, Spring, BigEyes, CountryRoadCreature, Football, Herobrine, ImmortalSnail, SirenHead, Locker, BoxyBoo, MissDelight, scp173, RollingGiant, SCP053, SlendermanEnemy, Bruce, Chair, Thing, Enforcer, EyeSecurity, DroopMan, Gildedjester, Smile, Tourist",
-            "",   // 0.4.28: Surfaced's Scary (it never hurts anyone) moved to tier 0; it was alone here and dropped gold bars
+            "",
         };
         static readonly string[] Tiers0436 =
         {
@@ -171,7 +181,7 @@ namespace ExterminationCrew
                 TierItems[t] = Config.Bind(s, "Items", DefaultItems[t], "Vanilla scrap a kill in this tier can drop (one of them, at random).");
                 TierMin[t] = Config.Bind(s, "MinValue", DefaultMin[t], new ConfigDescription("Least a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
                 TierMax[t] = Config.Bind(s, "MaxValue", DefaultMax[t], new ConfigDescription("Most a drop is worth.", new AcceptableValueRange<int>(0, 2000)));
-                NewDefault(TierMonsters[t], new[] { OldTiers[t], Tiers0436[t] }.Where(x => x != null).ToArray());
+                NewDefault(TierMonsters[t], new[] { OldTiers[t], Tiers0436[t], Tiers0444[t] }.Where(x => x != null).ToArray());
             }
 
             const string B = "Bodies";

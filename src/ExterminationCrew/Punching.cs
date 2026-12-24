@@ -382,7 +382,10 @@ namespace ExterminationCrew
                 nextRight = !nextRight;
                 Swing(p, right);
                 SendSwing((int)p.playerClientId, right ? SwingRight : SwingLeft);
-                Ticker.Run(Land(p, Mathf.Min(0.12f, Seconds * 0.3f)));
+                // 0.4.45: the hit lands when the fist is at full reach (PunchAnimation.Reach of the punch time), whatever the punch
+                // time; 0.4.40 capped it at 0.12 s, so a slower punch hit before its fist was out. Other players get the swing and
+                // then the hit through the host, each with the same delay, so on their screens too the thud comes at full reach.
+                Ticker.Run(Land(p, Seconds * PunchAnimation.Reach));
             }
             catch (Exception e) { Plugin.Log.LogWarning("Punch failed: " + (e.InnerException ?? e).Message); }
         }
@@ -417,13 +420,26 @@ namespace ExterminationCrew
             RoundManager.Instance?.PlayAudibleNoise(me.transform.position, 10f, 0.5f, 0, me.isInElevator && StartOfRound.Instance.hangarDoorsClosed, 0);
         }
 
-        /// <summary>The hit, on the puncher's game. True if something (a monster, a player or a wall) was struck.</summary>
+        /// <summary>The hit, on the puncher's game. True if something (a monster, a player, a web or a wall) was struck.
+        /// 0.4.45 (the owner, 2026-12-23: "it needs to be able to break spiderwebs"; "our punching replacement for lethal hands ...
+        /// also needs to be able to damage the snare flea", "including when the snare flea is on your face"):
+        /// - a Snare Flea on your own face is hit by any punch (you punch it off, as a friend's shovel would). The cast starts at your
+        ///   eyes, inside the flea, and a cast doesn't find what it starts inside, so this is checked first, by hand;
+        /// - a bunker spider's web in reach breaks the way a shovel breaks it (its own Hit), and the punch goes on to what's behind;
+        /// - a monster in reach comes before a player: a punch at a flea on a friend's head hits the flea, not the friend;
+        /// - when the cast found no monster, a Snare Flea overlapping the punch's reach (on the ceiling right above, or its body
+        ///   around the camera) is still hit. Modpack Harmonizer's flea hitbox (six capsules along its body) is an
+        ///   EnemyAICollisionDetect, so all of these find it as well as the game's own box.</summary>
         static bool Cast(PlayerControllerB me)
         {
             var cam = me.gameplayCamera.transform;
+            var own = FleaOnFace(me);
+            if (own != null) { HitMonster(me, own, cam.forward); return true; }
+
             var hits = Physics.SphereCastAll(cam.position, 0.8f, cam.forward, 1.5f, ShovelMask, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-            bool wall = false;
+            bool wall = false, web = false;
+            PlayerControllerB friend = null;
             foreach (var h in hits)
             {
                 var t = h.transform;
@@ -432,25 +448,82 @@ namespace ExterminationCrew
                 if ((layer == 8 || layer == 11) && !h.collider.isTrigger) { wall = true; continue; }
                 if (!t.TryGetComponent<IHittable>(out var target)) continue;
                 if (h.point != Vector3.zero && Physics.Linecast(cam.position, h.point, out _, StartOfRound.Instance.collidersAndRoomMaskAndDefault, QueryTriggerInteraction.Ignore)) continue;
+                if (target is SandSpiderWebTrap w)
+                {
+                    try { w.Hit(1, cam.forward, me, true, -1); web = true; } catch (Exception e) { Plugin.Log.LogWarning("Punch, web: " + e.Message); }
+                    continue;
+                }
                 if (target is EnemyAICollisionDetect d)
                 {
-                    var ai = d.mainScript;
-                    if (ai == null || ai.isEnemyDead) continue;
-                    if (ai is CentipedeAI c && c.clingingToPlayer == me || ai is FlowerSnakeEnemy f && f.clingingToPlayer == me) continue;   // the one on your head
-                    int dmg = WholeDamage(ai);
-                    float stun = StunSeconds, knock = KnockMetres;
-                    if (stun > 0f || knock > 0f) SendEffect(ai, (int)me.playerClientId, stun, knock, cam.forward);
-                    ai.HitEnemyOnLocalClient(dmg, cam.forward, me, true, -1);
+                    if (!CanHit(me, d.mainScript)) continue;
+                    HitMonster(me, d.mainScript, cam.forward);
                     return true;
                 }
-                if (target is PlayerControllerB pl)
+                if (target is PlayerControllerB pl && friend == null)
                 {
                     if (pl == me || pl.isPlayerDead || !pl.isPlayerControlled || !pl.AllowPlayerDeath()) continue;
-                    pl.DamagePlayerFromOtherClientServerRpc(PlayerDamage, cam.forward, (int)me.playerClientId);
-                    return true;
+                    friend = pl;   // hit only if no monster is in reach
                 }
             }
-            return wall;
+            var flea = FleaInReach(me, cam);
+            if (flea != null) { HitMonster(me, flea, cam.forward); return true; }
+            if (friend != null)
+            {
+                friend.DamagePlayerFromOtherClientServerRpc(PlayerDamage, cam.forward, (int)me.playerClientId);
+                return true;
+            }
+            return wall || web;
+        }
+
+        static bool CanHit(PlayerControllerB me, EnemyAI ai)
+        {
+            if (ai == null || ai.isEnemyDead) return false;
+            if (ai is FlowerSnakeEnemy f && f.clingingToPlayer == me) return false;   // the tulip snake carrying you stays (it's harmless)
+            // as the shovel: not through the closed ship doors
+            if (StartOfRound.Instance != null && StartOfRound.Instance.hangarDoorsClosed && ai.isInsidePlayerShip != me.isInHangarShipRoom) return false;
+            return true;
+        }
+
+        static void HitMonster(PlayerControllerB me, EnemyAI ai, Vector3 dir)
+        {
+            int dmg = WholeDamage(ai);
+            float stun = StunSeconds, knock = KnockMetres;
+            if (stun > 0f || knock > 0f) SendEffect(ai, (int)me.playerClientId, stun, knock, dir);
+            ai.HitEnemyOnLocalClient(dmg, dir, me, true, -1);
+        }
+
+        /// <summary>The Snare Flea clinging to this player's head, if any.</summary>
+        static CentipedeAI FleaOnFace(PlayerControllerB me)
+        {
+            var all = RoundManager.Instance?.SpawnedEnemies;
+            if (all == null) return null;
+            foreach (var e in all)
+                if (e is CentipedeAI c && !c.isEnemyDead && c.clingingToPlayer == me) return c;
+            return null;
+        }
+
+        static readonly Collider[] overlap = new Collider[32];
+
+        /// <summary>A Snare Flea whose hitbox overlaps the punch's reach (a cast misses what it starts inside), in sight, nearest first.</summary>
+        static CentipedeAI FleaInReach(PlayerControllerB me, Transform cam)
+        {
+            int n = Physics.OverlapCapsuleNonAlloc(cam.position, cam.position + cam.forward * 1.5f, 0.8f, overlap, ShovelMask, QueryTriggerInteraction.Collide);
+            CentipedeAI best = null;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var col = overlap[i];
+                if (col == null) continue;
+                // a cast reports a collider's Rigidbody (Modpack Harmonizer's capsules sit under theirs), an overlap the collider itself
+                var owner = col.attachedRigidbody != null ? col.attachedRigidbody.transform : col.transform;
+                if (!owner.TryGetComponent<EnemyAICollisionDetect>(out var d) && !col.TryGetComponent(out d)) continue;
+                if (!(d.mainScript is CentipedeAI c) || !CanHit(me, c)) continue;
+                var p = col.ClosestPoint(cam.position);
+                float dist = (p - cam.position).sqrMagnitude;
+                if (dist > 0.0025f && Physics.Linecast(cam.position, p, out _, StartOfRound.Instance.collidersAndRoomMaskAndDefault, QueryTriggerInteraction.Ignore)) continue;
+                if (dist < bestD) { bestD = dist; best = c; }
+            }
+            return best;
         }
 
         /// <summary>The game's own shovel hit sounds (taken from the Shovel item at run time; nothing shipped).</summary>

@@ -19,7 +19,7 @@ to the Company.
   silver bars by dropship the next time you land at the Company (Silver Bars, installed with this mod), a few drops if it's big, with a
   message when it's all here. Minus moons (A-, D-) spawn half the dangerous monsters: easier to clear, smaller reward. It's saved with your game.
 - **Your own fists.** An empty hand and a left click punches monsters (and players): a left jab and a right cross from a boxing guard, our own animation. Lethal Hands is no longer needed; if it's
-  still installed, its punch is used instead, never both.
+  still installed, its punch is used instead, never both. Punches break spider webs and hit a Snare Flea anywhere, even one on your own face.
 - **Hunter's gear.** Use a **Witchstone** and every monster on your side of the walls glows through walls for a while (it
   recharges at the ship's charger). Release a bottle of **Pheromones** and monsters that aren't chasing anyone come to it for the rest
   of the day. Both are gear: researched with Company R&D and then sold in its store, or bought in the store, or turned off, one

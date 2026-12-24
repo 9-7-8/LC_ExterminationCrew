@@ -22,10 +22,38 @@ namespace ExterminationCrew
             if (item == null) { Plugin.Log.LogWarning($"No item from tier {itemTier}'s list ({Plugin.TierItems[itemTier].Value}) exists in this game: {t.Name} dropped nothing"); return; }
             int lo = Plugin.TierMin[tier].Value, hi = Mathf.Max(lo, Plugin.TierMax[tier].Value);
             int value = harmless ? Bodies.HarmlessValue(Plugin.HarmlessDropValues.Value) : Random.Range(lo, hi + 1);
-            var g = Spawn(item, Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f), RoundManager.Instance.spawnedScrapContainer, Inside(t.At), value, true);
-            if (g != null) Plugin.Log.LogInfo($"{t.Name} (tier {tier}{(harmless && tier != 0 ? ", harmless: tier 0's items" : "")}) dropped {item.itemName} worth {value}");
-            if (g != null) DropWeight.Dropped(g, t.Ai != null ? t.Ai.enemyType : null);   // 0.4.31: body-share weight
-            Api.RaiseDropped(t.Ai, g);
+            var ai = t.Ai;
+            var type = ai != null ? ai.enemyType : null;
+            var at = Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f);
+            bool inside = Inside(t.At);
+            string line = $"{t.Name} (tier {tier}{(harmless && tier != 0 ? ", harmless: tier 0's items" : "")}) dropped {item.itemName} worth {value}";
+            // 0.4.45 (queue section 2, the Virox stress test 2026-12-17: 30 drones dying in one frame gave one 183 ms frame): drops come
+            // out at most one a frame, in kill order; a lone kill drops at once, as before
+            if (queued == 0 && lastDropFrame != Time.frameCount) Make(ai, type, item, at, inside, value, line);
+            else Ticker.Run(Later(ai, type, item, at, inside, value, line));
+        }
+
+        static int lastDropFrame = -1, queued, burst, burstStart;
+
+        static System.Collections.IEnumerator Later(EnemyAI ai, EnemyType type, Item item, Vector3 at, bool inside, int value, string line)
+        {
+            queued++;
+            if (queued == 1) { burst = 1; burstStart = Time.frameCount; }
+            yield return null;
+            while (lastDropFrame == Time.frameCount) yield return null;
+            queued--; burst++;
+            if (queued == 0) Plugin.Log.LogInfo($"Drops: {burst} came out one a frame over {Time.frameCount - burstStart + 1} frames");
+            if (StartOfRound.Instance == null || RoundManager.Instance == null || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) yield break;
+            Make(ai, type, item, at, inside, value, line);
+        }
+
+        static void Make(EnemyAI ai, EnemyType type, Item item, Vector3 at, bool inside, int value, string line)
+        {
+            lastDropFrame = Time.frameCount;
+            var g = Spawn(item, at, RoundManager.Instance.spawnedScrapContainer, inside, value, true);
+            if (g != null) Plugin.Log.LogInfo(line);
+            if (g != null) DropWeight.Dropped(g, type);   // 0.4.31: body-share weight
+            Api.RaiseDropped(ai, g);
         }
 
         /// <summary>Is a spot inside the facility? Whichever kind of the moon's AI nodes is nearest (a monster's own

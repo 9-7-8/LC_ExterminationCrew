@@ -21,7 +21,9 @@ namespace ExterminationCrew
     /// since our last frame is put back first, so nothing adds up. No allocations per frame.</summary>
     internal static class PunchAnimation
     {
-        const float BlendIn = 0.08f, BlendOut = 0.15f, Linger = 0.2f, Reach = 0.3f, Hold = 0.45f;
+        const float BlendIn = 0.08f, BlendOut = 0.15f, Linger = 0.2f, Hold = 0.45f;
+        /// <summary>The share of the punch time at which the fist is at full reach: the hit lands then (Punching.Land, 0.4.45).</summary>
+        internal const float Reach = 0.3f;
         const float JabTwist = 9f, CrossTwist = 22f, ShoulderRoll = 12f, FistTurn = 60f, FirstPersonLift = 0.3f;
         static readonly string[] Names = { "spine.002", "spine.003", "shoulder.L", "shoulder.R", "arm.L_upper", "arm.R_upper", "arm.L_lower", "arm.R_lower", "hand.L", "hand.R" };
         const int Spine2 = 0, Spine3 = 1, ShoulderL = 2, ShoulderR = 3, UpperL = 4, UpperR = 5, LowerL = 6, LowerR = 7, HandL = 8, HandR = 9;
