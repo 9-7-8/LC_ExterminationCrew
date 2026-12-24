@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.46
+- **Fists match a shovel at the start** (the owner, 2026-12-23: "punches should be equal to a shovel at the beginning of the game"). `Punching/PunchDamage` is now 0.5 (was 0.25): half a shovel hit every 0.39 s, half a shovel's 0.78 s swing, is exactly an un-upgraded shovel's damage a second (1.28 a second to a monster; 25.6 to a player, 10 a punch). The game counts damage in whole points, so a monster takes 1 every second punch; the half carries over. A settings file still on the old 0.25 moves to 0.5 once; a value you chose stays. Research (Knuckle Dusters, Quick Hands) works as before.
+- **Every punch that lands shows it**: a punch that only adds half a point still gives the hit marker and tick (no damage line), and the monster still gets the game's hit (a Snare Flea shrieks and lets go or runs, as before).
+
 ## 0.4.45
 - **Punches land at full reach** (the owner, 2026-12-23: "the punch hits after the animation ends"). The hit comes when the fist is fully out (30% of the punch time, the moment the jab or cross reaches full length), whatever the punch time; before, it was capped at 0.12 s, apart from the animation. Other players get the swing and the hit through the host with the same delay, so on their screens too the thud comes at full reach.
 - **Punches break spider webs** ("it needs to be able to break spiderwebs"): a bunker spider's web in reach breaks the way a shovel breaks it, and the punch goes on to what's behind it.

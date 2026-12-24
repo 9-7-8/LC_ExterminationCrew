@@ -535,7 +535,7 @@ namespace ExterminationCrew
                     yield break;
                 }
                 Fact($"base: {Punching.EnemyDamage:0.00} a hit, {Punching.Seconds:0.00} s between punches, {Punching.PlayerDamage} to a player");
-                Check(Mathf.Abs(Punching.EnemyDamage - 0.25f) < 0.001f && Mathf.Abs(Punching.Seconds - 0.39f) < 0.01f, "base punch: a quarter of a shovel, half its swing", $"{Punching.EnemyDamage}, {Punching.Seconds}");
+                Check(Mathf.Abs(Punching.EnemyDamage - 0.5f) < 0.001f && Mathf.Abs(Punching.Seconds - 0.39f) < 0.01f, "base punch: half a shovel, half its swing (a shovel's damage a second)", $"{Punching.EnemyDamage}, {Punching.Seconds}");
                 // (0) a plain force-1 hit (a shovel's), not a punch: how many times does the game's own HitEnemy run, and what's left?
                 {
                     var b0 = Spawn("HoarderBugAI", 3f);
@@ -606,7 +606,7 @@ namespace ExterminationCrew
                 set.Invoke(null, new object[] { Punching.DamageId, 1 }); set.Invoke(null, new object[] { Punching.SpeedId, 1 });
                 yield return new WaitForSeconds(1f);
                 Fact($"Knuckle Dusters 1, Quick Hands 1: {Punching.EnemyDamage:0.00} a hit, {Punching.Seconds:0.000} s");
-                Check(Mathf.Abs(Punching.EnemyDamage - 0.5f) < 0.001f && Mathf.Abs(Punching.Seconds - 0.39f * 0.8f) < 0.01f, "Knuckle Dusters 1 doubles damage, Quick Hands 1 x0.8 time", "");
+                Check(Mathf.Abs(Punching.EnemyDamage - 1f) < 0.001f && Mathf.Abs(Punching.Seconds - 0.39f * 0.8f) < 0.01f, "Knuckle Dusters 1 doubles damage, Quick Hands 1 x0.8 time", "");
                 int hp2 = bug.enemyHP;
                 for (int i = 0; i < 2 && !bug.isEnemyDead; i++) { bug.HitEnemyOnLocalClient(-22, Me.transform.forward, Me, false, -1); yield return new WaitForSeconds(0.2f); }
                 Check(!bug.isEnemyDead && bug.enemyHP == hp2 - 1, "two punch hits at Knuckle Dusters 1 take 1 health", $"{hp2} -> {bug.enemyHP}");
@@ -643,7 +643,7 @@ namespace ExterminationCrew
                 }
                 foreach (var id in ids) set.Invoke(null, new object[] { id, 0 });
                 yield return new WaitForSeconds(1f);
-                Check(Mathf.Abs(Punching.EnemyDamage - 0.25f) < 0.001f, "levels back to 0: base damage again", $"{Punching.EnemyDamage}");
+                Check(Mathf.Abs(Punching.EnemyDamage - 0.5f) < 0.001f, "levels back to 0: base damage again", $"{Punching.EnemyDamage}");
                 Fact("punchtest done");
             }
 

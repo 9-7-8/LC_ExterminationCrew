@@ -26,7 +26,9 @@ namespace ExterminationCrew
     /// - A punch hit is turned into whole damage here, on the puncher's game, before Lethal Hands sees it, and then goes through
     ///   the game's normal hit (so Extermination Crew's monster health, hit markers and kill credit count punches like any
     ///   weapon). Fractions carry over between punches on the same monster, as in Lethal Hands.
-    /// - Base: 25% of a shovel's damage (0.25 a hit; 5 to a player) every 0.39 s (half the shovel's 0.78 s swing).
+    /// - Base: half a shovel's damage (0.5 a hit; 10 to a player) every 0.39 s (half the shovel's 0.78 s swing), so the same damage
+    ///   a second as an un-upgraded shovel (the owner, 2026-12-23: "punches should be equal to a shovel at the beginning of the
+    ///   game"; replaces 2026-12-12's "25% the damage of a shovel"). A punch that adds only a fraction still shows a hit marker.
     /// - Company R&amp;D research, crew-wide, no cap (Claude's reading of "the meta": Company R&amp;D's own shovel curves):
     ///   Knuckle Dusters (damage: each level adds the base again, as the shovel's "hits Nx as hard"), Quick Hands (time between
     ///   punches x0.8 a level, as the shovel's swing), Stunning Blows (a hit stuns for 0.5 s a level) and Heavy Hitter (a hit
@@ -59,9 +61,17 @@ namespace ExterminationCrew
             const string S = "Punching";
             EmptyHand = c.Bind(S, "EmptyHandPunch", true,
                 "An empty hand and a left click punches. Extermination Crew's own fists since 0.4.40 (Lethal Hands isn't needed); with Lethal Hands installed its punch is used instead, without squaring up first (J still squares up as before), and never both. Your own setting.");
-            DamageShare = c.Bind(S, "PunchDamage", 0.25f, new ConfigDescription(
-                "A punch's damage as a share of a shovel's (0.25 = a quarter: 1 damage every 4 punches to a monster, 5 to a player). Research adds the same again each level.",
+            DamageShare = c.Bind(S, "PunchDamage", 0.5f, new ConfigDescription(
+                "A punch's damage as a share of a shovel hit. 0.5 (since 0.4.46) with the 0.5 PunchTime = the same damage a second as an un-upgraded shovel: 1 damage every 2 punches to a monster (every punch still lands and shows a hit marker), 10 to a player. Research adds the same again each level.",
                 new AcceptableValueRange<float>(0.05f, 2f)));
+            // 0.4.46 (the owner, 2026-12-23: "punches should be equal to a shovel at the beginning of the game"): a settings file
+            // still holding the old 0.25 default moves to 0.5 once; a value someone chose stays
+            var ver = c.Bind(S, "SettingsVersion", 0, "Internal, don't change: which default changes this file has had.");
+            if (ver.Value < 1)
+            {
+                if (Mathf.Abs(DamageShare.Value - 0.25f) < 0.0001f) DamageShare.Value = 0.5f;
+                ver.Value = 1;
+            }
             Look = c.Bind(S, "Animation", PunchLook.Own,
                 "How our own fists look (without Lethal Hands): Own = Extermination Crew's guard, left jab and right cross, made in code, on your first-person arms and on your body for everyone; VanillaThrow = the game's throwing motion (0.4.40); None = no arm movement. Each player's own setting decides how punches look on their screen.");
             SpeedShare = c.Bind(S, "PunchTime", 0.5f, new ConfigDescription(
@@ -258,6 +268,7 @@ namespace ExterminationCrew
                 // own quarter damage as well (double damage, found in the game test 2026-12-12): clear its marker so it lets the hit be
                 force = 0;
                 __instance.HitEnemyOnLocalClient(dmg, hitDirection, playerWhoHit, playHitSFX, hitID);
+                if (dmg <= 0) HitMarkers.Glance(__instance, playerWhoHit);
                 return false;
             }
             catch (Exception e) { Plugin.Log.LogWarning("Punch: " + e.Message); return true; }
@@ -490,6 +501,7 @@ namespace ExterminationCrew
             float stun = StunSeconds, knock = KnockMetres;
             if (stun > 0f || knock > 0f) SendEffect(ai, (int)me.playerClientId, stun, knock, dir);
             ai.HitEnemyOnLocalClient(dmg, dir, me, true, -1);
+            if (dmg <= 0) HitMarkers.Glance(ai, me);   // 0.4.46: a punch that only adds a fraction still shows it landed
         }
 
         /// <summary>The Snare Flea clinging to this player's head, if any.</summary>

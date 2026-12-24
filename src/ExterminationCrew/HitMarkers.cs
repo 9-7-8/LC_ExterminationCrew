@@ -78,6 +78,21 @@ namespace ExterminationCrew
             catch (Exception e) { Plugin.Log.LogWarning("Hit marker failed: " + e.Message); }
         }
 
+        /// <summary>0.4.46: a punch that landed but only added a fraction of a damage point (it carries to the next punch): the
+        /// marker and tick still show, no damage line.</summary>
+        internal static void Glance(EnemyAI ai, PlayerControllerB playerWhoHit)
+        {
+            try
+            {
+                if (!AnyOn || ai == null || ai.isEnemyDead) return;
+                var me = GameNetworkManager.Instance?.localPlayerController;
+                if (me == null || playerWhoHit != me) return;
+                View.Get().Mark(false);
+                if (Sound.Value) Tick(false);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Hit marker failed: " + e.Message); }
+        }
+
         /// <summary>Host, from Killable.Take: tells the hitter how much health is left.</summary>
         internal static void HitBack(EnemyAI ai, int force, int by, float left)
         {
