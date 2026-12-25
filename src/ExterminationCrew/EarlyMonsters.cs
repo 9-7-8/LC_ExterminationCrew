@@ -20,6 +20,7 @@ namespace ExterminationCrew
     {
         static List<string> Names() => (Plugin.EarlyMonsterNames.Value ?? "").Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
 
+        // Patched last because the game (and Spawning.cs) has just booked this hour's vents: the early monsters go into vents still free.
         [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour)), HarmonyPostfix, HarmonyPriority(Priority.Last)]
         static void AfterPlot(RoundManager __instance)
         {
@@ -122,7 +123,7 @@ namespace ExterminationCrew
             type.numberSpawned++;
             type.hasSpawnedAtLeastOne = true;
             rm.enemySpawnTimes.Add(time);
-            Variety.Note(Variety.Group.Inside, type);   // 0.4.44: an inside pick like the game's
+            Variety.Note(Variety.Group.Inside, type);   // an inside pick like the game's
             return true;
         }
     }

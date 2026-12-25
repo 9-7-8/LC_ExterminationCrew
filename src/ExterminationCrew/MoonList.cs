@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using HarmonyLib;
 
@@ -11,15 +10,15 @@ namespace ExterminationCrew
     /// <summary>The terminal's moons page by danger letter (the owner's words 2026-12-13: "Moons should be explicitly sorted by score by
     /// default, with explicit headings", "Plus or minus don't get their own tier", and "EC needs to work alongside lll and play nice. Our new
     /// moon list is just the new default view, but the sorting and filtering options from lll should stay functional").
-    /// Groups, easiest first: D, C, B, A, S, SS, SSS by the letter the moon shows (no + or -; below D there is nothing since 0.4.16; a moon
+    /// Groups, easiest first: D, C, B, A, S, SS, SSS by the letter the moon shows (no + or -; below D there is nothing; a moon
     /// with no monsters and no letter, or one below D, is listed under D), each under a heading line, only the non-empty ones, moons in a group by scrap for the day; the Company
     /// stays first, on its own: the page's own Company line (its "Buying at" text), a blank line, then the first heading; it's never in a tier group
-    /// (0.4.17, her words: "The company moon should always just be on its own at the top of the list"). Only the listing text changes: routing words, prices, weather, hidden moons are untouched.
+    /// (her words: "The company moon should always just be on its own at the top of the list"). Only the listing text changes: routing words, prices, weather, hidden moons are untouched.
     /// With LethalLevelLoader: a postfix on its TerminalManager.GetMoonCatalogDisplayListings replaces its listing only while its SORT and
     /// FILTER are both NONE (its default); "sort price", "filter weather" and the rest show LethalLevelLoader's own list, and "sort none"
     /// comes back here. Without it: a prefix on Terminal.TextPostProcess writes the vanilla moons page in this order, with the weather the
     /// game would put there.
-    /// Last (0.4.21): a mod can throw that page away and write its own. DawnLib 0.9.27 does (a MonoMod hook on Terminal.TextPostProcess,
+    /// Last: a mod can throw that page away and write its own. DawnLib 0.9.27 does (a MonoMod hook on Terminal.TextPostProcess,
     /// DynamicMoonCatalogue, rebuilds the whole moons page from its own moon list whenever the node is the moons page, so LethalLevelLoader's
     /// catalogue, its sort footer and our headings never reach the screen; seen in the D24 pack's --ec-moons-test). So a postfix on
     /// Terminal.LoadNewNode, after every other mod, looks at what is on the screen: if it is the moons page with no tier headings (and
@@ -36,16 +35,19 @@ namespace ExterminationCrew
             lllTerminal = TypeFinder.Find("LethalLevelLoader.TerminalManager");
             lllSettings = TypeFinder.Find("LethalLevelLoader.Settings");
             var m = lllTerminal != null ? AccessTools.Method(lllTerminal, "GetMoonCatalogDisplayListings") : null;
+            // Patched last because another mod can write its own moons page after everything else: what is on the screen is sorted.
             harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.LoadNewNode)), postfix: new HarmonyMethod(typeof(MoonList), nameof(OnScreen)) { priority = Priority.Last });
             if (TypeFinder.Find("Dawn.MoonRegistrationHandler") != null)
                 Plugin.Log.LogInfo("Moons page: DawnLib writes its own moons page (over LethalLevelLoader's); its moon lines are put under the tier headings after it.");
             if (m != null && lllSettings != null)
             {
+                // Patched because LethalLevelLoader builds its moon catalogue text here.
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(MoonList), nameof(LllPostfix)) { priority = Priority.Low });
                 Plugin.Log.LogInfo("Moons page: LethalLevelLoader's catalogue is listed by danger letter while its sort and filter are NONE (Terminal/MoonListByTier).");
                 return;
             }
             lllTerminal = null;
+            // Patched (without LethalLevelLoader) because the game fills in the moons page's text here.
             harmony.Patch(AccessTools.Method(typeof(Terminal), nameof(Terminal.TextPostProcess)), prefix: new HarmonyMethod(typeof(MoonList), nameof(VanillaPrefix)));
         }
 
@@ -103,7 +105,7 @@ namespace ExterminationCrew
                 if (!l.StartsWith("* ")) continue;
                 string rest = l.Substring(2);
                 var hit = (level: Match(rest, levels), name: "");
-                bool isCompany = rest.StartsWith("The Company", StringComparison.OrdinalIgnoreCase) || ((object)hit.level != null && (hit.level.levelID == 3 || hit.level.sceneName == "CompanyBuilding"));
+                bool isCompany = rest.StartsWith("The Company", StringComparison.OrdinalIgnoreCase) || ((object)hit.level != null && (hit.level.levelID == 3 || hit.level.sceneName == Reward.CompanyScene));
                 if (isCompany) { if (company < 0) company = i; }
                 else if ((object)hit.level != null) moons.Add((hit.level, l));
                 else { unknownAt.Add(i); unknown.Add(l); }
@@ -125,7 +127,7 @@ namespace ExterminationCrew
             return sb.ToString();
         }
 
-        /// <summary>A moon name for matching (0.4.23): letters only, lower case, so "Outpost 31", "Asteroid-13" and "Secret Labs" match
+        /// <summary>A moon name for matching: letters only, lower case, so "Outpost 31", "Asteroid-13" and "Secret Labs" match
         /// DawnLib's short names "Outpost", "Asteroid" and "SecretLabs" (digits, number suffixes, spaces, dashes and case don't count).</summary>
         internal static string Key(string name) => new string((name ?? "").Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
 
@@ -149,7 +151,7 @@ namespace ExterminationCrew
             return null;
         }
 
-        /// <summary>The headings, easiest first. A moon goes under the letter it shows, without + or -. Since 0.4.16 no moon is below D
+        /// <summary>The headings, easiest first. A moon goes under the letter it shows, without + or -. No moon is below D
         /// (fighting moons below D are D-), so there are no E or F headings.</summary>
         internal static readonly string[] Order = { "D", "C", "B", "A", "S", "SS", "SSS" };
 
@@ -179,9 +181,7 @@ namespace ExterminationCrew
             if (!On || __result == null) return;
             try
             {
-                string sort = AccessTools.Field(lllSettings, "levelPreviewSortType")?.GetValue(null)?.ToString();
-                string filter = AccessTools.Field(lllSettings, "levelPreviewFilterType")?.GetValue(null)?.ToString();
-                if (sort != "None" || filter != "None") return;   // a player's sort or filter: LethalLevelLoader's own list
+                if (!Unsorted()) return;   // a player's sort or filter: LethalLevelLoader's own list
                 var page = AccessTools.Property(lllTerminal, "currentMoonsCataloguePage")?.GetValue(null);
                 if (!(AccessTools.Property(page?.GetType(), "ExtendedLevels")?.GetValue(page) is IEnumerable levels)) return;
                 var preview = AccessTools.Method(lllTerminal, "GetExtendedLevelPreviewInfo");
@@ -195,7 +195,7 @@ namespace ExterminationCrew
                     string name = AccessTools.Property(t, "NumberlessPlanetName")?.GetValue(ext) as string;
                     if (sel == null || name == null) return;   // not the LethalLevelLoader this was written for: leave its page alone
                     string info = preview?.Invoke(null, new[] { ext }) as string ?? "";
-                    if (sel.levelID == 3 || sel.sceneName == "CompanyBuilding") continue;   // the Company is on its own above the tiers (the page's header line)
+                    if (sel.levelID == 3 || sel.sceneName == Reward.CompanyScene) continue;   // the Company is on its own above the tiers (the page's header line)
                     moons.Add((sel, "* " + name + " " + info));
                 }
                 if (moons.Count == 0) return;
@@ -221,7 +221,7 @@ namespace ExterminationCrew
                 var moons = new List<(SelectableLevel, string)>();
                 foreach (var l in list)
                 {
-                    if (l == null || l.levelID == 3 || l.sceneName == "CompanyBuilding") continue;   // the Company stays in the header, on its own
+                    if (l == null || l.levelID == 3 || l.sceneName == Reward.CompanyScene) continue;   // the Company stays in the header, on its own
                     string weather = GameNetworkManager.Instance != null && GameNetworkManager.Instance.isDemo && l.lockedForDemo ? "(Locked)"
                         : l.currentWeather != LevelWeatherType.None ? "(" + l.currentWeather + ")" : "";
                     moons.Add((l, "* " + Danger.Bare(l.PlanetName) + " " + weather));

@@ -13,7 +13,7 @@ namespace ExterminationCrew
     /// (<see cref="PlayerControllerB"/>'s Damage…/Kill… methods) or sets off an explosion. It looks in the monster's
     /// class, the classes it inherits from up to <see cref="EnemyAI"/>, their nested classes (coroutines, lambdas), and
     /// for a modded monster the helper methods it calls in its own mod, two calls deep.
-    /// The verdicts are kept in BepInEx/cache/ExterminationCrew-harm.txt (0.4.34): reading 160 monsters' code took about 10 s of the
+    /// The verdicts are kept in BepInEx/cache/ExterminationCrew-harm.txt: reading 160 monsters' code took about 10 s of the
     /// freeze while hosting, every session. A verdict is used again only for the very same builds of the monster's mod, the mods its
     /// class inherits from, the game and this mod.</summary>
     internal static class Harm

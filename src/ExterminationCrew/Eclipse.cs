@@ -9,7 +9,7 @@ using UnityEngine.AI;
 
 namespace ExterminationCrew
 {
-    /// <summary>Eclipsed moons: every monster of the day is out at landing (0.4.26). Her words (2026-12-18): "can we have extermination
+    /// <summary>Eclipsed moons: every monster of the day is out at landing. Her words (2026-12-18): "can we have extermination
     /// crew change it so for eclipsed, it also means EVERY monster that will ever spawn, is already spawned when you land? batch it over a
     /// few frames".
     /// Host only. As the level is handed to the players (RoundManager.RefreshEnemiesList, in FinishGeneratingNewLevelClientRpc, the moment
@@ -48,6 +48,7 @@ namespace ExterminationCrew
                 new AcceptableValueRange<int>(1, 20)));
         }
 
+        // Patched because a new day begins here: yesterday's pass is forgotten.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.LoadNewLevel))]
         static void NewDay() { DoneToday = false; Running = false; }
 

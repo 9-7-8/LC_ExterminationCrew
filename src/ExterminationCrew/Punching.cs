@@ -64,7 +64,7 @@ namespace ExterminationCrew
             DamageShare = c.Bind(S, "PunchDamage", 0.5f, new ConfigDescription(
                 "A punch's damage as a share of a shovel hit. 0.5 (since 0.4.46) with the 0.5 PunchTime = the same damage a second as an un-upgraded shovel: 1 damage every 2 punches to a monster (every punch still lands and shows a hit marker), 10 to a player. Research adds the same again each level.",
                 new AcceptableValueRange<float>(0.05f, 2f)));
-            // 0.4.46 (the owner, 2026-12-23: "punches should be equal to a shovel at the beginning of the game"): a settings file
+            // (the owner, 2026-12-23: "punches should be equal to a shovel at the beginning of the game"): a settings file
             // still holding the old 0.25 default moves to 0.5 once; a value someone chose stays
             var ver = c.Bind(S, "SettingsVersion", 0, "Internal, don't change: which default changes this file has had.");
             if (ver.Value < 1)
@@ -85,14 +85,14 @@ namespace ExterminationCrew
 
         internal static void Start(Harmony harmony)
         {
-            // 0.4.40: the stun/knockback messages and the swing message, with or without Lethal Hands
+            // the stun/knockback messages and the swing message, with or without Lethal Hands
             harmony.Patch(AccessTools.Method(typeof(StartOfRound), "Start"), postfix: new HarmonyMethod(typeof(Punching), nameof(Hook)));
             harmony.Patch(AccessTools.Method(typeof(StartOfRound), "OnDestroy"), prefix: new HarmonyMethod(typeof(Punching), nameof(Unhook)));
             if (Chainloader.PluginInfos.TryGetValue(CrdGuid, out var crd) && crd.Instance != null) Research(crd);
             if (!Chainloader.PluginInfos.TryGetValue(HandsGuid, out var info) || info.Instance == null)
             {
-                Own = true;   // 0.4.40 (the owner, 2026-12-23): our own fists, so Lethal Hands can leave the pack
-                try { PunchAnimation.Start(harmony); }   // 0.4.41: our own punch animation
+                Own = true;   // The owner, 2026-12-23: our own fists, so Lethal Hands can leave the pack
+                try { PunchAnimation.Start(harmony); }   // our own punch animation
                 catch (Exception e) { Plugin.Log.LogWarning("Punch animation off: " + e.Message); }
                 Plugin.Log.LogInfo($"Punching: Extermination Crew's own fists (Lethal Hands isn't installed){(crdLevel != null ? ", with Company R&D research" : "")}");
                 return;
@@ -118,6 +118,7 @@ namespace ExterminationCrew
                 }
                 playAnim = TypeFinder.Find("EmotesAPI.CustomEmotesAPI")?.GetMethod("PlayAnimation", new[] { typeof(string), typeof(int) });
 
+                // Patched first, before Lethal Hands, because its punch reaches a monster through here: the punch's damage is ours.
                 harmony.Patch(AccessTools.Method(typeof(EnemyAI), nameof(EnemyAI.HitEnemyOnLocalClient)),
                     prefix: new HarmonyMethod(typeof(Punching), nameof(PunchHit)) { priority = Priority.First, before = new[] { HandsGuid } });
                 Hands = true;
@@ -128,7 +129,7 @@ namespace ExterminationCrew
             Plugin.Log.LogInfo($"Punching: Lethal Hands is installed, so its punch is used (Extermination Crew's own fists are off){(crdLevel != null ? ", with Company R&D research" : "")}");
         }
 
-        /// <summary>0.4.40: Extermination Crew's own fists (no Lethal Hands).</summary>
+        /// <summary>Extermination Crew's own fists (no Lethal Hands).</summary>
         internal static bool Own { get; private set; }
 
         // ---------- Company R&D: four projects with levels, no cap ----------
@@ -251,7 +252,7 @@ namespace ExterminationCrew
                 if (inst != null && !(bool)fSquared.GetValue(inst) && fCoroutine.GetValue(inst) == null)
                     playAnim?.Invoke(null, new object[] { "none", -2 });
             }
-            catch { }
+            catch { /* Lethal Hands' fields or the emote library changed: the stance is left as it is */ }
         }
 
         // ---------- a punch lands, on the puncher's game: whole damage, then the game's normal hit ----------
@@ -367,8 +368,8 @@ namespace ExterminationCrew
             NetworkManager.Singleton?.CustomMessagingManager?.UnregisterNamedMessageHandler(SwingMsg);
         }
 
-        // ---------- 0.4.40: our own fists (only without Lethal Hands) ----------
-        // A left click with an empty hand: a left jab or a right cross, in turn (PunchAnimation, 0.4.41; `Punching/Animation`),
+        // ---------- our own fists (only without Lethal Hands) ----------
+        // A left click with an empty hand: a left jab or a right cross, in turn (PunchAnimation; `Punching/Animation`),
         // played on every screen, and a moment later a sphere is cast from the eyes the way a shovel's swing is (0.8 m wide, 1.5 m
         // long, the shovel's layers). The first monster or player in it that no wall hides is hit: a monster takes the punch's
         // damage through the game's normal hit (fractions carry over, as before), a player takes PlayerDamage. A hit or a wall plays
@@ -393,8 +394,8 @@ namespace ExterminationCrew
                 nextRight = !nextRight;
                 Swing(p, right);
                 SendSwing((int)p.playerClientId, right ? SwingRight : SwingLeft);
-                // 0.4.45: the hit lands when the fist is at full reach (PunchAnimation.Reach of the punch time), whatever the punch
-                // time; 0.4.40 capped it at 0.12 s, so a slower punch hit before its fist was out. Other players get the swing and
+                // the hit lands when the fist is at full reach (PunchAnimation.Reach of the punch time), whatever the punch
+                // time (capped at a fixed 0.12 s, a slower punch would hit before its fist was out). Other players get the swing and
                 // then the hit through the host, each with the same delay, so on their screens too the thud comes at full reach.
                 Ticker.Run(Land(p, Seconds * PunchAnimation.Reach));
             }
@@ -432,7 +433,7 @@ namespace ExterminationCrew
         }
 
         /// <summary>The hit, on the puncher's game. True if something (a monster, a player, a web or a wall) was struck.
-        /// 0.4.45 (the owner, 2026-12-23: "it needs to be able to break spiderwebs"; "our punching replacement for lethal hands ...
+        /// (the owner, 2026-12-23: "it needs to be able to break spiderwebs"; "our punching replacement for lethal hands ...
         /// also needs to be able to damage the snare flea", "including when the snare flea is on your face"):
         /// - a Snare Flea on your own face is hit by any punch (you punch it off, as a friend's shovel would). The cast starts at your
         ///   eyes, inside the flea, and a cast doesn't find what it starts inside, so this is checked first, by hand;
@@ -501,7 +502,7 @@ namespace ExterminationCrew
             float stun = StunSeconds, knock = KnockMetres;
             if (stun > 0f || knock > 0f) SendEffect(ai, (int)me.playerClientId, stun, knock, dir);
             ai.HitEnemyOnLocalClient(dmg, dir, me, true, -1);
-            if (dmg <= 0) HitMarkers.Glance(ai, me);   // 0.4.46: a punch that only adds a fraction still shows it landed
+            if (dmg <= 0) HitMarkers.Glance(ai, me);   // a punch that only adds a fraction still shows it landed
         }
 
         /// <summary>The Snare Flea clinging to this player's head, if any.</summary>
@@ -553,7 +554,7 @@ namespace ExterminationCrew
             if (p?.movementAudio != null && clip >= 0 && clip < s.Length && s[clip] != null) p.movementAudio.PlayOneShot(s[clip], 0.8f);
         }
 
-        // puncher -> host -> every other player: (player, clip) with clip -1 = a left swing, -2 = a right swing (0.4.41; 0.4.40 sent
+        // puncher -> host -> every other player: (player, clip) with clip -1 = a left swing, -2 = a right swing (0.4.40 sent
         // -1 for every swing and takes any negative as one), else the hit sound
         const int SwingLeft = -1, SwingRight = -2;
         static void SendSwing(int player, int clip)

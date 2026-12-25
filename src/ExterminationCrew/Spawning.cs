@@ -20,7 +20,7 @@ namespace ExterminationCrew
         /// <summary>The last outside (and daytime) spawn hour on this moon (LastSpawnHour, LastSpawnHourPerMoon).</summary>
         internal static int OutsideLastHour(SelectableLevel level) => PerMoon(level, Plugin.MoonSpawnHours) ?? Plugin.LastSpawnHour.Value;
 
-        /// <summary>The hour by which every inside monster has come out (InsideLastSpawnHour, InsideLastSpawnHourPerMoon; 0.4.25).</summary>
+        /// <summary>The hour by which every inside monster has come out (InsideLastSpawnHour, InsideLastSpawnHourPerMoon).</summary>
         internal static int InsideLastHour(SelectableLevel level) => PerMoon(level, Plugin.InsideMoonSpawnHours) ?? Plugin.InsideLastSpawnHour?.Value ?? Plugin.LastSpawnHour.Value;
 
         static int? PerMoon(SelectableLevel level, BepInEx.Configuration.ConfigEntry<string> setting)
@@ -51,7 +51,7 @@ namespace ExterminationCrew
             var rm = RoundManager.Instance;
             if (rm?.currentLevel == null || TimeOfDay.Instance == null) return false;
             bool ventsEmpty = rm.allEnemyVents == null || !rm.allEnemyVents.Any(v => v != null && v.occupied && !Danger.Untiered(v.enemyType));   // tier F and traps keep spawning
-            if (Eclipse.DoneToday) return ventsEmpty;   // an eclipsed moon's monsters all came at landing (0.4.26)
+            if (Eclipse.DoneToday) return ventsEmpty;   // an eclipsed moon's monsters all came at landing
             if (LastHour(rm.currentLevel) >= 24) return false;
             if (CurrentHour < Mathf.Max(OutIndex, InIndex)) return false;
             return ventsEmpty;
@@ -60,7 +60,7 @@ namespace ExterminationCrew
         /// <summary>Outside and daytime: the curve is read this much later in the day, so the whole day plays out by LastSpawnHour.</summary>
         static float Shift => Mathf.Clamp01((Hours - OutIndex) / (float)Hours);
 
-        // ---------------- inside: the day's count in fewer waves (0.4.25) ----------------
+        // ---------------- inside: the day's count in fewer waves ----------------
         // The game plans inside monsters in waves every 2 hours (batch hour 0, 2, 4 ... 16), each wave's size read from the moon's curve at
         // that hour. Moving the curve earlier (as outside) would drop the first waves and so monsters when the inside hour is early (by 4 PM:
         // 5 waves for the game's 9). Instead the game's waves are shared out over ours (wave k takes the game's waves v with v * K / N = k)
@@ -224,7 +224,7 @@ namespace ExterminationCrew
         // Tier F (harmless) is not touched here. Monsters with no rating (added after launch) are left alone.
 
         /// <summary>The highest tier that may spawn now on this side, or int.MaxValue for no limit. Outside: by the clock, the top tier
-        /// opening at LastSpawnHour. Inside (0.4.25): by the wave being planned (its batch hour), the top tier opening with the last wave
+        /// opening at LastSpawnHour. Inside: by the wave being planned (its batch hour), the top tier opening with the last wave
         /// before InsideLastSpawnHour (S+ and S++ sooner, as outside).</summary>
         internal static int AllowedTier(bool inside, out string why)
         {
@@ -298,7 +298,7 @@ namespace ExterminationCrew
             return all > 0f ? f / all : 0f;
         }
 
-        // ---------------- minus moons (0.4.17) ----------------
+        // ---------------- minus moons ----------------
         // Her words (2026-12-13): "we've established what plusses mean for EC, but we also need to establish minuses: I think it would work if
         // a minus just has half as many d+ tier monsters? So it's easier to full clear, but you get less scrap at the end". A moon whose letter
         // ends in "-" (A-, D- and the D- floor moons) runs our pass, the one that picks only monsters of tier D and up, at half: its spawn curve
@@ -394,6 +394,8 @@ namespace ExterminationCrew
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "AssignRandomEnemyToVent")]
         static bool SlotInside(ref bool __result) => Slot(Kind.Inside, ref __result);
 
+        // Outside, daytime and weed monsters: the game plans each kind's hour in one method and picks each monster in another;
+        // both are patched, for the same reasons as inside.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
         static bool PlanOutside(out State __state) => Before(Kind.Outside, PastLast(false), out __state);
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
@@ -434,6 +436,7 @@ namespace ExterminationCrew
             if (Plugin.On && Hunt.IsServer) __instance.scrapAmountMultiplier *= Plugin.FloorScrap.Value;
         }
 
+        // Patched to put the game's own scrap multiplier back once the floor scrap is out.
         [HarmonyPostfix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnScrapInLevel))]
         static void ScrapSpawned(RoundManager __instance, float __state) => __instance.scrapAmountMultiplier = __state;
 

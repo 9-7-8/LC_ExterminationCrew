@@ -40,7 +40,7 @@ namespace ExterminationCrew
             public float Speed;                                // NavMeshAgent speed on its prefab, m/s (0 = none)
             public float HandScore = -1f; public int HandTier = -1;   // hand-written score and tier (MonsterTable: API or ecstats.json)
             public int TableHealth = -1;                       // its own health before the hand-written one, for a stale health setting
-            public int DefaultHealth;                          // its health setting's default (0.4.37: EC's health for one that ships unkillable)
+            public int DefaultHealth;                          // its health setting's default (EC's health for one that ships unkillable)
             // [0] inside, [1] outside (her ask 2026-12-12: "inside-only monsters should have a fully seperate tier-calculation system from
             // the outside-only monsters"; the lists define where a monster can spawn, and one that can spawn on both sides is in both)
             public bool[] On = new bool[2];
@@ -72,7 +72,7 @@ namespace ExterminationCrew
             r.OwnHealth = Math.Max(1, ai.enemyHP); r.OwnCanDie = type.canDie && !Killable.WasMarked(type);   // its own flag, before EC marked it
             var agent = type.enemyPrefab.GetComponentInChildren<UnityEngine.AI.NavMeshAgent>(true);
             if (agent != null) r.Speed = agent.speed;
-            // 0.4.47: a monster the database has at this very version of its mod takes every number from it (Merge), so its code isn't read
+            // a monster the database has at this very version of its mod takes every number from it (Merge), so its code isn't read
             if (!MonsterDatabase.Checked(r.Name, r.Mod, r.ModVersion))
             {
                 r.CanHurt = Harm.CanHurt(ai);
@@ -87,7 +87,7 @@ namespace ExterminationCrew
             if (r.OwnHealth != before) r.TableHealth = before;
             r.Health = r.OwnHealth; r.CanDie = r.OwnCanDie;
             if (Traps.Why(type, out var trapWhy)) { r.Trap = true; r.How = "a trap, " + trapWhy + "; " + r.How; }
-            // 0.4.37: a monster that ships unkillable gets EC's health for it by default (its own is often 1); the older defaults move along
+            // a monster that ships unkillable gets EC's health for it by default (its own is often 1); the older defaults move along
             r.DefaultHealth = Killable.DefaultHealth(type, r.OwnHealth, r, out var unkillableWhy);
             if (unkillableWhy != null) r.How += "; " + unkillableWhy;
             if (Killable.TryHealth(type, r.DefaultHealth, out int ecHp, r.TableHealth, r.OwnHealth, MonsterDatabase.Of(type)?.health ?? 0)) { r.CanDie = true; r.Health = ecHp; }
@@ -241,7 +241,7 @@ namespace ExterminationCrew
                     }
                     Step(stack, op, arg);
                 }
-                foreach (var c in Cooldowns(body, prefab)) (hitsHere ? cooldowns : typeCooldowns).Add(c);
+                foreach (var c in Cooldowns(body)) (hitsHere ? cooldowns : typeCooldowns).Add(c);
             }
             if (damages.Count > 0) r.Damage = Math.Min(100, damages.Max());
             var cds = cooldowns.Count > 0 ? cooldowns : typeCooldowns;
@@ -261,13 +261,13 @@ namespace ExterminationCrew
                     if (o is int iv) return iv;
                     if (o is float fv) return Mathf.RoundToInt(fv);
                 }
-                catch { }
+                catch { /* a field that can't be read on the prefab (a getter-backed or half-built one): the amount stays unknown */ }
             }
             return null;
         }
 
         /// <summary>Numbers a cooldown-like field is compared with or set to: "ldfld F; ldc.r4 X; compare" and "ldc.r4 X; stfld F".</summary>
-        static IEnumerable<float> Cooldowns(List<KeyValuePair<OpCode, object>> body, EnemyAI prefab)
+        static IEnumerable<float> Cooldowns(List<KeyValuePair<OpCode, object>> body)
         {
             for (int i = 0; i + 1 < body.Count; i++)
             {
@@ -304,11 +304,16 @@ namespace ExterminationCrew
             object push = null;
             int pops, pushes;
             if (op == OpCodes.Ldc_I4 || op == OpCodes.Ldc_I4_S) { s.Add(Convert.ToInt32(arg)); return; }
-            if (op == OpCodes.Ldc_I4_0) { s.Add(0); return; } if (op == OpCodes.Ldc_I4_1) { s.Add(1); return; }
-            if (op == OpCodes.Ldc_I4_2) { s.Add(2); return; } if (op == OpCodes.Ldc_I4_3) { s.Add(3); return; }
-            if (op == OpCodes.Ldc_I4_4) { s.Add(4); return; } if (op == OpCodes.Ldc_I4_5) { s.Add(5); return; }
-            if (op == OpCodes.Ldc_I4_6) { s.Add(6); return; } if (op == OpCodes.Ldc_I4_7) { s.Add(7); return; }
-            if (op == OpCodes.Ldc_I4_8) { s.Add(8); return; } if (op == OpCodes.Ldc_I4_M1) { s.Add(-1); return; }
+            if (op == OpCodes.Ldc_I4_0) { s.Add(0); return; }
+            if (op == OpCodes.Ldc_I4_1) { s.Add(1); return; }
+            if (op == OpCodes.Ldc_I4_2) { s.Add(2); return; }
+            if (op == OpCodes.Ldc_I4_3) { s.Add(3); return; }
+            if (op == OpCodes.Ldc_I4_4) { s.Add(4); return; }
+            if (op == OpCodes.Ldc_I4_5) { s.Add(5); return; }
+            if (op == OpCodes.Ldc_I4_6) { s.Add(6); return; }
+            if (op == OpCodes.Ldc_I4_7) { s.Add(7); return; }
+            if (op == OpCodes.Ldc_I4_8) { s.Add(8); return; }
+            if (op == OpCodes.Ldc_I4_M1) { s.Add(-1); return; }
             if (op == OpCodes.Ldfld) { Pop(s, 1); s.Add(arg as FieldInfo); return; }
             if (op == OpCodes.Ldsfld) { s.Add(arg as FieldInfo); return; }
             if (op == OpCodes.Dup) { s.Add(s.Count > 0 ? s[s.Count - 1] : null); return; }
@@ -335,8 +340,12 @@ namespace ExterminationCrew
             {
                 case StackBehaviour.Pop0: case StackBehaviour.Varpop: return 0;
                 case StackBehaviour.Pop1: case StackBehaviour.Popi: case StackBehaviour.Popref: return 1;
-                case StackBehaviour.Popi_popi_popi: case StackBehaviour.Popref_popi_popi: case StackBehaviour.Popref_popi_popi8:
-                case StackBehaviour.Popref_popi_popr4: case StackBehaviour.Popref_popi_popr8: case StackBehaviour.Popref_popi_popref:
+                case StackBehaviour.Popi_popi_popi:
+                case StackBehaviour.Popref_popi_popi:
+                case StackBehaviour.Popref_popi_popi8:
+                case StackBehaviour.Popref_popi_popr4:
+                case StackBehaviour.Popref_popi_popr8:
+                case StackBehaviour.Popref_popi_popref:
                 case StackBehaviour.Popref_popi_pop1: return 3;
                 default: return 2;
             }
@@ -421,11 +430,11 @@ namespace ExterminationCrew
         internal static readonly Dictionary<SelectableLevel, string> LetterSource = new Dictionary<SelectableLevel, string>();
 
         /// <summary>Moon letters. Spawning/MoonLetterRule:
-        /// Authored (default since 0.4.14; the owner's words 2026-12-13: "EC should, to the best of its ability, respect the original difficulty
+        /// Authored (the default; the owner's words 2026-12-13: "EC should, to the best of its ability, respect the original difficulty
         /// level of modded moons, if it exists"): the game's moons keep their letters; a modded moon whose own (author's) letter is a real one
         /// keeps it; a moon without one gets the letter whose moons are nearest it in scrap for the day (<see cref="Ease"/>, compared as
         /// log(1 + Ease) against the median of each letter's lettered moons, game's and modded alike).
-        /// Spread (0.4.9-0.4.13, her answer 2026-12-12, D23 night): the game's moons keep theirs; every modded moon is ranked by Ease and given
+        /// Spread (her answer 2026-12-12, D23 night): the game's moons keep theirs; every modded moon is ranked by Ease and given
         /// D, C, B, A, S in equal shares, its own letter only breaking ties.
         /// Both skip LethalLevelLoader's own reassignment (AssignCalculatedRiskLevels, see <see cref="SkipLll"/>), which scores moons by their
         /// monster lists and so would be circular. Keep = each moon's letter as it loads (LethalLevelLoader's if it changed it).
@@ -557,7 +566,7 @@ namespace ExterminationCrew
         /// <summary>A letter below D: E, F or any later single letter (not S).</summary>
         internal static bool BelowD(string risk) { var b = BaseLetter(risk); return b != null && b.Length == 1 && b[0] > 'D' && b != "S"; }
 
-        /// <summary>Fighting moons whose letter was below D and is now D- (the floor, 0.4.16).</summary>
+        /// <summary>Fighting moons whose letter was below D and is now D- (the floor).</summary>
         internal static readonly HashSet<SelectableLevel> Floored = new HashSet<SelectableLevel>();
 
         /// <summary>LethalLevelLoader (soft) gives every modded moon a letter from its own difficulty sum each time a lobby loads, which uses
@@ -567,6 +576,7 @@ namespace ExterminationCrew
             var t = TypeFinder.Find("LethalLevelLoader.LevelManager");
             var m = t != null ? AccessTools.Method(t, "AssignCalculatedRiskLevels") : null;
             if (m == null) return;
+            // Patched because this is where LethalLevelLoader writes its own letter on every modded moon.
             harmony.Patch(m, prefix: new HarmonyMethod(typeof(Danger), nameof(LllPrefix)));
             Plugin.Log.LogInfo("LethalLevelLoader found: its own letters for modded moons are skipped while Spawning/MoonLetterRule is Authored or Spread.");
         }
@@ -615,7 +625,7 @@ namespace ExterminationCrew
             if (Ratings.Any(x => x.Trap)) Plugin.Log.LogInfo("Traps (can't move; no tier, never count): " + string.Join(", ", Ratings.Where(x => x.Trap).Select(x => x.Name)));
             var used = sor.levels.Select(MoonTier).Where(x => x >= 0).Distinct().OrderBy(x => x).ToList();
             TierCount = used.Count == 0 ? 1 : used.Count;
-            // 0.4.36: Spawning/AutoBalanceDamage lowers some one-hit monsters' damage to even out the tiers (AutoBalance.cs)
+            // Spawning/AutoBalanceDamage lowers some one-hit monsters' damage to even out the tiers (AutoBalance.cs)
             bool balance = AutoBalance.Wanted;
             for (int side = 0; side < 2; side++) RateSide(side, used, !balance);
             if (balance)
@@ -707,6 +717,7 @@ namespace ExterminationCrew
             return sb.ToString();
         }
 
+        // Patched last because every mod has added its monsters and moons by the end of StartOfRound.Start: they are rated here.
         [HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.Start)), HarmonyPostfix, HarmonyPriority(Priority.Last)]
         static void AtLobbyStart(StartOfRound __instance)
         {

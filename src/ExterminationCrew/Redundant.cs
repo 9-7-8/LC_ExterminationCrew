@@ -15,6 +15,7 @@ namespace ExterminationCrew
         internal const string GetLootForKillsGuid = "GoldenKitten.GetLootForKills";
         static bool warned;
 
+        // Patched because every mod has loaded and patched by the main menu.
         [HarmonyPrefix, HarmonyPatch(typeof(MenuManager), "Start")]
         static void AtMenu()
         {

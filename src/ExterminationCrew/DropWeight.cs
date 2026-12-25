@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>Body-share weight (0.4.31; worth-scaled in 0.4.28): a piece of scrap a monster drops weighs a share of that monster's
+    /// <summary>Body-share weight: a piece of scrap a monster drops weighs a share of that monster's
     /// body weight. The owner's pick (2026-12-19): the drop's weight follows the monster's own weight, so an Urchin's drop is about 1 lb
     /// and a Thumper's is heavier.
     ///   pounds = the monster's body pounds (Bodies.Carry: the pack's Bodies/BodyWeights line, the monster table, EC's default, else by
@@ -33,7 +33,7 @@ namespace ExterminationCrew
 
         internal static ConfigEntry<float> Share;
 
-        // 0.4.31: new keys (Drops/DropWeightFollowsWorth, 0.4.28's worth-scaled rule, is no longer read)
+        // Drops/DropWeightFollowsWorth (an older, worth-scaled rule) is no longer read: an old line in a settings file does nothing
         internal static void Bind(ConfigFile cfg)
         {
             On = cfg.Bind("Drops", "DropWeightFollowsMonster", true,
@@ -45,7 +45,7 @@ namespace ExterminationCrew
         /// <summary>The weight (the game's Item.weight units: 1 + pounds/105) of this piece: its own if it's a lighter drop, else its Item's.</summary>
         public static float Of(GrabbableObject g)
         {
-            // 0.4.38: never throws. The game's sums call this with whatever slot they read, and a guest's DestroyItemInSlotClientRpc
+            // never throws. The game's sums call this with whatever slot they read, and a guest's DestroyItemInSlotClientRpc
             // can reach it with an empty slot or an item whose Item is gone: that adds and takes away nothing (1 = no weight)
             if (g == null) return 1f;
             if (weights.Count > 0 && weights.TryGetValue(g, out float w)) return w;
@@ -78,7 +78,7 @@ namespace ExterminationCrew
         {
             float before = Of(g);
             weights[g] = w;
-            Weights.Changed(g, before, w);   // 0.4.38: a weight that comes while someone holds the piece (a guest who picked it up first)
+            Weights.Changed(g, before, w);   // a weight that comes while someone holds the piece (a guest who picked it up first)
             if (weights.Count > 200) foreach (var dead in weights.Keys.Where(k => k == null).ToList()) weights.Remove(dead);
         }
 
@@ -156,6 +156,7 @@ namespace ExterminationCrew
             var t = new HarmonyMethod(typeof(DropWeight), nameof(Swap));
             foreach (var m in targets)
             {
+                // Patched because these are the game's carried-weight sums: each reads the item's weight, and a drop's own weight is read instead.
                 try { harmony.Patch(m, transpiler: t); }
                 catch (System.Exception e) { Plugin.Log.LogError($"Worth-scaled weight: couldn't patch {m.Name}: {e.Message}"); }
             }
@@ -198,6 +199,7 @@ namespace ExterminationCrew
             catch (System.Exception e) { Plugin.Log.LogWarning("Worth-scaled weight: the lighter drops weren't saved: " + e.Message); }
         }
 
+        // Patched because the ship's saved items exist from here on: the host gives the saved drops their weights back.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "LoadShipGrabbableItems")]
         static void Load()
         {
@@ -218,7 +220,7 @@ namespace ExterminationCrew
                     var g = all.Where(o => !weights.ContainsKey(o) && o.itemProperties.itemName == p[0] && o.scrapValue == worth && Vector3.Distance(o.transform.position, at) < 0.1f)
                         .OrderBy(o => Vector3.Distance(o.transform.position, at)).FirstOrDefault();
                     if (g == null) { lost++; continue; }
-                    Set(g, w); found++;   // 0.4.38: as saved (since 0.4.31 a drop can be heavier than its item; it was capped at the item's weight)
+                    Set(g, w); found++;   // as saved: a drop can be heavier than its item
                 }
                 Plugin.Log.LogInfo($"Worth-scaled weight: {found} lighter monster drops found in the ship{(lost > 0 ? $", {lost} not (moved or gone; they weigh as usual)" : "")}");
             }

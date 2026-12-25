@@ -31,8 +31,8 @@ namespace ExterminationCrew
         public static bool Counts(EnemyAI monster) => Hunt.Required(monster);
         /// <summary>0.4.44: did this monster come out of a vent today? (host)</summary>
         public static bool CameFromVent(EnemyAI monster) => Hunt.FromVent(monster);
-        /// <summary>0.4.44: the host treats the Masked like players for traps: Company R&D's safe traps (researched to leave players alone)
-        /// leave the Masked alone too (Masked like players/SafeTrapsSpareMasked; the host's value on every computer). Company R&D reads this.</summary>
+        /// <summary>0.4.44: the host treats the Masked like players for traps: Company R&amp;D's safe traps (researched to leave players alone)
+        /// leave the Masked alone too (Masked like players/SafeTrapsSpareMasked; the host's value on every computer). Company R&amp;D reads this.</summary>
         public static bool SafeTrapsSpareMasked => MaskedTraps.SpareOn;
         /// <summary>0.4.44: has this monster fled from this Masked's vomit today? It keeps away from that Masked for the rest of the day (host).</summary>
         public static bool FleesFrom(EnemyAI monster, EnemyAI masked) => MaskedVomit.Fled(monster, masked);
@@ -74,9 +74,11 @@ namespace ExterminationCrew
         public static bool PheromonesOut => Lure.Any;
         /// <summary>The bottles of Pheromones released today (everyone's computer).</summary>
         public static List<GrabbableObject> Pheromones() => Lure.Items.ToList();
-        /// <summary>Has the ship Ship Witchstone, Ship Pheromones, the HUNT page? (researched with Company R&amp;D or bought; everyone's computer)</summary>
+        /// <summary>Has the ship Ship Witchstone? (researched with Company R&amp;D or bought; everyone's computer)</summary>
         public static bool ShipWitchstoneUnlocked => Gear.ShipWitchUnlocked;
+        /// <summary>Has the ship Ship Pheromones? (researched with Company R&amp;D or bought; everyone's computer)</summary>
         public static bool ShipPheromonesUnlocked => Gear.ShipPheroUnlocked;
+        /// <summary>Is the HUNT page unlocked? (free, researched with Company R&amp;D or bought; everyone's computer)</summary>
         public static bool HuntListUnlocked => Gear.HuntUnlocked;
         /// <summary>Host: everyone sees the monsters glow for a while, as with Ship Witchstone (no daily limit).</summary>
         public static void ShipWitchstone(float seconds) => Gear.HostFx(true, seconds);

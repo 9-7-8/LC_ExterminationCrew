@@ -6,11 +6,10 @@ using GameNetcodeStuff;
 using HarmonyLib;
 using Unity.Collections;
 using Unity.Netcode;
-using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>Auto-balanced damage (0.4.36; the owner's ask 2026-12-20: "an auto-balance setting to monsters as well, which dynamically
+    /// <summary>Auto-balanced damage (the owner's ask 2026-12-20: "an auto-balance setting to monsters as well, which dynamically
     /// changes the attack damage (and only that) of monsters to try to have a more even spread of monsters across all tiers").
     ///
     /// Why only lowering: each side's tiers are an even split of its monsters by score (<see cref="Danger.RateSide"/>), so every tier
@@ -156,6 +155,7 @@ namespace ExterminationCrew
 
         // ---------- everyone ----------
 
+        // Patched because a lobby begins here: a guest listens for the host's damage caps.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
@@ -172,6 +172,7 @@ namespace ExterminationCrew
             });
         }
 
+        // Patched because a lobby ends here: the handler and the caps belong to that lobby.
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {

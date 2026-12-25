@@ -24,7 +24,7 @@ namespace ExterminationCrew
             "Blob = 75-120, Puffer = 85-105, Manticoil = 10-15, RadMech = 250-300, Tulip Snake = 25-40, Clay Surgeon = 150-200, Bush Wolf = 125-150, " +
             "Maneater = 120-145, Stingray = 45-60, Cadaver Bloom = 115-130, Feiopar = 145-160";
         internal const string DefaultModdedValues = "1 = 75-100, 2 = 125-150, 3 = 175-200";
-        // 0.4.27: Urchin = 1 (the owner, 2026-12-18: "urchin bodies should weigh WAY less, like nearly nothing"; it was 35, the unlisted default)
+        // Urchin = 1 (the owner, 2026-12-18: "urchin bodies should weigh WAY less, like nearly nothing"; it was 35, the unlisted default)
         internal const string DefaultWeights = "Centipede = 35, Hoarding bug = 50, Bunker Spider = 69, Crawler = 85, Nutcracker = 90, Flowerman = 80, " +
             "Baboon hawk = 105, MouthDog = 130, Spring = 100, Girl = 7, ForestGiant = 90, Jester = 100, Blob = 55, Puffer = 75, Manticoil = 12, " +
             "RadMech = 65, Tulip Snake = 7, Clay Surgeon = 80, Bush Wolf = 35, Maneater = 35, Stingray = 35, Cadaver Bloom = 26, Feiopar = 47, Urchin = 1";
@@ -73,7 +73,7 @@ namespace ExterminationCrew
         /// <summary>A known monster (its own line in BodyValues, or a body value in the monster table)? Otherwise its body is valued by power level.</summary>
         internal static bool Listed(EnemyAI e, string enemyName) => Find(Table(Plugin.BodyValues.Value), e, enemyName) != null || Hand(e, enemyName)?.BodyMin != null || Shipped(e) != null;
 
-        /// <summary>The body value monsters.json gives this monster (0.4.37: the monsters that ship unkillable, priced for their new health), or null.</summary>
+        /// <summary>The body value monsters.json gives this monster (the monsters that ship unkillable, priced for their new health), or null.</summary>
         static string Shipped(EnemyAI e)
         {
             var v = e?.enemyType != null ? MonsterDatabase.Of(e.enemyType)?.bodyValue : null;
@@ -90,7 +90,7 @@ namespace ExterminationCrew
         /// <summary>The monster table's entry (API or ecstats.json) for a monster, by the live monster or its name.</summary>
         static MonsterStats Hand(EnemyAI e, string enemyName) => (e != null ? MonsterTable.For(e) : null) ?? MonsterTable.Get(Names.Norm(enemyName), out _);
 
-        // ---------------- harmless monsters (0.4.11) ----------------
+        // ---------------- harmless monsters ----------------
         // her words (2026-12-12): "all the F tier mob bodies need to be worth WAY less, the urchins multiply on their own"
         internal static bool Harmless(EnemyAI e) => e?.enemyType != null && (Danger.IsF(e.enemyType) || Names.In(e, Plugin.HarmlessExtra));
 
@@ -115,7 +115,7 @@ namespace ExterminationCrew
         internal static int Price(EnemyAI e, string enemyName, float power)
         {
             // first found: a line the pack added to BodyValues; a name the pack added to HarmlessMonsters; the monster table (API, then
-            // ecstats.json); harmless (tier F or the default HarmlessMonsters); monsters.json's bodyValue (0.4.37); EC's own BodyValues;
+            // ecstats.json); harmless (tier F or the default HarmlessMonsters); monsters.json's bodyValue; EC's own BodyValues;
             // UnlistedBodyValues by power level
             var s = Find(PackLines(Plugin.BodyValues), e, enemyName);
             if (s == null && e != null && Names.InAdded(e, Plugin.HarmlessExtra)) return HarmlessValue(Plugin.HarmlessBodyValues.Value);
@@ -164,7 +164,7 @@ namespace ExterminationCrew
             Ticker.Run(Spawn(e, source, kind, price, t.At, inside, t.Name));
         }
 
-        // 0.4.29 (queue section 2, Virox stress test 2026-12-17: 30 drones dying at once gave one 183 ms frame): bodies come out at most
+        // Measured in the Virox stress test of 2026-12-17 (30 drones dying at once gave one 183 ms frame): bodies come out at most
         // one a frame, in kill order, each after its BodyDelay; a lone kill keeps its timing
         static int lastBodyFrame = -1, queued, burst, burstStart;
 
@@ -299,6 +299,7 @@ namespace ExterminationCrew
         // game's list; for the save, every body is the one listed Item, and the kind is saved with it.
         static readonly List<(MonsterBody b, Item own)> swapped = new List<(MonsterBody, Item)>();
 
+        // Patched because the game saves the ship's items here: for the save, every body is the one Item the game's list knows.
         [HarmonyPrefix, HarmonyPatch(typeof(GameNetworkManager), "SaveItemsInShip")]
         internal static void BeforeSave()
         {
@@ -307,7 +308,7 @@ namespace ExterminationCrew
                 if (b != null && b.itemProperties != MonsterBody.BaseItem) { swapped.Add((b, b.itemProperties)); b.itemProperties = MonsterBody.BaseItem; }
         }
 
-        // 0.4.38: a finalizer, so the bodies get their own Item back even when the save (or another mod's part of it) throws; a held
+        // a finalizer, so the bodies get their own Item back even when the save (or another mod's part of it) throws; a held
         // body left as the listed Item would weigh 42 lb when dropped, whatever it weighed when picked up
         [HarmonyFinalizer, HarmonyPatch(typeof(GameNetworkManager), "SaveItemsInShip")]
         internal static void AfterSave()
@@ -316,9 +317,11 @@ namespace ExterminationCrew
             swapped.Clear();
         }
 
+        // Patched because the network manager exists from here on: the bodies' and gear's network prefabs are added before any lobby.
         [HarmonyPostfix, HarmonyPatch(typeof(GameNetworkManager), "Start")]
         static void RegisterPrefab() { MonsterBody.AddPrefab(); GearItems.AddPrefabs(); Weights.PatchOthers(Plugin.Harmony); }   // every mod has loaded by now
 
+        // Patched because the game's item list is first there in StartOfRound.Awake: the body and gear Items join it, so they are saved.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Awake")]
         static void RegisterItem() { MonsterBody.AddItem(); GearItems.AddItems(); }
 
@@ -408,7 +411,7 @@ namespace ExterminationCrew
             kept[id] = s;
         }
 
-        /// <summary>Hands a kept look over to the body that will show it, or null. It is the body's from then on (0.4.47): left here, its
+        /// <summary>Hands a kept look over to the body that will show it, or null. It is the body's from then on: left here, its
         /// meshes were destroyed 60 s later while the body still showed them.</summary>
         internal static Snapshot Claim(ulong id)
         {
@@ -456,7 +459,7 @@ namespace ExterminationCrew
                     if (live)
                     {
                         var m = new Mesh { name = sk.sharedMesh.name + " (body)" };
-                        try { sk.BakeMesh(m, true); } catch { }
+                        try { sk.BakeMesh(m, true); } catch { /* a mesh that can't be baked (not readable, or its renderer is half torn down) leaves m empty: the shared mesh below is used */ }
                         if (m.vertexCount > 0) { s.Parts.Add((m, sk.sharedMaterials, toRoot * Matrix4x4.TRS(sk.transform.position, sk.transform.rotation, Vector3.one), true)); continue; }
                         Object.Destroy(m);
                     }
@@ -494,7 +497,7 @@ namespace ExterminationCrew
         public int Kind;        // which monster (Kinds); saved with the ship
         public ulong Source;    // the monster it came from, while that still exists
         GameObject model;
-        Snapshot shown;         // the look the model is built from; its posed meshes are this body's to destroy (0.4.47)
+        Snapshot shown;         // the look the model is built from; its posed meshes are this body's to destroy
         int dressedAs;
         float askAgain;
 
@@ -596,7 +599,7 @@ namespace ExterminationCrew
             return it;
         }
 
-        /// <summary>A body's Item.weight for its pounds, after Bodies/BodyWeightMultiplier (0.4.38, the owner: "can we halve the
+        /// <summary>A body's Item.weight for its pounds, after Bodies/BodyWeightMultiplier (the owner: "can we halve the
         /// weight of all corpses"; the host's value counts).</summary>
         internal static float Weight(float pounds) => 1f + Mathf.Max(0f, pounds) * Mathf.Max(0f, HostRules.Value(Plugin.BodyWeightMultiplier)) / 105f;
 
@@ -661,7 +664,7 @@ namespace ExterminationCrew
             var type = Kinds.Get(Kind);
             if (type == null) { Plugin.Log.LogWarning($"A body of an unknown monster (kind {Kind}): its mod isn't installed?"); return; }
             dressedAs = Kind;
-            // 0.4.38: swapped at once even while held (it used to wait for the drop, which only the holder's own game saw); the holder's
+            // swapped at once even while held (it used to wait for the drop, which only the holder's own game saw); the holder's
             // carried weight takes the difference, so the drop takes off the same amount
             var own = ItemFor(type);
             if (itemProperties != own)

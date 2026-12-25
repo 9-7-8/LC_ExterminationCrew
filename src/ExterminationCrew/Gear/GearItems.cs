@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.39: the two scrap items, built in code like the monster bodies (no asset bundle). Their looks are placeholders made
+    /// <summary>The two scrap items, built in code like the monster bodies (no asset bundle). Their looks are placeholders made
     /// here: a six-sided violet crystal for the Witchstone and a small pink glass bottle for the Pheromones, on the game's own HDRP/Lit
     /// material (copied from a loaded vanilla material and tinted), so there's no model or texture from anyone else.</summary>
     internal static class GearItems
@@ -40,7 +40,7 @@ namespace ExterminationCrew
             Values();
         }
 
-        /// <summary>0.4.40: gear, not scrap: only the weight (and the price, for anything that reads an item's worth) come from the settings.</summary>
+        /// <summary>Gear, not scrap: only the weight (and the price, for anything that reads an item's worth) come from the settings.</summary>
         internal static void Values()
         {
             if (WitchItem == null) return;
@@ -54,7 +54,7 @@ namespace ExterminationCrew
             it.name = "ExterminationCrew_" + name;
             it.itemName = name;
             it.spawnPrefab = prefab;
-            it.isScrap = false;   // 0.4.40: gear, bought or researched (the owner, 2026-12-23)
+            it.isScrap = false;   // gear, bought or researched (the owner, 2026-12-23)
             it.weight = 1f + pounds / 105f;
             it.twoHanded = it.twoHandedAnimation = false;
             it.grabAnim = "";

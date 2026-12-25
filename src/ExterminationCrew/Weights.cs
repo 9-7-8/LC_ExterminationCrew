@@ -1,12 +1,11 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.38 (the owner, 2026-12-23: "I'm moving weirdly fast"): what a player carries is a running sum (carryWeight), added
+    /// <summary>(the owner, 2026-12-23: "I'm moving weirdly fast"): what a player carries is a running sum (carryWeight), added
     /// to on pick-up and taken from on drop. If an item's weight changes while it's held, or another mod adds or takes away a
     /// different amount than the game's own sums, the sum drifts and stops matching what's carried: too low, and a loaded player runs
     /// like an empty-handed one. Two rules keep it true here:
@@ -14,7 +13,7 @@ namespace ExterminationCrew
     ///     mid-round) also changes the holder's sum by the same amount (<see cref="Changed"/>).
     ///  2. Other mods' own copies of the game's sums (Lategame Upgrades' Back Muscles and teleporter weight, SnowyLib's grab, Brutal
     ///     Company Minus' Reality Shift, Company R&amp;D's research take-in) read a piece's real weight, the same way the game's own sums
-    ///     do since 0.4.28 (<see cref="DropWeight.Of"/>). Each is patched only if that mod is installed.</summary>
+    ///     do (<see cref="DropWeight.Of"/>). Each is patched only if that mod is installed.</summary>
     internal static class Weights
     {
         /// <summary>An item's weight just went from <paramref name="before"/> to <paramref name="after"/> (Item.weight units): every player
@@ -66,6 +65,7 @@ namespace ExterminationCrew
                     MethodBase target = m != null && co ? AccessTools.EnumeratorMoveNext(m) : m;
                     if (target == null) { Plugin.Log.LogInfo($"Weight: {type}.{method} isn't in this version of its mod (nothing to patch)"); continue; }
                     int before = DropWeight.swapped;
+                    // Patched because these mods add up carried weight themselves, from the item's weight: a drop's own weight is read instead.
                     harmony.Patch(target, transpiler: t);
                     done.Add($"{ty.Name}.{method} ({DropWeight.swapped - before})");
                 }

@@ -17,7 +17,7 @@ namespace ExterminationCrew
     /// machine in EnemyAI.HitEnemyOnLocalClient (shovels, knives, shotguns, mines and most modded weapons go through it); the hitter sends
     /// it to the host (named message), the host takes it off the monster's health and, at 0, kills it on every machine
     /// (KillEnemyClientRpc). A monster whose own death doesn't take (it stays up) is removed 2 s later. The game's own enemyHP starts at
-    /// the setting (0.4.5; it was held at 10000 before, which hid other mods' kill messages). Monsters the game marks "can't die" are marked killable at launch.
+    /// the setting (held at a high number instead, it would hide other mods' kill messages). Monsters the game marks "can't die" are marked killable at launch.
     /// When Everything Can Die Alternative is installed, Extermination Crew turns it off (her words 2026-12-12: "code inside of itself to just
     /// turn off everything can die if it detects that everything can die is installed"): all of its Harmony patches (one ID) are removed
     /// at the main menu and again before each lobby, so only one mod ever takes health.</summary>
@@ -55,6 +55,7 @@ namespace ExterminationCrew
             catch (Exception e) { Plugin.Log.LogError("Couldn't turn off Everything Can Die Alternative: " + e.Message); }
         }
 
+        // Patched because every mod has loaded by the main menu: Everything Can Die Alternative is turned off there (and again before each lobby).
         [HarmonyPrefix, HarmonyPatch(typeof(MenuManager), "Start")]
         static void AtMenu() => TurnOffEcda();
 
@@ -63,7 +64,7 @@ namespace ExterminationCrew
             AllKillable = cfg.Bind("Monster health", "EveryMonsterKillable", true, new ConfigDescription(
                 "Every monster can be killed, with the health set below for each (made once the monsters are known, at the first lobby). " +
                 "Turns Everything Can Die Alternative off when it is installed (only one mod should take health); set this to false to use that mod instead. Host's settings count."));
-            // 0.4.37 (the owner, 2026-12-23: "monsters which normally have the unkillable flag should by default have a lot of health, because a LOT
+            // (the owner, 2026-12-23: "monsters which normally have the unkillable flag should by default have a lot of health, because a LOT
             // of mods have given their mobs with the unkillable flag 1 health (cause ordinarily it wouldn't matter)")
             UnkillableOn = cfg.Bind("Monster health", "UnkillableMonstersHealth", true, new ConfigDescription(
                 "Monsters that ship unkillable (their game or mod never lets them die, so their own health is often 1 and meant nothing) get Extermination Crew's health for them by default instead: " +
@@ -88,13 +89,13 @@ namespace ExterminationCrew
             return db != null && !db.canDie;
         }
 
-        /// <summary>The default of a monster's health setting: its own health, or, for one that ships unkillable (0.4.37), Extermination
+        /// <summary>The default of a monster's health setting: its own health, or, for one that ships unkillable, Extermination
         /// Crew's health for it. why = a note for the tier table, or null when it's simply its own.</summary>
         internal static int DefaultHealth(EnemyType t, int own, Danger.Rating r, out string why)
         {
             why = null;
             own = Math.Max(1, own);
-            // 0.4.44: a monster EC rebalanced (monsters.json balanceHealth) gets that health by default, unless its mod's author or the pack
+            // a monster EC rebalanced (monsters.json balanceHealth) gets that health by default, unless its mod's author or the pack
             // wrote one in the monster table (the owner, 2026-12-23, on Observer's chasers: "taking six shots each to kill ... they definitely
             // need rebalancing within EC")
             if (Active && t != null && !Traps.Is(t) && MonsterTable.For(t)?.Health == null)
@@ -174,6 +175,8 @@ namespace ExterminationCrew
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void BeforeLobby() => TurnOffEcda();
 
+        // Patched first: at lobby start the monsters the game marks "can't die" are made killable before other mods' code reads them,
+        // and the hit message is listened for.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start"), HarmonyPriority(Priority.First)]
         static void AtLobby(StartOfRound __instance)
         {
@@ -198,6 +201,7 @@ namespace ExterminationCrew
                 });
         }
 
+        // Patched because a lobby ends here: the handler and the health table belong to that lobby.
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -205,8 +209,8 @@ namespace ExterminationCrew
             health.Clear();
         }
 
-        // ---------- each monster: the game's own health starts at the setting on every machine (since 0.4.5), so mods that read it (Hitmarker's
-        // kill messages, health bars) see the real number; 0.4.2 to 0.4.4 held it at 10000, which hid every kill message ----------
+        // ---------- each monster: the game's own health starts at the setting on every machine , so mods that read it (Hitmarker's
+        // kill messages, health bars) see the real number (held at 10000, it hid every kill message) ----------
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start)), HarmonyPriority(Priority.Last)]
         static void Spawned(EnemyAI __instance)
         {

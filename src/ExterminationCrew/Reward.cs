@@ -5,16 +5,17 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>Host: the full-clear reward is owed at the Company and comes as silver bars (0.4.23; the owner, 2026-12-13: "EC preventing
+    /// <summary>Host: the full-clear reward is owed at the Company and comes as silver bars (the owner, 2026-12-13: "EC preventing
     /// other mods from changing scrap values is a problem. Let's instead have EC create a new scrap item, silver bars", then "let's [put] silver
     /// bars into their own small mod and make them a dependency of EC"). Silver Bars (a hard dependency) owns the delivery: the owed queue
     /// saved with the game, the dropship at the Company, several drops for a big reward, the bars' values. EC only owes each payout through
-    /// SilverBars.Api.DeliverAtCompany under the reason "full clear", with the thank-you (0.4.19) listing the moons cleared since the last
+    /// SilverBars.Api.DeliverAtCompany under the reason "full clear", with the thank-you listing the moons cleared since the last
     /// delivery. Older saves' EC-owed reward (ExterminationCrew_Reward, 0.4.8-0.4.22) is moved into Silver Bars' queue once, at load.</summary>
     [HarmonyPatch]
     internal static class Reward
     {
         internal const string Reason = "full clear", Header = "Full-clear reward";
+        internal const string CompanyScene = "CompanyBuilding";
         const string OldKey = "ExterminationCrew_Reward", OldMoonsKey = "ExterminationCrew_RewardMoons", MoonsKey = "ExterminationCrew_ClearedMoons";
         /// <summary>Moons cleared whose reward hasn't all come yet, for the thank-you (saved).</summary>
         static readonly List<string> cleared = new List<string>();
@@ -47,7 +48,7 @@ namespace ExterminationCrew
             SilverBars.Api.DeliverAtCompany(credits, Reason, Header, ThanksText(cleared));
         }
 
-        internal static bool AtCompany => StartOfRound.Instance?.currentLevel != null && StartOfRound.Instance.currentLevel.sceneName == "CompanyBuilding";
+        internal static bool AtCompany => StartOfRound.Instance?.currentLevel != null && StartOfRound.Instance.currentLevel.sceneName == CompanyScene;
 
         /// <summary>Host, at load: the cleared moons for the thank-you, and an older version's owed reward moved to Silver Bars once.</summary>
         internal static void Load()
@@ -77,6 +78,7 @@ namespace ExterminationCrew
             if (Pending > 0) Plugin.Log.LogInfo($"A ${Pending} full-clear reward waits at the Company (in Silver Bars' queue)");
         }
 
+        // Patched so the moons cleared are written with the game's own save (host, in orbit).
         [HarmonyPostfix, HarmonyPatch(typeof(GameNetworkManager), nameof(GameNetworkManager.SaveGame))]
         static void Save(GameNetworkManager __instance)
         {
@@ -91,11 +93,11 @@ namespace ExterminationCrew
             catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't save the cleared moons: " + e.Message); }
         }
 
-        // ---------------- the full-clear payout (0.4.17) ----------------
+        // ---------------- the full-clear payout ----------------
         // Her words (2026-12-13): "The full clear payout should also be directly related to how many and how dangerous monsters you had to
         // clear". Each monster that counted and was killed is worth its danger tier + 1 points (D 1, C 2, B 3, A 4, S 5), on the side it was
         // on (inside or outside; the other side's tier if it has none there; 1 if it has no tier). Payout = points x Reward/ClearRewardPerDangerPoint.
-        // This is only added when the whole moon is cleared; since 0.4.44 kills by players and safe traps also earn silver of their own (KillPay).
+        // This is only added when the whole moon is cleared; kills by players and safe traps also earn silver of their own (KillPay).
 
         /// <summary>A killed monster's danger points.</summary>
         internal static int Points(EnemyAI e)

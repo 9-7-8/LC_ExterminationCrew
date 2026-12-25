@@ -37,7 +37,6 @@ namespace ExterminationCrew
             public string NoWay;             // why the test can't make it attack, if it can't
         }
 
-        static Trigger T(string group, string note) => new Trigger { Group = group, Note = note };
 
         internal static readonly Dictionary<string, Trigger> Table = new Dictionary<string, Trigger>(StringComparer.OrdinalIgnoreCase)
         {

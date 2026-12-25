@@ -22,7 +22,7 @@ namespace ExterminationCrew
         {
             public EnemyAI Ai; public string Name; public bool Dead, Counted; public float LastHit = -999f; public Vector3 At;
             public int LastBy = ByNobody;   // who made the last hit: a player's client id, or ByTrap / BySafeTrap / ByMonster
-            public bool FromVent;   // 0.4.44: came out of a vent (RoundManager.SpawnEnemyFromVent)
+            public bool FromVent;   // came out of a vent (RoundManager.SpawnEnemyFromVent)
         }
 
         /// <summary>What everyone's screen shows.</summary>
@@ -49,9 +49,9 @@ namespace ExterminationCrew
         // should be that all monster deaths other than depsawning drop bodies/scrap", and "No kills of any kind in our mod should
         // "automatically" pay. All kills do is drop scrap and bodies you can later sell". So every death drops scrap and a body; only a
         // monster removed with no hit (a despawn) drops nothing. A server can still turn off drops from monster-on-monster kills.
-        internal const int ByTrap = -1, ByMonster = -2, ByNobody = -3, BySafeTrap = -4;   // BySafeTrap (0.4.44): a trap Company R&D made safe
-        /// <summary>0.4.44: while a trap's own code runs (a turret's Update, a mine's Detonate, a spike trap's slam), who a hit there counts
-        /// as: ByTrap, or BySafeTrap when Company R&D has made that kind of trap safe. 0 = no trap running.</summary>
+        internal const int ByTrap = -1, ByMonster = -2, ByNobody = -3, BySafeTrap = -4;   // BySafeTrap: a trap Company R&D made safe
+        /// <summary>While a trap's own code runs (a turret's Update, a mine's Detonate, a spike trap's slam), who a hit there counts
+        /// as: ByTrap, or BySafeTrap when Company R&amp;D has made that kind of trap safe. 0 = no trap running.</summary>
         internal static int TrapRunning;
         internal static ConfigEntry<bool> VentOnly;
         internal static ConfigEntry<bool> MonsterKillsDrop;
@@ -65,12 +65,13 @@ namespace ExterminationCrew
             KillPay.Bind(cfg);
         }
 
-        // ---------------- vent spawns (0.4.44) ----------------
+        // ---------------- vent spawns ----------------
         // The owner (2026-12-23): "the crew just needs to kill the monsters that spawn FROM THE VENTS. Once every monster which has spawned
         // from a vent is killed, it counts as a full clear." The game adds a vent's monster to SpawnedEnemies inside SpawnEnemyFromVent
         // (SpawnEnemyOnServer, SpawnEnemyGameObject), before its Start runs; whatever is new in the list when that returns came out of the vent.
         static readonly HashSet<EnemyAI> ventBorn = new HashSet<EnemyAI>();
 
+        // Patched before and after, because what is new in SpawnedEnemies when this returns came out of the vent.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemyFromVent))]
         static void VentBefore(RoundManager __instance, out int __state) => __state = __instance.SpawnedEnemies?.Count ?? 0;
 
@@ -113,7 +114,7 @@ namespace ExterminationCrew
                     }
                 }
             }
-            catch { }
+            catch { /* a stack that can't be read (another mod's patched frames): counted as a trap's hit, the safe default */ }
             return ByTrap;
         }
 
@@ -140,6 +141,7 @@ namespace ExterminationCrew
             dirty = true;
         }
 
+        // Patched because the day is over when the ship has left: the count is closed.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.ShipHasLeft))]
         static void DayOver()
         {
@@ -179,6 +181,7 @@ namespace ExterminationCrew
             // tier comes from the checked numbers (monster database), and a monster not rated yet falls back to reading its code
         }
 
+        // Patched because every hit on a monster comes through here: the host notes who hit it last, for the kill.
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.HitEnemy))]
         static void Hit(EnemyAI __instance, PlayerControllerB playerWhoHit)
         {
@@ -243,7 +246,7 @@ namespace ExterminationCrew
             Plugin.Log.LogInfo($"Killed: {t.Name}{by}{(t.Counted ? " (counts)" : "")}; {killedCounted} killed that count today{(drops ? "" : "; no drop (Drops/MonsterKilledByMonsterDrops is off)")}");
             LastDeath = (t.Name, t.LastBy, recent, drops);
             if (t.Ai != null && drops) { Drops.For(t); Bodies.For(t); }
-            if (t.Ai != null && recent && (t.LastBy >= 0 || t.LastBy == BySafeTrap)) KillPay.For(t);   // 0.4.44: a player's kill, or a safe trap's
+            if (t.Ai != null && recent && (t.LastBy >= 0 || t.LastBy == BySafeTrap)) KillPay.For(t);   // a player's kill, or a safe trap's
             Api.RaiseKilled(t.Ai, t.Counted);
             int left = tracked.Values.Count(x => !x.Dead && x.Ai != null && !x.Ai.isEnemyDead && Required(x.Ai));
             try { HitMarkers.Killed(t.Name, t.LastBy, recent, left, !Spawning.Over()); } catch (Exception e) { Plugin.Log.LogWarning("Kill line not sent: " + e.Message); }
@@ -276,8 +279,8 @@ namespace ExterminationCrew
                 if (!Now.Cleared && over && left == 0 && killedCounted > 0 && StartOfRound.Instance != null && StartOfRound.Instance.shipHasLanded && !StartOfRound.Instance.shipIsLeaving)
                     Clear();
             }
-            send:
-            if (dirty && IsServer) { dirty = false; Now.Pending = Reward.Pending; Send(null); Gear.Changed(); }   // 0.4.39: the hunt list follows
+        send:
+            if (dirty && IsServer) { dirty = false; Now.Pending = Reward.Pending; Send(null); Gear.Changed(); }   // the hunt list follows
             AskOnce();
             Values.Tick();
             DropWeight.Tick();
@@ -297,6 +300,7 @@ namespace ExterminationCrew
         static bool hooked, asked;
         static float askAt;
 
+        // Patched because a lobby begins here: the host answers and a guest asks for the day's count.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
@@ -326,6 +330,7 @@ namespace ExterminationCrew
             }
         }
 
+        // Patched because a lobby ends here: the handlers and everything counted belong to that lobby.
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {

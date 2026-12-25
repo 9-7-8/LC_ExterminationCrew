@@ -10,6 +10,7 @@ namespace ExterminationCrew
     {
         static TerminalNode node;
 
+        // Patched because the game turns what was typed into a page here: "monsters" gets ours.
         [HarmonyPostfix, HarmonyPatch(typeof(Terminal), nameof(Terminal.ParsePlayerSentence))]
         static void Parse(Terminal __instance, ref TerminalNode __result)
         {

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.43: holds a monster's destination for a short while (the stuck-monster nudge, and a monster hunting a masked). Many AIs
+    /// <summary>Holds a monster's destination for a short while (the stuck-monster nudge, and a monster hunting a masked). Many AIs
     /// set a destination of their own every AI tick (SCP-939 resends its noise spot every 0.2 s), so while a hold lasts:
     /// - a postfix on the monster's most-derived DoAIInterval (patched once per kind) stops its search and sets the held spot again;
     /// - a prefix on EnemyAI.SetDestinationToPosition answers "done" to every other call for that monster, so its own code can't take the
@@ -61,12 +61,14 @@ namespace ExterminationCrew
             if (!prefixOn)
             {
                 prefixOn = true;
+                // Patched (once, when the first hold is asked for) because a monster's AI sets its destination through here many times a second: while held, those calls are refused.
                 try { Plugin.Harmony.Patch(AccessTools.Method(typeof(EnemyAI), nameof(EnemyAI.SetDestinationToPosition)), prefix: new HarmonyMethod(typeof(Hold), nameof(Before)) { priority = Priority.First }); }
                 catch (Exception x) { Plugin.Log.LogWarning("Monster holds: couldn't watch SetDestinationToPosition: " + x.Message); }
             }
             var m = Step(e.GetType());
             if (m == null || patched.Contains(m)) return;
             patched.Add(m);
+            // Patched (once per monster class) because some AIs set the agent's destination directly in their own AI step: the held one is put back after it.
             try { Plugin.Harmony.Patch(m, postfix: new HarmonyMethod(typeof(Hold), nameof(After)) { priority = Priority.Last }); }
             catch (Exception x) { Plugin.Log.LogWarning($"Monster holds: couldn't follow {e.GetType().Name}'s AI: {x.Message}"); }
         }

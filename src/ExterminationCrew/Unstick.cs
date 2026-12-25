@@ -1,15 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using BepInEx.Configuration;
-using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.42: stuck monsters walk toward the main entrance. The owner's words (2026-12-23): "EC should also occasionally prompt
+    /// <summary>Stuck monsters walk toward the main entrance. The owner's words (2026-12-23): "EC should also occasionally prompt
     /// enemies which seem stuck (enemies which have a move speed but haven't moved in a while) to wander towards main, so it's less common
     /// that enemies end up stuck in back areas of the map".
     ///
@@ -145,7 +143,7 @@ namespace ExterminationCrew
             float secs = HostRules.Value(NudgeSeconds);
             t.goal = goal; t.nudgeFrom = e.transform.position; t.nudgeUntil = Time.time + secs;
             nudgedToday++;
-            Hold.Set(e, goal, secs);   // 0.4.43: held against the monster's own per-tick destinations (SCP-939)
+            Hold.Set(e, goal, secs);   // held against the monster's own per-tick destinations (SCP-939)
             Plugin.Log.LogDebug($"Stuck monsters: {Names.Describe(e)} hadn't moved for {Time.time - t.since:0} s; walking it {Vector3.Distance(from, goal):0} m toward the main entrance");
         }
 

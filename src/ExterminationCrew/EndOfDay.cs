@@ -12,6 +12,7 @@ namespace ExterminationCrew
     {
         static TextMeshProUGUI line;
 
+        // Patched because the game fills its end-of-day screen here: the monsters line is added to it.
         [HarmonyPostfix, HarmonyPatch(typeof(HUDManager), nameof(HUDManager.FillEndGameStats))]
         static void Fill(HUDManager __instance)
         {

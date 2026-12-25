@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.44: the Masked defend themselves. The owner's words (2026-12-23): "Masked also defend themselves against monsters, using
+    /// <summary>The Masked defend themselves. The owner's words (2026-12-23): "Masked also defend themselves against monsters, using
     /// their vomit attack. Their vomit just makes other monsters flee them (permanently, for the rest of the round) but does no damage."
     /// No mod in the pack gives the Masked a ranged attack (checked: Mirage, MirageCore, Mask Fixes, Masked Invis Fix, Soft Mask Killer,
     /// SCP-035 Mask (a cosmetic), Natural Selection, Fair AI, EnemyLoot), so this is EC's own:

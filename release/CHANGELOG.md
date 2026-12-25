@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.48
+- Code clean-up; no change in behaviour.
+
 ## 0.4.47
 - **Starting a lobby is faster.** The mod used to read every monster's code each time a lobby started, then throw most of it away because the monster was already in its database (2 to 7 seconds in a big pack, every lobby). Now a monster in the database at the same version of its mod isn't read at all, and the others are read once per game session. The tiers and numbers come out the same. The log says how long it took: `Monster numbers: N monsters rated in X ms; code read for M`.
 - **Bodies no longer pile up in memory.** A body's posed model was never freed when the body was sold or the lobby closed (about 0.5 to 3 MB a body, estimated). Each body now frees its own model when it goes.

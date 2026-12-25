@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.43: monsters that hunt players hunt the Masked too. The owner's words (2026-12-23): "as part of EC, all monsters which
+    /// <summary>Monsters that hunt players hunt the Masked too. The owner's words (2026-12-23): "as part of EC, all monsters which
     /// target players should target masked".
     ///
     /// Why not through the game's player helpers: TargetClosestPlayer, CheckLineOfSightForPlayer, GetClosestPlayer and the rest return a
@@ -56,7 +56,7 @@ namespace ExterminationCrew
         /// <summary>The Masked this monster hunts now, or null (host).</summary>
         internal static MaskedPlayerEnemy PreyOf(EnemyAI e) => e != null && hunts.TryGetValue(e, out var h) ? h.prey : null;
 
-        /// <summary>0.4.44: stop this monster's hunt (it was vomited on).</summary>
+        /// <summary>Stop this monster's hunt (it was vomited on).</summary>
         internal static void Forget(EnemyAI e) { if (e != null && hunts.ContainsKey(e)) End(e); }
 
         static bool Active => On != null && HostRules.Value(On) && Plugin.On && ExterminationCrew.Hunt.IsServer;
@@ -100,7 +100,7 @@ namespace ExterminationCrew
                 MaskedPlayerEnemy best = null; float bd = sight * sight;
                 foreach (var m in masked)
                 {
-                    if (m.isOutside != e.isOutside || MaskedVomit.Fled(e, m)) continue;   // 0.4.44: never a Masked it fled from
+                    if (m.isOutside != e.isOutside || MaskedVomit.Fled(e, m)) continue;   // never a Masked it fled from
                     float d = (m.transform.position - e.transform.position).sqrMagnitude;
                     if (d < bd && Sees(e, m, sight)) { bd = d; best = m; }
                 }

@@ -29,7 +29,7 @@ namespace ExterminationCrew
     /// on every machine 0.8 s later, and it can't grab that player again for GrabCooldown seconds. A doomed player who is rescued (the giant is
     /// stunned mid-grab) keeps the health they had before the grab, and takes only the fall when dropped (her answer 2026-12-12, Q98: "If the
     /// giant is stunned before it eats you, you take no damage other than the fall damage of being dropped").
-    /// 0.4.30 (queue item 44, her words 2026-12-18: "no monster should truly one-shot. All monsters, modded or vanilla, which "one-shot"
+    /// Also (queue item 44, her words 2026-12-18: "no monster should truly one-shot. All monsters, modded or vanilla, which "one-shot"
     /// should instead deal 100 damage"): the host's settings count and reach everyone (message ExterminationCrew.KillRules); a survivor
     /// gets a short grace (Monster damage/KillGraceSeconds, 3 s) in which no monster's code can hurt or kill them; and the monster lets go
     /// at once on every machine: a Kidnapper Fox stops reeling in and drops its kill animation, a Bracken ends its kill animation, the
@@ -40,7 +40,7 @@ namespace ExterminationCrew
     {
         const string SurvivedMsg = "ExterminationCrew.Survived", LetGoMsg = "ExterminationCrew.LetGo", LetGoAllMsg = "ExterminationCrew.LetGoAll", RulesMsg = "ExterminationCrew.KillRules";
         internal static ConfigEntry<float> GrabCooldown, Grace;
-        // the host's settings, as it sent them (0.4.30); null until they arrive, then the host's count on a guest's machine
+        // the host's settings, as it sent them; null until they arrive, then the host's count on a guest's machine
         static bool? hostOn; static int? hostDamage; static float? hostCooldown, hostGrace;
         static float graceUntil = -1f; static bool graceSaid;
         static bool holdDeath, wouldDie;
@@ -53,7 +53,7 @@ namespace ExterminationCrew
         static bool Guest => NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient && !NetworkManager.Singleton.IsServer;
         internal static bool Active => Plugin.On && On != null && (Guest && hostOn.HasValue ? hostOn.Value : On.Value);
         internal static int Damage => Guest && hostDamage.HasValue ? hostDamage.Value : KillDamage?.Value ?? 100;
-        /// <summary>A would-be kill's damage for this monster: InstantKillDamage, or its auto-balanced cap when lower (0.4.36, AutoBalance.cs).</summary>
+        /// <summary>A would-be kill's damage for this monster: InstantKillDamage, or its auto-balanced cap when lower (AutoBalance.cs).</summary>
         internal static int DamageFor(Type who) { int cap = AutoBalance.CapFor(who); return cap > 0 ? Math.Min(cap, Damage) : Damage; }
         /// <summary>DamagePlayer is running for a converted kill or a grab: its damage is already the monster's own.</summary>
         internal static bool Converting => inner || holdDeath;
@@ -74,7 +74,6 @@ namespace ExterminationCrew
                 "The damage a would-be instant kill does (100 = a full-health player with no protection). The host's setting counts.", new AcceptableValueRange<int>(1, 1000)));
             GrabCooldown = cfg.Bind("Monster damage", "GrabCooldown", 5f, new ConfigDescription(
                 "Seconds before a Forest Giant or Masked that grabbed a player without killing them can grab that player again. The host's setting counts.", new AcceptableValueRange<float>(0f, 60f)));
-            // 0.4.30: a new key
             Grace = cfg.Bind("Monster damage", "KillGraceSeconds", 3f, new ConfigDescription(
                 "After surviving a would-be instant kill or a grab, seconds in which no monster can hurt that player, so they can get away (the Kidnapper Fox would otherwise bite again at once). 0 = none. The host's setting counts.", new AcceptableValueRange<float>(0f, 10f)));
             foreach (var e in new ConfigEntryBase[] { On, KillDamage, GrabCooldown, Grace })
@@ -114,6 +113,7 @@ namespace ExterminationCrew
             nm.CustomMessagingManager.RegisterNamedMessageHandler(LetGoAllMsg, (from, r) => { r.ReadValueSafe(out ulong id); r.ReadValueSafe(out int p); LetGoHere(id, p); });
         }
 
+        // Patched because a lobby ends here: the handlers and the host's rules belong to that lobby.
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -122,6 +122,7 @@ namespace ExterminationCrew
             hostOn = null; hostDamage = null; hostCooldown = null; hostGrace = null;
         }
 
+        // Patched to know when each Masked came into the level.
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
         static void Spawned(EnemyAI __instance)
         {
@@ -168,17 +169,17 @@ namespace ExterminationCrew
 
         /// <summary>The type whose code this frame is, and the method's name. A method another mod patches runs as a copy with no type of its
         /// own ("DMD&lt;DressGirlAI::OnCollideWithPlayer&gt;"); when Harmony can't say what it's a copy of, the type is read from that name.
-        /// (0.4.33: with Coroner installed the Ghost Girl's touch is such a copy, so she still killed outright.)</summary>
+        /// (With Coroner installed the Ghost Girl's touch is such a copy, so without this she would still kill outright.)</summary>
         static Type Owner(StackFrame f, out string name)
         {
             MethodBase m = null;
-            try { m = Harmony.GetMethodFromStackframe(f); } catch { }
-            if (m?.DeclaringType == null) try { m = f.GetMethod(); } catch { }
+            try { m = Harmony.GetMethodFromStackframe(f); } catch { /* Harmony can't say what this frame is a copy of: the frame's own method is asked next */ }
+            if (m?.DeclaringType == null) try { m = f.GetMethod(); } catch { /* a frame with no method to give: read from its name below */ }
             name = m?.Name;
             if (m?.DeclaringType != null) return m.DeclaringType;
             string full = name;
             if (full == null || full.IndexOf("::", StringComparison.Ordinal) < 0)
-                try { full = internalName?.Invoke(f, null) as string; } catch { }
+                try { full = internalName?.Invoke(f, null) as string; } catch { /* the runtime has no internal name for this frame: its owner stays unknown */ }
             if (string.IsNullOrEmpty(full)) return null;
             int lt = full.IndexOf("DMD<", StringComparison.Ordinal);
             var hit = Copy.Match(lt >= 0 ? full.Substring(lt + 4) : full);
@@ -191,14 +192,19 @@ namespace ExterminationCrew
             {
                 if (type == nameof(PlayerControllerB)) t = typeof(PlayerControllerB);
                 else foreach (var a in monsterMods)
-                {
-                    try { t = a.GetTypes().FirstOrDefault(x => x.Name == type); } catch (ReflectionTypeLoadException e) { t = e.Types.FirstOrDefault(x => x != null && x.Name == type); }
-                    if (t != null) break;
-                }
+                    {
+                        try { t = a.GetTypes().FirstOrDefault(x => x.Name == type); } catch (ReflectionTypeLoadException e) { t = e.Types.FirstOrDefault(x => x != null && x.Name == type); }
+                        if (t != null) break;
+                    }
             }
             return copyTypes[type] = t;
         }
         static readonly MethodInfo internalName = typeof(StackFrame).GetMethod("GetInternalMethodName", BindingFlags.Instance | BindingFlags.NonPublic);
+        // the monsters' own "let go" code, looked up once
+        static readonly MethodInfo girlStopChasing = AccessTools.Method(typeof(DressGirlAI), "StopChasing");
+        static readonly MethodInfo foxCancelReeling = AccessTools.Method(typeof(BushWolfEnemy), "CancelReelingPlayerIn");
+        static readonly MethodInfo foxCancelKill = AccessTools.Method(typeof(BushWolfEnemy), "CancelKillAnimation");
+        static readonly MethodInfo giantStopKill = AccessTools.Method(typeof(ForestGiantAI), "StopKillAnimation");
 
 #if DEBUG
         /// <summary>Debug builds: what was on the stack when a death was let through with no monster found.</summary>
@@ -231,6 +237,7 @@ namespace ExterminationCrew
             return null;
         }
 
+        // Patched first because every kill of a player comes through here: a monster's outright kill becomes damage instead.
         [HarmonyPrefix, HarmonyPatch(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer)), HarmonyPriority(Priority.First)]
         static bool Kill(PlayerControllerB __instance, Vector3 bodyVelocity, ref bool spawnBody, CauseOfDeath causeOfDeath, int deathAnimation,
             ref Vector3 positionOffset, ref bool setOverrideDropItems)
@@ -276,6 +283,7 @@ namespace ExterminationCrew
         }
 
         // ---------- Forest Giant and Masked grabs ----------
+        // Patched because a grab starts with the monster touching the player, on that player's machine.
         [HarmonyPrefix, HarmonyPatch(typeof(ForestGiantAI), nameof(ForestGiantAI.OnCollideWithPlayer))]
         static bool GiantTouch(ForestGiantAI __instance) => Touch(__instance);
         [HarmonyPostfix, HarmonyPatch(typeof(ForestGiantAI), nameof(ForestGiantAI.OnCollideWithPlayer))]
@@ -293,6 +301,7 @@ namespace ExterminationCrew
             touching = e; return true;
         }
 
+        // Patched because these are the calls the touched player's game makes to start the grab.
         [HarmonyPrefix, HarmonyPatch(typeof(ForestGiantAI), nameof(ForestGiantAI.GrabPlayerServerRpc))]
         static void GiantGrab(ForestGiantAI __instance, int playerId) => Grab(__instance, playerId);
         [HarmonyPrefix, HarmonyPatch(typeof(MaskedPlayerEnemy), nameof(MaskedPlayerEnemy.KillPlayerAnimationServerRpc))]
@@ -350,7 +359,7 @@ namespace ExterminationCrew
         {
             yield return null;   // after the rest of her touch code (she hides and goes quiet)
             if (girl == null || !girl.IsOwner || girl.currentBehaviourStateIndex != 1) yield break;
-            try { AccessTools.Method(typeof(DressGirlAI), "StopChasing").Invoke(girl, null); Plugin.Log.LogInfo($"The Ghost Girl stops chasing {p.playerUsername} (survived)."); }
+            try { girlStopChasing.Invoke(girl, null); Plugin.Log.LogInfo($"The Ghost Girl stops chasing {p.playerUsername} (survived)."); }
             catch (Exception x) { Plugin.Log.LogWarning("The Ghost Girl couldn't stop chasing: " + (x.InnerException ?? x).Message); }
         }
 
@@ -388,15 +397,15 @@ namespace ExterminationCrew
                     // the Kidnapper Fox: stop reeling the player in and drop its kill animation (its own code, as when it's hit)
                     if (fox.draggingPlayer == null || fox.draggingPlayer == p)
                     {
-                        AccessTools.Method(typeof(BushWolfEnemy), "CancelReelingPlayerIn").Invoke(fox, null);
-                        AccessTools.Method(typeof(BushWolfEnemy), "CancelKillAnimation").Invoke(fox, null);
+                        foxCancelReeling.Invoke(fox, null);
+                        foxCancelKill.Invoke(fox, null);
                     }
                     if (p != null && p.IsOwner) { p.inShockingMinigame = false; p.inSpecialInteractAnimation = false; p.shockingTarget = null; p.disableInteract = false; }
                     Plugin.Log.LogInfo($"The Kidnapper Fox lets go of {p?.playerUsername ?? "its player"}.");
                     return;
                 }
                 if (held != null && p != null && held != p) return;   // it holds someone else
-                if (e is ForestGiantAI) AccessTools.Method(typeof(ForestGiantAI), "StopKillAnimation").Invoke(e, null);
+                if (e is ForestGiantAI) giantStopKill.Invoke(e, null);
                 if (e is FlowermanAI bracken && bracken.inKillAnimation) bracken.FinishKillAnimation(false);
                 // a monster that doesn't hold anyone keeps whatever special animation of its own it's in
                 if (held != null || e is ForestGiantAI || e is MaskedPlayerEnemy) e.CancelSpecialAnimationWithPlayer();

@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.44: the Company pays for kills in silver. The owner's words (2026-12-23): "every kill by a player (or by a trap that has
+    /// <summary>The Company pays for kills in silver. The owner's words (2026-12-23): "every kill by a player (or by a trap that has
     /// been researched to be safe by a player but attacks a monster and kills it) gets paid out with silver by the company the next time the
     /// party arrives in gordion. This is controlled by a config".
-    /// - Which kills: a player's (the last hit, within the kill window, was a player's), or a safe trap's (Company R&D's Safe Turrets, Safe
+    /// - Which kills: a player's (the last hit, within the kill window, was a player's), or a safe trap's (Company R&amp;D's Safe Turrets, Safe
     ///   Landmines, Safe Spike Traps and the safe modded traps). Kills by other monsters, by traps nobody made safe, and despawns pay nothing;
     ///   a Masked's vomit is never a kill. Traps (mobs that can't move) pay nothing.
     /// - How much: what the monster's body would sell for (Bodies.Price: the BodyValues tables, the harmless values, the moon and game

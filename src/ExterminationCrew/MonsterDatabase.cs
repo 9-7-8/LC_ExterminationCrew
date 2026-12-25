@@ -27,9 +27,11 @@ namespace ExterminationCrew
             public float chaseSpeed, powerLevel;  // agent speed the code sets while chasing (0 = the prefab's); the game's PowerLevel (info only)
             public int maxCount;                  // the game's MaxCount (info only)
             public string source, notes;          // where the numbers came from
-            // 0.4.37 (the owner, 2026-12-23): EC's own numbers for a monster that ships unkillable, used whatever the mod's version
+            // The owner, 2026-12-23: EC's own numbers for a monster that ships unkillable, used whatever the mod's version
             public int ecHealth;                  // its health under EC (0 = none; see Killable.DefaultHealth)
-            public int balanceHealth;             // 0.4.44: EC's health for a killable monster that's too tough in the pack (0 = its own)
+#pragma warning disable CS0649   // only ever filled in by JsonUtility, from monsters.json
+            public int balanceHealth;             // EC's health for a killable monster that's too tough in the pack (0 = its own)
+#pragma warning restore CS0649
             public string bodyValue;              // its body's worth "least-most" before the multipliers (empty = BodyValues / by power level)
         }
 
@@ -112,12 +114,25 @@ namespace ExterminationCrew
                 ecVersion = Plugin.Version,
                 monsters = ratings.Select(r => new Entry
                 {
-                    name = r.Name, mod = r.Mod, modVersion = r.ModVersion, aiClass = r.Class,
-                    canHurt = r.CanHurt, canDie = r.OwnCanDie, killsOutright = r.Kills, trap = r.Trap,
-                    health = r.OwnHealth, damage = r.Damage, cooldown = r.CooldownFound ? r.Cooldown : 0f, speed = r.Speed, chaseSpeed = r.ChaseSpeed,
-                    powerLevel = r.Type.PowerLevel, maxCount = r.Type.MaxCount,
-                    source = r.Source, notes = Find(r.Name, r.Mod)?.notes ?? "",
-                    ecHealth = Find(r.Name, r.Mod)?.ecHealth ?? 0, bodyValue = Find(r.Name, r.Mod)?.bodyValue ?? "",
+                    name = r.Name,
+                    mod = r.Mod,
+                    modVersion = r.ModVersion,
+                    aiClass = r.Class,
+                    canHurt = r.CanHurt,
+                    canDie = r.OwnCanDie,
+                    killsOutright = r.Kills,
+                    trap = r.Trap,
+                    health = r.OwnHealth,
+                    damage = r.Damage,
+                    cooldown = r.CooldownFound ? r.Cooldown : 0f,
+                    speed = r.Speed,
+                    chaseSpeed = r.ChaseSpeed,
+                    powerLevel = r.Type.PowerLevel,
+                    maxCount = r.Type.MaxCount,
+                    source = r.Source,
+                    notes = Find(r.Name, r.Mod)?.notes ?? "",
+                    ecHealth = Find(r.Name, r.Mod)?.ecHealth ?? 0,
+                    bodyValue = Find(r.Name, r.Mod)?.bodyValue ?? "",
                 }).ToArray(),
             };
             File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "ExterminationCrew-monsters.json"), JsonUtility.ToJson(book, true));

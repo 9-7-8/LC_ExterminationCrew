@@ -193,14 +193,19 @@ namespace ExterminationCrew
                     yield return AliveAgain();
                     // the fox leaves at once on a moon with no vain shrouds, so some grow first
                     var mold = FindObjectOfType<MoldSpreadManager>();
-                    if (mold != null && !mold.GetWeeds()) { try
+                    if (mold != null && !mold.GetWeeds())
+                    {
+                        try
                         {
                             // away from the ship (the game ignores weeds within 28 m of it); the moon's own growth has already finished, so it's told it hasn't
                             var ship = StartOfRound.Instance.shipLandingPosition.position;
                             var at = RoundManager.Instance.outsideAINodes.Where(n => n != null).OrderBy(n => Mathf.Abs(Vector3.Distance(n.transform.position, ship) - 60f)).First().transform.position;
                             Traverse.Create(mold).Field("finishedGeneratingMold").SetValue(false);
                             mold.GenerateMold(at + Vector3.up, 10);
-                        } catch (Exception x) { Fact("weeds: " + x.Message); } yield return new WaitForSeconds(1f); }
+                        }
+                        catch (Exception x) { Fact("weeds: " + x.Message); }
+                        yield return new WaitForSeconds(1f);
+                    }
                     var fox = Spawn("BushWolfEnemy", 6f) as BushWolfEnemy;
                     if (fox != null) yield return new WaitForSeconds(2f);
                     if (fox == null || !fox.IsSpawned || fox.isEnemyDead) Fact("SKIPPED no instant kill BushWolfEnemy: it left (no weeds on this moon)");

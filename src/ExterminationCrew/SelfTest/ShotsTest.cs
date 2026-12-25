@@ -411,7 +411,7 @@ namespace ExterminationCrew
                 Fact($"{t.enemyName}: at {take.Where}, {used.Count} renderer(s), {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} m, camera {camDist:0.0} m away, fills {frac * 100f:0.0}%{(frac < MinFill ? " (small)" : frac > MaxFill ? " (large)" : "")}{(edge ? " (touches the edge)" : "")}, {take.Hidden.Count} thing(s) in the way hidden");
             }
 
-            const float MinFill = 0.20f, MaxFill = 0.45f, AimFill = 0.30f;
+            const float MinFill = 0.20f, MaxFill = 0.45f;
 
             /// <summary>Monsters that fade with distance from the player (the Clay Surgeon sets its material's _AlphaCutoff from
             /// it; its AI is stopped for the picture, so it would stay faded): every material that cuts away more than half is
@@ -722,26 +722,6 @@ namespace ExterminationCrew
                     }
                 if (scored.Count == 0) scored.Add((centre + fwd * dist + Vector3.up * dist * 0.25f, 0f));
                 return scored.OrderByDescending(s => s.score).Select(s => s.at).ToList();
-            }
-
-            /// <summary>Hides (for this picture) every scene renderer between the camera and the monster: foliage, catwalks, rocks.
-            /// Big ground meshes (over 40 m) stay.</summary>
-            static void HideBetween(Take take, EnemyAI e, Vector3 from, Bounds b)
-            {
-                var ray = new Ray(from, (b.center - from).normalized);
-                float far = Vector3.Distance(from, b.center) - Mathf.Min(b.extents.magnitude, Vector3.Distance(from, b.center) * 0.8f);
-                foreach (var r in Object.FindObjectsOfType<Renderer>())
-                {
-                    if (r == null || !r.enabled || r.transform.IsChildOf(e.transform) || r.gameObject.name.StartsWith("ECS ")) continue;
-                    if (r.bounds.size.magnitude > 40f) continue;
-                    if (r.GetComponentInParent<GameNetcodeStuff.PlayerControllerB>() != null) continue;
-                    var grown = r.bounds; grown.Expand(0.2f);
-                    if (grown.Contains(from) || (grown.IntersectRay(ray, out float d) && d < far))
-                    {
-                        r.enabled = false;
-                        take.Hidden.Add(r);
-                    }
-                }
             }
 
             static void Unhide(Take take)

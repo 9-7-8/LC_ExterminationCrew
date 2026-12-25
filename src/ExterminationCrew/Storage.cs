@@ -67,6 +67,7 @@ namespace ExterminationCrew
             siuGetId = AccessTools.Method(t, "GetID", new[] { typeof(Item) });
             var getItem = AccessTools.Method(t, "GetItem", new[] { typeof(string) });
             if (siuGetId == null || getItem == null) { Plugin.Log.LogWarning("Ship Inventory is here but not as expected: stored bodies may not come back"); return; }
+            // Patched because Ship Inventory finds a stored item's Item by name here, and only knows the bodies it is told about.
             harmony.Patch(getItem, prefix: new HarmonyMethod(typeof(Storage), nameof(BeforeFind)));
             Plugin.Log.LogInfo("Ship Inventory: stored bodies can be taken out again");
         }

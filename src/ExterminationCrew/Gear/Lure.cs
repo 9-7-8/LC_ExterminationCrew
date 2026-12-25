@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.39: Monster Pheromones and Ship Pheromones. While any are out, a monster that has no player to chase (no target, and
+    /// <summary>Monster Pheromones and Ship Pheromones. While any are out, a monster that has no player to chase (no target, and
     /// nobody in its sight) walks to the nearest pheromones on its side of the facility walls, from any distance, at its own wandering
     /// pace; a player it sees always comes first (its own code decides what to do about them). Ship Pheromones draw outside monsters to
     /// the ship and inside ones to the main entrance.
@@ -72,6 +72,7 @@ namespace ExterminationCrew
             var m = Step(e.GetType());
             if (m == null || patched.Contains(m)) return;
             patched.Add(m);
+            // Patched (once per monster class) because the lure has to steer after the monster's own AI step has set its destination.
             try { Plugin.Harmony.Patch(m, postfix: new HarmonyMethod(typeof(Lure), nameof(After)) { priority = Priority.Last }); }
             catch (Exception x) { Plugin.Log.LogWarning($"Pheromones: couldn't follow {e.GetType().Name}'s AI: {x.Message}"); }
         }

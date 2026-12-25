@@ -1,35 +1,33 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
-using GameNetcodeStuff;
 using HarmonyLib;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.44: for traps, the Masked are players. The owner's words (2026-12-23): "masked should, for EC, be treated exactly like
-    /// players. They get targeted by monsters, set off traps." Her pick on Company R&D's safe traps: they spare the Masked too, exactly like
+    /// <summary>For traps, the Masked are players. The owner's words (2026-12-23): "masked should, for EC, be treated exactly like
+    /// players. They get targeted by monsters, set off traps." Her pick on Company R&amp;D's safe traps: they spare the Masked too, exactly like
     /// players. So a trap nobody made safe treats a Masked as it treats a player, and a safe one leaves it alone.
     /// The game's traps only look for players (a turret's CheckForPlayersInLineOfSight, a mine's OnTriggerEnter on the "Player" tag, a spike
     /// trap's laser on the player layer); their damage already reaches monsters (a mine's blast, the spikes coming down). So the host adds
     /// the Masked as a trigger, for every MaskedPlayerEnemy and anything made from it (Mirage's and other mods' Masked are that type):
     /// - Landmines: a Masked stepping on one presses it (the beep) and stepping off sets it off, as a player does. Left to Fair AI when it's
     ///   installed: its mines already go off under monsters, the Masked among them, by its own per-monster settings.
-    /// - Turrets: one that has no player and sees a Masked in its swing (30 m, line of sight) fires at it, as Company R&D's Safe Turrets fire
+    /// - Turrets: one that has no player and sees a Masked in its swing (30 m, line of sight) fires at it, as Company R&amp;D's Safe Turrets fire
     ///   at monsters: the gun turns to it on every computer, the host hits it once every 0.5 s (a Masked has 4 health). A player in its sight
     ///   is the game's again at once. Left to Fair AI when it's installed (its turrets already target monsters).
     /// - Spike roof traps: a Masked breaking the laser slams it, and one that slams on a timer no longer waits while a Masked is near (the
     ///   game waits while monsters are near, unless a player is). The spikes then kill the Masked under them as the game's do.
     /// - Banana peels (Bozoros): a Masked on one slips (stunned 2 s) and the peel is used up, as for a player.
-    /// A trap Company R&D made safe is skipped here; Company R&D 0.20.5 makes its safe traps spare the Masked while SafeTrapsSpareMasked is
+    /// A trap Company R&amp;D made safe is skipped here; Company R&amp;D 0.20.5 makes its safe traps spare the Masked while SafeTrapsSpareMasked is
     /// on (read through Api.SafeTrapsSpareMasked). Switched-off traps (No Unfair Traps) stay off. Host-authoritative; settings in
     /// "Masked like players".
     /// Also here: who a trap's hit counts as (Hunt.TrapRunning), for the kill pay: a hit or kill inside a turret's Update, a mine's Detonate
-    /// or a spike trap's slam is a trap's, and a safe trap's if Company R&D made that kind safe.</summary>
+    /// or a spike trap's slam is a trap's, and a safe trap's if Company R&amp;D made that kind safe.</summary>
     [HarmonyPatch]
     internal static class MaskedTraps
     {
@@ -59,7 +57,7 @@ namespace ExterminationCrew
         static bool crdLooked;
         static readonly Dictionary<string, (int frame, bool safe)> safeCache = new Dictionary<string, (int, bool)>();
 
-        /// <summary>Has Company R&D made this kind of trap safe (researched and switched on)?</summary>
+        /// <summary>Has Company R&amp;D made this kind of trap safe (researched and switched on)?</summary>
         internal static bool Safe(string id)
         {
             if (!crdLooked)
@@ -93,6 +91,8 @@ namespace ExterminationCrew
         static void Enter(string id, out int state) { state = Hunt.TrapRunning; Hunt.TrapRunning = Safe(id) ? Hunt.BySafeTrap : Hunt.ByTrap; }
         static void Leave(int state) => Hunt.TrapRunning = state;
 
+        // The three traps' own code is patched (first in, and a finalizer out, so an error can't leave it set) to know that a hit
+        // landing meanwhile is that trap's.
         [HarmonyPrefix, HarmonyPatch(typeof(Turret), "Update"), HarmonyPriority(Priority.First)]
         static void TurretIn(out int __state) => Enter(TurretId, out __state);
         [HarmonyFinalizer, HarmonyPatch(typeof(Turret), "Update")]

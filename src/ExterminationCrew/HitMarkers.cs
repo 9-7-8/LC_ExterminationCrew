@@ -78,7 +78,7 @@ namespace ExterminationCrew
             catch (Exception e) { Plugin.Log.LogWarning("Hit marker failed: " + e.Message); }
         }
 
-        /// <summary>0.4.46: a punch that landed but only added a fraction of a damage point (it carries to the next punch): the
+        /// <summary>A punch that landed but only added a fraction of a damage point (it carries to the next punch): the
         /// marker and tick still show, no damage line.</summary>
         internal static void Glance(EnemyAI ai, PlayerControllerB playerWhoHit)
         {
@@ -127,7 +127,7 @@ namespace ExterminationCrew
             using (var w = new FastBufferWriter(256, Allocator.Temp))
             {
                 w.WriteValueSafe(name); w.WriteValueSafe(who);
-                w.WriteValueSafe(left); w.WriteValueSafe(more);   // 0.4.35; an older joiner reads only the first two
+                w.WriteValueSafe(left); w.WriteValueSafe(more);   // a joiner older than 0.4.35 reads only the first two
                 Hunt.ToClients(KillMsg, w);   // not to the host itself: it has just shown the line above (to all, the host saw it twice)
             }
         }
@@ -157,6 +157,7 @@ namespace ExterminationCrew
             View.Get().Line(line + Remaining(left, more), mine);
         }
 
+        // Patched because a lobby begins here: the hit and kill messages are listened for.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
@@ -165,12 +166,16 @@ namespace ExterminationCrew
             if (!NetworkManager.Singleton.IsServer)
             {
                 msg.RegisterNamedMessageHandler(HitBackMsg, (_, r) => { r.ReadValueSafe(out string n); r.ReadValueSafe(out int f); r.ReadValueSafe(out int l); GotHitBack(n, f, l); });
-                msg.RegisterNamedMessageHandler(KillMsg, (_, r) => { r.ReadValueSafe(out string n); r.ReadValueSafe(out int w); int left = -1; bool more = false;
+                msg.RegisterNamedMessageHandler(KillMsg, (_, r) =>
+                {
+                    r.ReadValueSafe(out string n); r.ReadValueSafe(out int w); int left = -1; bool more = false;
                     if (r.TryBeginRead(sizeof(int) + 1)) { r.ReadValue(out left); r.ReadValue(out more); }
-                    GotKill(n, w, left, more); });
+                    GotKill(n, w, left, more);
+                });
             }
         }
 
+        // Patched because a lobby ends here: the handlers belong to that lobby.
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -182,7 +187,7 @@ namespace ExterminationCrew
         static string Name(EnemyAI ai)
         {
             string n = ai?.enemyType?.enemyName;
-            try { var s = ai?.GetComponentInChildren<ScanNodeProperties>(); if (s != null && !string.IsNullOrEmpty(s.headerText)) n = s.headerText; } catch { }
+            try { var s = ai?.GetComponentInChildren<ScanNodeProperties>(); if (s != null && !string.IsNullOrEmpty(s.headerText)) n = s.headerText; } catch { /* a monster being destroyed as it is named: its type's name is used */ }
             return string.IsNullOrEmpty(n) ? "Monster" : n;
         }
 
@@ -302,8 +307,8 @@ namespace ExterminationCrew
             static TMP_FontAsset Font()
             {
                 if (font != null) return font;
-                try { font = FindObjectOfType<Terminal>()?.screenText?.textComponent?.font; } catch { }
-                if (font == null) try { font = HUDManager.Instance?.controlTipLines?.FirstOrDefault(x => x != null)?.font; } catch { }
+                try { font = FindObjectOfType<Terminal>()?.screenText?.textComponent?.font; } catch { /* no terminal in this scene: the HUD's font is tried next */ }
+                if (font == null) try { font = HUDManager.Instance?.controlTipLines?.FirstOrDefault(x => x != null)?.font; } catch { /* no HUD yet: asked again on the next line shown */ }
                 return font;
             }
 

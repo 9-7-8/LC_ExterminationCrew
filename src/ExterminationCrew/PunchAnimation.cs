@@ -5,9 +5,17 @@ using UnityEngine;
 namespace ExterminationCrew
 {
     /// <summary>How a punch from Extermination Crew's own fists looks (`Punching/Animation`).</summary>
-    public enum PunchLook { Own, VanillaThrow, None }
+    public enum PunchLook
+    {
+        /// <summary>Extermination Crew's own jab and cross, posed in code.</summary>
+        Own,
+        /// <summary>The game's own throw animation.</summary>
+        VanillaThrow,
+        /// <summary>No animation: only the hit.</summary>
+        None,
+    }
 
-    /// <summary>0.4.41: Extermination Crew's own punch animation, made here in code (nothing from another mod, no emote library).
+    /// <summary>Extermination Crew's own punch animation, made here in code (nothing from another mod, no emote library).
     /// A boxing guard, a left jab and a right cross, in turn. Each frame of a punch, right after the player's own LateUpdate (so
     /// after the animator), the arm bones are turned on top of whatever pose the animator gave them:
     /// - the upper arm and forearm are aimed along directions in the player's space (right, up, forward), so the pose doesn't
@@ -22,7 +30,7 @@ namespace ExterminationCrew
     internal static class PunchAnimation
     {
         const float BlendIn = 0.08f, BlendOut = 0.15f, Linger = 0.2f, Hold = 0.45f;
-        /// <summary>The share of the punch time at which the fist is at full reach: the hit lands then (Punching.Land, 0.4.45).</summary>
+        /// <summary>The share of the punch time at which the fist is at full reach: the hit lands then (Punching.Land).</summary>
         internal const float Reach = 0.3f;
         const float JabTwist = 9f, CrossTwist = 22f, ShoulderRoll = 12f, FistTurn = 60f, FirstPersonLift = 0.3f;
         static readonly string[] Names = { "spine.002", "spine.003", "shoulder.L", "shoulder.R", "arm.L_upper", "arm.R_upper", "arm.L_lower", "arm.R_lower", "hand.L", "hand.R" };
@@ -75,6 +83,7 @@ namespace ExterminationCrew
         static State[] states = new State[0];
 
         internal static void Start(Harmony harmony) =>
+            // Patched because the arm has to be posed after the game's animator has posed the body for this frame.
             harmony.Patch(AccessTools.Method(typeof(PlayerControllerB), "LateUpdate"), postfix: new HarmonyMethod(typeof(PunchAnimation), nameof(After)));
 
         internal static void Clear() { for (int i = 0; i < states.Length; i++) if (states[i] != null) { states[i].live = false; states[i].p = null; } }

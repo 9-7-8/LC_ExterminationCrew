@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.39: the Witchstone's sight. For a while, every live monster on your side of the facility walls (inside if you're
+    /// <summary>The Witchstone's sight. For a while, every live monster on your side of the facility walls (inside if you're
     /// inside, outside if you're out) is drawn with a white glow that shows through walls, wherever it is on the map. Only on this
     /// game: each player who used a Witchstone (or everyone, with Ship Witchstone) sees it on their own screen.
     /// Each visible part of a monster gets a copy that shares its mesh (and bones, so it moves with it) with one see-through white
@@ -107,10 +107,10 @@ namespace ExterminationCrew
             var white = new Color(1f, 1f, 1f, 0.35f);
             foreach (var p in new[] { "_UnlitColor", "_BaseColor", "_Color" }) if (glow.HasProperty(p)) glow.SetColor(p, white);
             foreach (var p in new[] { "_UnlitColorMap", "_BaseColorMap", "_MainTex", "_EmissiveColorMap" }) if (glow.HasProperty(p)) glow.SetTexture(p, null);
-            try { UnityEngine.Rendering.HighDefinition.HDMaterial.SetSurfaceType(glow, true); } catch { }
+            try { UnityEngine.Rendering.HighDefinition.HDMaterial.SetSurfaceType(glow, true); } catch { /* a render pipeline without this call: the properties set below do the same job */ }
             foreach (var (p, v) in new[] { ("_SurfaceType", 1f), ("_BlendMode", 0f), ("_ZWrite", 0f), ("_TransparentZWrite", 0f), ("_CullMode", 0f), ("_CullModeForward", 0f), ("_DoubleSidedEnable", 1f) })
                 if (glow.HasProperty(p)) glow.SetFloat(p, v);
-            try { UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(glow); } catch { }
+            try { UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(glow); } catch { /* as above: the material works without the validation */ }
             // after the validation (which sets its own depth test): drawn through walls
             foreach (var p in new[] { "_ZTestTransparent", "_ZTestDepthEqualForOpaque", "_ZTestMode" }) if (glow.HasProperty(p)) glow.SetFloat(p, (float)UnityEngine.Rendering.CompareFunction.Always);
             glow.renderQueue = 3100;

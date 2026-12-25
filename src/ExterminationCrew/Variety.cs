@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.44: the day's spawn picks spread over the moon's list. The owner (2026-12-23): "right now it seems to just be spawning
+    /// <summary>The day's spawn picks spread over the moon's list. The owner (2026-12-23): "right now it seems to just be spawning
     /// scp 939 and scp 1507 and barely anything else", then "make sure that the same monster cannot spawn twice in a row".
     /// The game picks each new monster with one weighted roll (RoundManager.GetRandomWeightedIndex) inside AssignRandomEnemyToVent (inside,
     /// a vent), SpawnRandomOutsideEnemy and SpawnRandomDaytimeEnemy. While one of those runs on the host, its roll's weights (one per entry
@@ -57,6 +57,7 @@ namespace ExterminationCrew
             return g == Group.Inside ? l.Enemies : g == Group.Outside ? l.OutsideEnemies : g == Group.Daytime ? l.DaytimeEnemies : null;
         }
 
+        // Patched because a new day begins here: yesterday's picks are forgotten.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.LoadNewLevel))]
         static void NewDay()
         {
@@ -65,6 +66,8 @@ namespace ExterminationCrew
             ctx = Group.None;
         }
 
+        // The game's three pickers are patched (a prefix in, a finalizer out, so an error can't leave it set) to know which list
+        // the weighted roll below is for.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "AssignRandomEnemyToVent")] static void InsideStart() => ctx = Group.Inside;
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "SpawnRandomOutsideEnemy")] static void OutsideStart() => ctx = Group.Outside;
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), "SpawnRandomDaytimeEnemy")] static void DaytimeStart() => ctx = Group.Daytime;
@@ -73,6 +76,7 @@ namespace ExterminationCrew
         [HarmonyFinalizer, HarmonyPatch(typeof(RoundManager), "SpawnRandomOutsideEnemy")] static Exception OutsideEnd(Exception __exception) { ctx = Group.None; return __exception; }
         [HarmonyFinalizer, HarmonyPatch(typeof(RoundManager), "SpawnRandomDaytimeEnemy")] static Exception DaytimeEnd(Exception __exception) { ctx = Group.None; return __exception; }
 
+        // Patched because every spawn pick is this weighted roll: the weights are reshaped just before it, and the pick noted after.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.GetRandomWeightedIndex))]
         static void Shape(int[] weights)
         {
@@ -127,7 +131,7 @@ namespace ExterminationCrew
         }
 
         /// <summary>Is this type at its MaxAlive limit (alive now, plus waiting in a vent)?</summary>
-        static bool AtLimit(EnemyType t, Dictionary<string, int> limits, int g)
+        static bool AtLimit(EnemyType t, Dictionary<string, int> limits)
         {
             if (t == null || limits.Count == 0 || !limits.TryGetValue(Names.Norm(t.enemyName), out int lim)) return false;
             var rm = RoundManager.Instance;
@@ -155,7 +159,7 @@ namespace ExterminationCrew
                 if (t != null) picks[g].TryGetValue(t, out k);
                 int w = k <= 0 || decay >= 1f ? orig[i] : Mathf.Max(1, (int)(orig[i] * Mathf.Pow(decay, k)));
                 full[i] = w;
-                capped[i] = (max > 0 && k >= max) || AtLimit(t, limits, g) ? 0 : w;
+                capped[i] = (max > 0 && k >= max) || AtLimit(t, limits) ? 0 : w;
                 if (t != prev) otherEligible = true;
             }
             int[] Without(int[] a)

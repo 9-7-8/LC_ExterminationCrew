@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.39: the hunter's gear. Two scrap items (the Witchstone and Monster Pheromones, <see cref="GearItems"/>), their ship
+    /// <summary>The hunter's gear. Two scrap items (the Witchstone and Monster Pheromones, <see cref="GearItems"/>), their ship
     /// versions, used from the ship's terminal, and the HUNT page that lists the monsters still to kill for a full clear.
     /// The owner's rule for her pack: money buys gear, scrap buys progression. So the ship versions are Company R&amp;D research
     /// projects (paid in scrap) when Company R&amp;D is installed, and store purchases (paid in credits) without it. The HUNT page is free
@@ -30,11 +30,13 @@ namespace ExterminationCrew
         internal const string ShipWitchId = "ec_ship_witchstone", ShipPheroId = "ec_ship_pheromones", HuntId = "ec_hunt_list";
         internal const string ShipWitchName = "Ship Witchstone", ShipPheroName = "Ship Pheromones", HuntName = "Hunt list";
         const string StoreGuid = "nine78.storesections", Section = "EXTERMINATION";
+        // the values of the Acquire and HuntListUnlock settings, as they are written in settings files
+        const string ByResearch = "CompanyRnD", ByStore = "Store", Always = "AutoOn", Never = "Disabled", Free = "Free";
 
         internal static void Bind(ConfigFile cfg)
         {
             const string W = "Witchstone", P = "Pheromones", S = "Ship upgrades";
-            // 0.4.40 (the owner, 2026-12-23): gear, not scrap; how each of the four is had is its own setting
+            // The owner, 2026-12-23: gear, not scrap; how each of the four is had is its own setting
             const string GetHelp = " Store = bought in the store for credits; CompanyRnD = a Company R&D research project (the Store if Company R&D isn't installed);";
             WitchGet = cfg.Bind(W, "Acquire", "CompanyRnD", new ConfigDescription("How the crew gets Witchstones (gear, not scrap)." + GetHelp + " Disabled = never. The host's setting counts.", new AcceptableValueList<string>("Store", "CompanyRnD", "Disabled")));
             WitchPrice = cfg.Bind(W, "Price", 120, new ConfigDescription("What a Witchstone costs (credits): in the store, or in Company R&D's store once researched (that one is read at start). The host's setting counts.", new AcceptableValueRange<int>(0, 10000)));
@@ -110,7 +112,7 @@ namespace ExterminationCrew
                 }
                 catch (Exception e) { crdApi = null; crdResearched = null; Plugin.Log.LogWarning("Gear: couldn't add the research to Company R&D: " + (e.InnerException ?? e).Message); }
             }
-            if (!Crd && new[] { WitchGet, PheroGet, ShipWitchGet, ShipPheroGet, HuntUnlock }.Any(e => e.Value == "CompanyRnD"))
+            if (!Crd && new[] { WitchGet, PheroGet, ShipWitchGet, ShipPheroGet, HuntUnlock }.Any(e => e.Value == ByResearch))
                 Plugin.Log.LogWarning("Gear: Company R&D isn't installed (or has no research API): what is set to CompanyRnD is sold in the store instead");
             StoreSections();
         }
@@ -120,15 +122,15 @@ namespace ExterminationCrew
             if (!Crd || crdHide == null || crdShow == null) return;
             try
             {
-                bool research = HostRules.Value(HuntUnlock) == "CompanyRnD";
+                bool research = HostRules.Value(HuntUnlock) == ByResearch;
                 (research ? crdShow : crdHide).Invoke(null, new object[] { HuntId, "Extermination Crew: Terminal/HuntListUnlock isn't CompanyRnD" });
                 foreach (var (id, e) in new[] { (ShipWitchId, ShipWitchGet), (ShipPheroId, ShipPheroGet), (WitchId, WitchGet), (PheroId, PheroGet) })
                 {
                     if ((id == WitchId || id == PheroId) && !crdGear) continue;
-                    (HostRules.Value(e) == "CompanyRnD" ? crdShow : crdHide).Invoke(null, new object[] { id, $"Extermination Crew: {e.Definition.Section}/{e.Definition.Key} isn't CompanyRnD" });
+                    (HostRules.Value(e) == ByResearch ? crdShow : crdHide).Invoke(null, new object[] { id, $"Extermination Crew: {e.Definition.Section}/{e.Definition.Key} isn't CompanyRnD" });
                 }
             }
-            catch { }
+            catch { /* Company R&D's show and hide calls failed: its own list is left as it is */ }
         }
 
         static bool Researched(string id) { try { return Crd && (bool)crdResearched.Invoke(null, new object[] { id }); } catch { return false; } }
@@ -160,36 +162,37 @@ namespace ExterminationCrew
         {
             var e = b == Buy.ShipWitch ? ShipWitchGet : b == Buy.ShipPhero ? ShipPheroGet : b == Buy.Witch ? WitchGet : b == Buy.Phero ? PheroGet : HuntUnlock;
             string v = HostRules.Value(e);
-            if (b == Buy.Hunt) return v == "Free" ? "AutoOn" : v;
+            if (b == Buy.Hunt) return v == Free ? Always : v;
             bool crd = b == Buy.Witch || b == Buy.Phero ? Crd && crdGear : Crd;
-            return v == "CompanyRnD" && !crd ? "Store" : v;
+            return v == ByResearch && !crd ? ByStore : v;
         }
         static bool ShipHas(Buy b, string id)
         {
             switch (Mode(b))
             {
-                case "AutoOn": return true;
-                case "CompanyRnD": return Researched(id) || bought[(int)b];
-                case "Store": return bought[(int)b];
+                case Always: return true;
+                case ByResearch: return Researched(id) || bought[(int)b];
+                case ByStore: return bought[(int)b];
                 default: return false;
             }
         }
         internal static bool ShipWitchUnlocked => ShipHas(Buy.ShipWitch, ShipWitchId);
         internal static bool ShipPheroUnlocked => ShipHas(Buy.ShipPhero, ShipPheroId);
-        internal static bool ShipWitchOff => Mode(Buy.ShipWitch) == "Disabled";
-        internal static bool ShipPheroOff => Mode(Buy.ShipPhero) == "Disabled";
+        internal static bool ShipWitchOff => Mode(Buy.ShipWitch) == Never;
+        internal static bool ShipPheroOff => Mode(Buy.ShipPhero) == Never;
         internal static string Unlock() => HostRules.Value(HuntUnlock);
-        static bool HuntByResearch => HostRules.Value(HuntUnlock) == "CompanyRnD" && Crd;
-        static bool HuntByStore => HostRules.Value(HuntUnlock) == "Store" || HostRules.Value(HuntUnlock) == "CompanyRnD" && !Crd;
-        internal static bool HuntUnlocked => HostRules.Value(HuntUnlock) == "Free" || (HuntByResearch ? Researched(HuntId) : bought[2]);
-        static bool ForSale(Buy b) => b == Buy.Hunt ? HuntByStore && !bought[2] : b >= Buy.Witch ? Mode(b) == "Store" : Mode(b) == "Store" && !bought[(int)b];
+        static bool HuntByResearch => HostRules.Value(HuntUnlock) == ByResearch && Crd;
+        static bool HuntByStore => HostRules.Value(HuntUnlock) == ByStore || HostRules.Value(HuntUnlock) == ByResearch && !Crd;
+        internal static bool HuntUnlocked => HostRules.Value(HuntUnlock) == Free || (HuntByResearch ? Researched(HuntId) : bought[2]);
+        static bool ForSale(Buy b) => b == Buy.Hunt ? HuntByStore && !bought[2] : b >= Buy.Witch ? Mode(b) == ByStore : Mode(b) == ByStore && !bought[(int)b];
         static int Price(Buy b) => b == Buy.ShipWitch ? HostRules.Value(ShipWitchPrice) : b == Buy.ShipPhero ? HostRules.Value(ShipPheroPrice)
             : b == Buy.Witch ? HostRules.Value(WitchPrice) : b == Buy.Phero ? HostRules.Value(PheroPrice) : HostRules.Value(HuntPrice);
         static string NameOf(Buy b) => b == Buy.ShipWitch ? ShipWitchName : b == Buy.ShipPhero ? ShipPheroName : b == Buy.Witch ? GearItems.WitchName : b == Buy.Phero ? GearItems.PheroName : HuntName;
 
         // ---------------- the day ----------------
+        // Patched because a new day begins here: the ship gear's uses for the day start again.
         [HarmonyPrefix, HarmonyPatch(typeof(RoundManager), nameof(RoundManager.LoadNewLevel))]
-        static void NewDay(SelectableLevel newLevel)
+        static void NewDay()
         {
             Lure.DayOver(); Sight.Stop();
             if (!Hunt.IsServer) return;
@@ -197,9 +200,11 @@ namespace ExterminationCrew
             Changed();
         }
 
+        // Patched because the day is over when the ship has left: lures and sight stop.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.ShipHasLeft))]
         static void DayOver() { Lure.DayOver(); Sight.Stop(); if (Hunt.IsServer) Changed(); }
 
+        // Patched because ResetShip is the game's "fired": the bought ship upgrades go with the ship.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "ResetShip")]
         static void Fired()
         {
@@ -221,6 +226,7 @@ namespace ExterminationCrew
 
         internal static void Changed() => dirty = true;
 
+        // Patched because a lobby begins here: the gear's state starts clean and its messages are listened for.
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
@@ -243,6 +249,7 @@ namespace ExterminationCrew
             dirty = true;
         }
 
+        // Patched because a lobby ends here: the handlers belong to that lobby.
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -335,7 +342,6 @@ namespace ExterminationCrew
             if (witch) witchUsed++; else pheroUsed++;
             float s = witch ? ShipWitchSeconds.Value : ShipPheroSeconds.Value;
             if (!witch) Lure.ShipRelease(s);
-            var nm = NetworkManager.Singleton;
             using (var w = new FastBufferWriter(16, Allocator.Temp)) { w.WriteValueSafe(witch ? 1 : 2); w.WriteValueSafe(s); Hunt.ToClients(FxMsg, w); }
             Fx(witch ? 1 : 2, s);
             Changed();
@@ -357,7 +363,7 @@ namespace ExterminationCrew
             var g = go.GetComponent<GrabbableObject>();
             g.fallTime = 0f; g.isInShipRoom = true; g.isInElevator = true; g.scrapPersistedThroughRounds = true;
             go.GetComponent<NetworkObject>().Spawn();
-            try { crdMarkBought?.Invoke(null, new object[] { g }); } catch { }
+            try { crdMarkBought?.Invoke(null, new object[] { g }); } catch { /* Company R&D couldn't mark it bought: the item is delivered all the same */ }
             Place(g, null);
         }
 
@@ -414,7 +420,7 @@ namespace ExterminationCrew
             else Tip(ShipPheroName, s <= 0f ? "Monsters are drawn to the ship and the main entrance for the rest of the day." : $"Monsters are drawn to the ship and the main entrance for {s:0} seconds.");
         }
 
-        internal static void Tip(string head, string body) { try { HUDManager.Instance?.DisplayTip(head, body); } catch { } }
+        internal static void Tip(string head, string body) { try { HUDManager.Instance?.DisplayTip(head, body); } catch { /* no HUD (a tip while the lobby is closing): nothing to show it on */ } }
 
         /// <summary>Host (API): a ship upgrade's effect without the terminal or the daily limit.</summary>
         internal static void HostFx(bool witch, float seconds)
@@ -439,6 +445,7 @@ namespace ExterminationCrew
 
         static string Words(string typed) => string.Join(" ", new string((typed ?? "").ToLowerInvariant().Where(ch => char.IsLetter(ch) || ch == ' ').ToArray()).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
 
+        // Patched early because the game turns what was typed into a page here: the gear's own words are answered before the game's store reads them.
         [HarmonyPrefix, HarmonyPatch(typeof(Terminal), nameof(Terminal.ParsePlayerSentence)), HarmonyPriority(Priority.High)]
         static bool Parse(Terminal __instance, ref TerminalNode __result)
         {
@@ -455,8 +462,8 @@ namespace ExterminationCrew
                 case "buy ship witchstone": if (!ShipWitchOff) answer = Page(Purchase(__instance, Buy.ShipWitch)); break;
                 case "buy ship pheromones": if (!ShipPheroOff) answer = Page(Purchase(__instance, Buy.ShipPhero)); break;
                 // the gear items: with CompanyRnD, Company R&D's store answers (its own BUY); else ours
-                case "buy witchstone": case "buy witchstones": if (Mode(Buy.Witch) != "CompanyRnD") answer = Page(Purchase(__instance, Buy.Witch)); break;
-                case "buy pheromones": case "buy pheromone": if (Mode(Buy.Phero) != "CompanyRnD") answer = Page(Purchase(__instance, Buy.Phero)); break;
+                case "buy witchstone": case "buy witchstones": if (Mode(Buy.Witch) != ByResearch) answer = Page(Purchase(__instance, Buy.Witch)); break;
+                case "buy pheromones": case "buy pheromone": if (Mode(Buy.Phero) != ByResearch) answer = Page(Purchase(__instance, Buy.Phero)); break;
                 case "buy hunt list": case "buy hunt": answer = Page(Purchase(__instance, Buy.Hunt)); break;
             }
             if (answer == null) return true;
@@ -467,8 +474,8 @@ namespace ExterminationCrew
         static string HowToGet(Buy b)
         {
             string m = Mode(b);
-            if (m == "Disabled") return $"{NameOf(b)} is turned off for this crew.";
-            if (b == Buy.Hunt && HuntByResearch || b != Buy.Hunt && m == "CompanyRnD") return $"Research {NameOf(b)} with Company R&D (paid in scrap) to unlock it.";
+            if (m == Never) return $"{NameOf(b)} is turned off for this crew.";
+            if (b == Buy.Hunt && HuntByResearch || b != Buy.Hunt && m == ByResearch) return $"Research {NameOf(b)} with Company R&D (paid in scrap) to unlock it.";
             return $"Buy it in the store: BUY {NameOf(b).ToUpperInvariant()} (${Price(b)}).";
         }
 
@@ -488,7 +495,7 @@ namespace ExterminationCrew
         static string Purchase(Terminal term, Buy b)
         {
             string name = NameOf(b);
-            if (b == Buy.Hunt && HostRules.Value(HuntUnlock) == "Free") return "The HUNT page is free: type HUNT.";
+            if (b == Buy.Hunt && HostRules.Value(HuntUnlock) == Free) return "The HUNT page is free: type HUNT.";
             if (!ForSale(b)) return (b == Buy.Hunt ? HuntUnlocked : b == Buy.ShipWitch ? ShipWitchUnlocked : b == Buy.ShipPhero ? ShipPheroUnlocked : false) ? $"Your ship already has {name}." : $"{name} isn't sold here. {HowToGet(b)}";
             int price = Price(b);
             if (term.groupCredits < price) return $"You don't have enough credits. {name} costs ${price}, and you have ${term.groupCredits}.";

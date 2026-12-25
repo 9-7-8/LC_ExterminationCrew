@@ -12,7 +12,7 @@ namespace ExterminationCrew
     /// monster on a moon gets a reward about the moon's scrap value again, delivered by dropship at the Company.
     /// The host runs the hunt; everyone sees the counts on the terminal (<c>monsters</c>) and at the end of the day.</summary>
     [BepInPlugin(Guid, Name, Version)]
-    // 0.4.23: the full-clear reward comes as Silver Bars' bars (hard dependency)
+    // the full-clear reward comes as Silver Bars' bars (hard dependency)
     [BepInDependency(SilverBars.Plugin.Guid)]
     [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
@@ -24,7 +24,12 @@ namespace ExterminationCrew
     [BepInDependency("org.lethalcompanymodding.shipinventoryupdated", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.exterminationcrew", Name = "Extermination Crew", Version = "0.4.47";
+        /// <summary>The plugin's GUID, for [BepInDependency].</summary>
+        public const string Guid = "nine78.exterminationcrew";
+        /// <summary>The plugin's name as BepInEx shows it.</summary>
+        public const string Name = "Extermination Crew";
+        /// <summary>The plugin's version.</summary>
+        public const string Version = "0.4.48";
         internal const string Description = "Kill monsters for scrap: every kill drops vanilla scrap and leaves a body to sell, less scrap lies on the floor, monsters stop spawning at 10 PM, and clearing a moon earns a reward delivered at the Company.";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -58,18 +63,18 @@ namespace ExterminationCrew
 
         // The Friends Pack drop table she approved (Question 34, 2026-12-08), by the monsters' own names
         // (friends-pack/getlootforkills-draft-2026-12-05.cfgblock): five tiers by how dangerous a monster is.
-        // 0.4.37 (the owner, 2026-12-23): the monsters that ship unkillable got real health, so most moved up a tier by their new danger
+        // The owner, 2026-12-23: the monsters that ship unkillable got real health, so most moved up a tier by their new danger
         // score (docs/unkillable-health.md); the 0.4.36 lists are Tiers0436 below, and a tier list still exactly at them updates by itself
-        // 0.4.45: Chicken Jockey (tier 1), Shiba (tier 2), Beacon angler (tier 3)
+        // Chicken Jockey (tier 1), Shiba (tier 2), Beacon angler (tier 3)
         static readonly string[] DefaultTiers =
         {
             "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy, Scary",
             "BellCrab, KamikazieBug, MysteryButton, SCP939, scp1507Alpha, scp1507, BigMouth, Peeper, ButlerBees, LavaStingray, AquaStingray, Honeystinger, OilStingray, CryoStingray, Baboonhawk, CadaverGrowths, Centipede, Hoardingbug, Lasso, Stingray, Cleaner, BabyLurker, ScrapBunny, ChickenJockey",
             "BagpipeGhost, HarpGhost, EnforcerGhost, Nemo, MantisShrimp, MobileTurret, SCP106, SCP3231, SCP4271, SCP682, BloodWitch, Skull, Menstalker, SoulDevourerInside, SoulDevourer, VoodooEnemy, Arachnohead, Creaker, InfectedBunkerSpider, CosmicFlowerman, Snatcher, Masked, BushWolf, Butler, CadaverBloom, Maneater, Crawler, Flowerman, GiantKiwi, MouthDog, Nutcracker, Redpill, BunkerSpider, CoilCrab, Aloe, WalkerTurret, Blob, CorpseCrawler, Puffer, RedLocustBees, Prototax, HuggyWuggy, SCP3166, Roller, GhostKnight, Knight, DoctorsCorpse, Shiba",
             "TheFiend, NutSlayer, VileVendingMachine, Shyguy, Cabinet, Floatinghead, Hailey, Assimilatedemployee, Emma, Elder, Girl, ForestGiant, Jester, Feiopar, RadMech, EarthLeviathan, Ogopogo, ClaySurgeon, DarkSpring, IceLeviathan, Spring, BigEyes, CountryRoadCreature, Football, Herobrine, ImmortalSnail, SirenHead, Locker, BoxyBoo, MissDelight, scp173, RollingGiant, SCP053, SlendermanEnemy, Bruce, Chair, Thing, Enforcer, EyeSecurity, DroopMan, Gildedjester, Smile, Tourist, BeaconAngler",
-            "",   // 0.4.28: Surfaced's Scary (it never hurts anyone) moved to tier 0; it was alone here and dropped gold bars
+            "",   // Surfaced's Scary (it never hurts anyone) moved to tier 0; it was alone here and dropped gold bars
         };
-        // 0.4.45: the 0.4.37-0.4.44 lists; a tier list still exactly at them updates by itself
+        // the 0.4.37-0.4.44 lists; a tier list still exactly at them updates by itself
         static readonly string[] Tiers0444 =
         {
             "Horse, Urchin, CleaningDrone, SCP2006, Assimilatedgrowth, DocileLocustBees, Manticoil, TulipSnake, Rock, Vermin, Boombird, Leafboy, Scary",
@@ -117,7 +122,7 @@ namespace ExterminationCrew
                 new AcceptableValueRange<int>(8, 24)));
             MoonSpawnHours = Config.Bind("Spawning", "LastSpawnHourPerMoon", "",
                 "LastSpawnHour for single moons, which beats the one above. Moon name = hour, separated by commas, e.g. \"Experimentation = 20, Titan = 23\".");
-            // 0.4.25 (the owner, 2026-12-18: "we need to move it up so that by 4pm, every interior monster has spawned (controlled by config)")
+            // (the owner, 2026-12-18: "we need to move it up so that by 4pm, every interior monster has spawned (controlled by config)")
             InsideLastSpawnHour = Config.Bind("Spawning", "InsideLastSpawnHour", 16, new ConfigDescription(
                 "Every inside monster of the day has come out of the vents by this hour (24-hour clock: 16 = 4 PM). The whole day's inside monsters still come, in fewer, bigger waves: the game's own count for the day is kept, only squeezed into the shorter time (the moon's monster power, each monster's own limit and the free vents still cap it, as in the game). Inside danger tiers unlock towards this hour. Outside monsters keep LastSpawnHour. 24 = the game's own inside timing. The host's setting counts.",
                 new AcceptableValueRange<int>(8, 24)));
@@ -129,7 +134,7 @@ namespace ExterminationCrew
 
             TiersByTime = Config.Bind("Spawning", "DangerTiers", true,
                 "Monsters spawn by danger tier (the table is in BepInEx/ExterminationCrew-monster-tiers.txt): a moon only spawns monsters of its own risk tier and below, and the day unlocks the tiers in steps, only tier D at landing and the moon's own tier near the last spawn hour. S+ and S++ moons reach their top tier earlier in the day; an eclipsed moon has all its tiers from landing. A monster that can kill in one hit is tier B or higher. Harmless monsters (tier F) spawn as usual. Off = the moon's own lists all day. The host's setting counts.");
-            // 0.4.14: a new key (was MoonLetters, default Spread), so settings files from earlier versions get the new default; an old MoonLetters line does nothing
+            // a new key (was MoonLetters, default Spread), so settings files from earlier versions get the new default; an old MoonLetters line does nothing
             MoonLetterRule = Config.Bind("Spawning", "MoonLetterRule", "Authored", new ConfigDescription(
                 "Moon danger letters (they set which monster tiers a moon spawns). Authored: the game's own moons keep their letters, and so does every modded moon that comes with a real letter of its own (D, C, B, A, S, S+ and so on); a moon without one gets the letter of the moons nearest it in scrap value for the day. Spread: the game's own moons keep their letters, and every modded moon is ranked from easiest (least scrap value for the day, smallest interior) to hardest and given D, C, B, A and S in equal shares, whatever its own letter. Even: the game's own moons keep their letters, and the modded moons, ranked the same way and whatever their own letters, fill D, C, B, A and S so that each letter has about the same number of moons, the game's included. All three skip LethalLevelLoader's own reworking of modded moons' letters. Keep: each moon's letter as it loads (LethalLevelLoader's if it changed it). The table is in the log (\"Moon letters\"), with where each letter came from. Everyone's game works it out the same way; the host's setting counts.",
                 new AcceptableValueList<string>("Authored", "Spread", "Even", "Keep")));
@@ -153,17 +158,17 @@ namespace ExterminationCrew
             AlwaysCount = Config.Bind("Counting", "AlwaysCount", "",
                 "Monsters that count even though this mod thinks they can't hurt anyone (it reads each monster's code for attacks on players). They still have to be killable.");
 
-            // 0.4.20 (the owner's rule 2026-12-13): a mob that can't move at all is a trap, not a monster
+            // The owner's rule 2026-12-13: a mob that can't move at all is a trap, not a monster
             TrapList = Config.Bind("Counting", "Traps", "",
                 "Extra mobs to treat as traps, not monsters: they never count towards clearing a moon, have no danger tier, spawn outside the tiered spawn pass and leave no drop or body. Mobs that can't move at all (the Vile Vending Machine, Spark Tower, Tour Bus) are traps already. Names separated by commas.");
             NotTrapList = Config.Bind("Counting", "NotTraps", "",
                 "Mobs that are never traps, even if Extermination Crew or the monster table says they can't move. Names separated by commas.");
 
-            // 0.4.17: a new key (was ClearRewardPercent, a share of the day's floor scrap); an old ClearRewardPercent line does nothing
+            // a new key (was ClearRewardPercent, a share of the day's floor scrap); an old ClearRewardPercent line does nothing
             ClearRewardPerPoint = Config.Bind("Reward", "ClearRewardPerDangerPoint", 20, new ConfigDescription(
                 "Kill every monster on a moon and the crew earns a reward for the monsters it had to clear: each one that counted is worth danger points by its tier (D = 1, C = 2, B = 3, A = 4, S = 5), and the reward is the sum times this many credits. It arrives as vanilla scrap by dropship the next time you land at the Company. Kills don't pay by themselves; this is the only reward. 0 = no reward. The host's setting counts.",
                 new AcceptableValueRange<int>(0, 500)));
-            // 0.4.22 (the owner, 2026-12-13: "We can also do multiple scrap deliveries, if necessary")
+            // (the owner, 2026-12-13: "We can also do multiple scrap deliveries, if necessary")
             RewardItems = Config.Bind("Reward", "RewardItems", "Gold bar, Golden cup, Fancy lamp, Painting, Ring, Perfume bottle",
                 "Unused since 0.4.23: the reward comes as Silver Bars' silver bars (bars per drop: Silver Bars' Delivery/PiecesPerDrop). Kept so older settings files still read.");
 
@@ -201,7 +206,7 @@ namespace ExterminationCrew
                 "How heavy each monster's body is, in pounds: name = pounds, separated by commas.");
             ModdedBodyWeights = Config.Bind(B, "UnlistedBodyWeights", Bodies.DefaultModdedWeights,
                 "Weight in pounds of other monsters' bodies by danger rating (1, 2, 3 as above).");
-            // 0.4.38 (the owner, 2026-12-23: "can we halve the weight of all corpses")
+            // (the owner, 2026-12-23: "can we halve the weight of all corpses")
             BodyWeightMultiplier = Config.Bind(B, "BodyWeightMultiplier", 0.5f, new ConfigDescription(
                 "Every monster body weighs its weight (BodyWeights, UnlistedBodyWeights, the monster table) times this. 0.5 = half: a 50 lb Hoarding bug body weighs 25 lb. The scrap a kill drops keeps its own weight (Drops/DropWeightShare works from the full body weight). A body someone is holding when this changes takes its new weight at once, and so does what they carry. The host's setting counts.",
                 new AcceptableValueRange<float>(0.01f, 2f)));
@@ -211,7 +216,7 @@ namespace ExterminationCrew
                 "Danger ratings (1, 2, 3) whose unlisted monsters' bodies take both hands, e.g. \"3\" or \"2, 3\".");
             HarmlessBodyValues = Config.Bind(B, "HarmlessBodyValues", "4-10",
                 "What the body of a harmless monster is worth (tier F: can't hurt a player, plus HarmlessMonsters), instead of BodyValues and without the multipliers: least-most.");
-            // 0.4.27: + Horse (Surfaced's: its launch can hurt a little, so it was priced as an unlisted monster, bodies 88-119)
+            // Horse is Surfaced's: its launch can hurt a little, so unlisted it would be priced as a monster (bodies 88-119)
             HarmlessExtra = Config.Bind(B, "HarmlessMonsters", "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees, Horse",
                 "Monsters priced as harmless (bodies and drops) even if they can hurt a little, because they're everywhere or multiply. Names, comma-separated.");
             BodyMultiplier = Config.Bind(B, "ValueMultiplier", 1f, new ConfigDescription(
@@ -230,7 +235,7 @@ namespace ExterminationCrew
                 "With Crew Expendable (0.3.0 or later): how much more often its dead crews carry a weapon (shovel, stun grenade, zap gun, shotgun, knife), so a facility usually has at least one to find even when the crew can't buy any. 1 = as Crew Expendable has it. 3 (the default) gives at least one weapon in about 9 of 10 facilities whose bodies carry 6 pieces of gear. Only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
             MoonListByTier = Config.Bind("Terminal", "MoonListByTier", true,
                 "The terminal's moons page lists the moons by the danger letter they show, easiest first (D, C, B, A, S, SS, SSS; no moon is below D; pluses and minuses go under the plain letter), under a heading for each (\"D TIER =====\"), with the Company first. With LethalLevelLoader this is only its default view: its own sort and filter commands still show their own lists. Off = the page as the game or LethalLevelLoader makes it. Your own setting.");
-            // a list whose value is still an older version's default (never changed by the pack) takes the new default (0.4.27)
+            // a list whose value is still an older version's default (never changed by the pack) takes the new default
             NewDefault(HarmlessExtra, "Urchin, Cleaning Drone, Tulip Snake, Manticoil, Docile Locust Bees");
             NewDefault(BodyWeights, Bodies.OldDefaultWeights);
             HostRules.Add(BodyWeightMultiplier);
@@ -251,7 +256,7 @@ namespace ExterminationCrew
             MaskedTraps.Bind(Config);
             Variety.Bind(Config);
             ExterminationCrew.MonsterBody.Create();
-            Gear.Start();   // 0.4.39: the Witchstone and Pheromones, and Company R&D's projects (in Awake, as it asks)
+            Gear.Start();   // the Witchstone and Pheromones, and Company R&D's projects (in Awake, as it asks)
             MonsterTable.Scan();   // BepInEx/plugins/**/ecstats.json (again at each lobby, for late mods)
             Storage.RegisterWithDawn();
 
@@ -268,7 +273,7 @@ namespace ExterminationCrew
                 "Other mods/CrewExpendableWeapons", "Monster health/EveryMonsterKillable", "Monster damage/NoInstantKills", "Monster damage/InstantKillDamage", "Monster damage/GrabCooldown", "Monster damage/KillGraceSeconds", "Drops/MonsterKilledByMonsterDrops", "Drops/DropWeightFollowsMonster", "Drops/DropWeightShare", "Hit markers/HitMarker", "Hit markers/HitSound", "Hit markers/DamageLine", "Hit markers/KillLines", "Hit markers/LineSeconds",
                 "Punching/EmptyHandPunch", "Punching/PunchDamage", "Punching/PunchTime", "Punching/StunSecondsPerLevel", "Punching/KnockbackMetresPerLevel" }).ToArray());
             LobbyCompat.TryRegister(Logger);
-            SilverBars.Api.Delivered += Api.RaiseDelivered;   // 0.4.23: the delivery is Silver Bars'
+            SilverBars.Api.Delivered += Api.RaiseDelivered;   // the delivery is Silver Bars'
             var harmony = Harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Hunt));
             harmony.PatchAll(typeof(HitMarkers));

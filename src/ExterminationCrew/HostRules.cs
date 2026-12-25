@@ -6,7 +6,7 @@ using Unity.Netcode;
 
 namespace ExterminationCrew
 {
-    /// <summary>0.4.38: settings where the host's value counts for everyone, sent to every guest when they join and again whenever the
+    /// <summary>Settings where the host's value counts for everyone, sent to every guest when they join and again whenever the
     /// host changes one (LethalConfig). Each is sent by its "Section/Key" name with its value as a number, so a guest on another version
     /// simply skips names it doesn't know. Read them with <see cref="Value(ConfigEntry{float})"/> and the others: the host's value on a
     /// guest once it has come, else the guest's own.</summary>

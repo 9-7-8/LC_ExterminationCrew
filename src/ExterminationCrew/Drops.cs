@@ -14,7 +14,7 @@ namespace ExterminationCrew
         {
             if (!Plugin.Drops.Value || Names.In(t.Ai, Plugin.NoDrop) || Traps.Is(t.Ai)) return;   // traps drop nothing
             int tier = Tier(t.Ai);
-            // 0.4.28: a harmless monster's drop (worth HarmlessDropValues) is one of tier 0's items, whatever list it's on (Surfaced's
+            // a harmless monster's drop (worth HarmlessDropValues) is one of tier 0's items, whatever list it's on (Surfaced's
             // Scary, harmless but once alone in tier 4, dropped a $6 gold bar; the owner, 2026-12-18)
             bool harmless = Bodies.Harmless(t.Ai) && !TierGiven(t.Ai);
             int itemTier = harmless ? 0 : tier;
@@ -27,7 +27,7 @@ namespace ExterminationCrew
             var at = Names.Jitter(t.At + Vector3.up * 0.6f, 0.5f);
             bool inside = Inside(t.At);
             string line = $"{t.Name} (tier {tier}{(harmless && tier != 0 ? ", harmless: tier 0's items" : "")}) dropped {item.itemName} worth {value}";
-            // 0.4.45 (queue section 2, the Virox stress test 2026-12-17: 30 drones dying in one frame gave one 183 ms frame): drops come
+            // Measured in the Virox stress test of 2026-12-17 (30 drones dying in one frame gave one 183 ms frame): drops come
             // out at most one a frame, in kill order; a lone kill drops at once, as before
             if (queued == 0 && lastDropFrame != Time.frameCount) Make(ai, type, item, at, inside, value, line);
             else Ticker.Run(Later(ai, type, item, at, inside, value, line));
@@ -52,7 +52,7 @@ namespace ExterminationCrew
             lastDropFrame = Time.frameCount;
             var g = Spawn(item, at, RoundManager.Instance.spawnedScrapContainer, inside, value, true);
             if (g != null) Plugin.Log.LogInfo(line);
-            if (g != null) DropWeight.Dropped(g, type);   // 0.4.31: body-share weight
+            if (g != null) DropWeight.Dropped(g, type);   // body-share weight
             Api.RaiseDropped(ai, g);
         }
 
@@ -131,7 +131,7 @@ namespace ExterminationCrew
 
         static void Apply(GrabbableObject g, Pending p)
         {
-            // 0.4.23: whatever other mods do with the value afterwards is theirs (EC never changes another mod's item values)
+            // whatever other mods do with the value afterwards is theirs (EC never changes another mod's item values)
             g.SetScrapValue(p.Value);
             g.isInFactory = p.Inside;
             if (p.Total && RoundManager.Instance != null) RoundManager.Instance.totalScrapValueInLevel += p.Value;

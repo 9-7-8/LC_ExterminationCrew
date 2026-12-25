@@ -47,6 +47,7 @@ namespace ExterminationCrew
         /// <summary>Free text, shown in the tier table.</summary>
         public string Notes;
 
+        /// <summary>A copy that can be changed without changing this one.</summary>
         public MonsterStats Clone() => (MonsterStats)MemberwiseClone();
 
         internal static readonly FieldInfo[] Fields = typeof(MonsterStats).GetFields(BindingFlags.Public | BindingFlags.Instance);
@@ -273,7 +274,8 @@ namespace ExterminationCrew
                 if (v.Type == JTokenType.Null || InfoKeys.Contains(f)) continue;
                 switch (f)
                 {
-                    case "enemyName": case "name":
+                    case "enemyName":
+                    case "name":
                         if (v.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)v)) return where + " must be the monster's enemyName";
                         name = ((string)v).Trim(); break;
                     case "health": if (!Int(v, 1, 100000, out var hp)) return where + " must be a whole number, 1 or more"; s.Health = hp; break;

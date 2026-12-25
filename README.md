@@ -471,6 +471,69 @@ Replaces the Sell Bodies v81 Fork (her ask, 5hx), with no art of its own: no ass
   out as `ExterminationCrew.Gear` when it changes (at most every 0.25 s) and to a joiner.
 - HUNT lists `Hunt.Counts` monsters alive (the reward's own test), grouped by scan name, under INSIDE and OUTSIDE.
 
+## Patched game methods
+
+Every game method Extermination Crew patches, and the files that patch it (the sections above say what each patch does; each
+patch in the code has a line saying why that method).
+
+| Method | Patched in |
+|---|---|
+| `EnemyAI.HitEnemy` | `Hunt.cs` |
+| `EnemyAI.HitEnemyOnLocalClient` | `HitMarkers.cs`, `Killable.cs`, `Punching.cs` |
+| `EnemyAI.KillEnemy` | `Bodies.cs`, `Hunt.cs` |
+| `EnemyAI.OnDestroy` | `Hunt.cs` |
+| `EnemyAI.SetDestinationToPosition` | `Hold.cs` |
+| `EnemyAI.Start` | `Hunt.cs`, `Killable.cs`, `NoInstantKills.cs` |
+| `ForestGiantAI.GrabPlayerServerRpc` | `NoInstantKills.cs` |
+| `ForestGiantAI.OnCollideWithPlayer` | `NoInstantKills.cs` |
+| `GameNetworkManager.SaveGame` | `Reward.cs` |
+| `GameNetworkManager.SaveItemsInShip` | `Bodies.cs`, `DropWeight.cs` |
+| `GameNetworkManager.Start` | `Bodies.cs` |
+| `HUDManager.FillEndGameStats` | `EndOfDay.cs` |
+| `Landmine.Detonate` | `MaskedTraps.cs` |
+| `MaskedPlayerEnemy.KillEnemy` | `Bodies.cs` |
+| `MaskedPlayerEnemy.KillPlayerAnimationServerRpc` | `NoInstantKills.cs` |
+| `MaskedPlayerEnemy.OnCollideWithPlayer` | `NoInstantKills.cs` |
+| `MenuManager.Start` | `HitMarkers.cs`, `Killable.cs`, `Redundant.cs` |
+| `PlayerControllerB.DamagePlayer` | `AutoBalance.cs`, `NoInstantKills.cs` |
+| `PlayerControllerB.GrabObject` | `DropWeight.cs` |
+| `PlayerControllerB.KillPlayer` | `NoInstantKills.cs` |
+| `PlayerControllerB.LateUpdate` | `PunchAnimation.cs` |
+| `RoundManager.AssignRandomEnemyToVent` | `Spawning.cs`, `Variety.cs` |
+| `RoundManager.GetRandomWeightedIndex` | `Variety.cs` |
+| `RoundManager.LoadNewLevel` | `Eclipse.cs`, `Gear/Gear.cs`, `Hunt.cs`, `Variety.cs` |
+| `RoundManager.PlotOutEnemiesForNextHour` | `EarlyMonsters.cs`, `Spawning.cs` |
+| `RoundManager.PositionWithDenialPointsChecked` | `Eclipse.cs` |
+| `RoundManager.RefreshEnemiesList` | `Eclipse.cs`, `Spawning.cs` |
+| `RoundManager.SpawnDaytimeEnemiesOutside` | `Spawning.cs` |
+| `RoundManager.SpawnEnemiesOutside` | `Spawning.cs` |
+| `RoundManager.SpawnEnemyFromVent` | `Hunt.cs` |
+| `RoundManager.SpawnRandomDaytimeEnemy` | `Spawning.cs`, `Variety.cs` |
+| `RoundManager.SpawnRandomOutsideEnemy` | `Spawning.cs`, `Variety.cs` |
+| `RoundManager.SpawnRandomWeedEnemy` | `Spawning.cs` |
+| `RoundManager.SpawnScrapInLevel` | `Spawning.cs` |
+| `RoundManager.SpawnWeedEnemies` | `Spawning.cs` |
+| `RoundManager.SyncScrapValuesClientRpc` | `Spawning.cs` |
+| `SpikeRoofTrap.OnTriggerStay` | `MaskedTraps.cs` |
+| `StartOfRound.Awake` | `Bodies.cs` |
+| `StartOfRound.LoadShipGrabbableItems` | `DropWeight.cs` |
+| `StartOfRound.OnDestroy` | `AutoBalance.cs`, `Gear/Gear.cs`, `HitMarkers.cs`, `Hunt.cs`, `Killable.cs`, `NoInstantKills.cs`, `Punching.cs` |
+| `StartOfRound.ResetShip` | `Gear/Gear.cs` |
+| `StartOfRound.ShipHasLeft` | `Gear/Gear.cs`, `Hunt.cs` |
+| `StartOfRound.Start` | `AutoBalance.cs`, `Danger.cs`, `Gear/Gear.cs`, `HitMarkers.cs`, `Hunt.cs`, `Killable.cs`, `NoInstantKills.cs`, `Punching.cs` |
+| `Terminal.LoadNewNode` | `MoonList.cs` |
+| `Terminal.ParsePlayerSentence` | `Gear/Gear.cs`, `TerminalCommand.cs` |
+| `Terminal.TextPostProcess` | `Gear/Gear.cs`, `MoonList.cs`, `TerminalCommand.cs` |
+| `Turret.Update` | `MaskedTraps.cs` |
+| `PlayerControllerB.BeginGrabObject`, `.GrabObjectClientRpc`, `.DespawnHeldObjectOnClient`, `.SetObjectAsNoLongerHeld`, `.PlaceGrabbableObject`, `.DestroyItemInSlot` (transpilers, with `GrabObject`'s coroutine) | `DropWeight.cs` |
+| `DoAIInterval` of each monster class, the first time a monster of that class is held or lured | `Hold.cs`, `Gear/Lure.cs` |
+
+Other mods' methods, each only when that mod is installed: LethalLevelLoader's `LevelManager.AssignCalculatedRiskLevels`
+(`Danger.cs`) and `TerminalManager.GetMoonCatalogDisplayListings` (`MoonList.cs`); Ship Inventory's `GetItem` (`Storage.cs`);
+and the carried-weight sums of Lategame Upgrades (`PlayerControllerBExtensions.GetCurrentWeightFromInventory`,
+`BackMuscles.UpdatePlayerWeight`), SnowyLib (`PlayerControllerBExtensions.GrabGrabbableObject`), Brutal Company Minus
+(`RealityShift.GrabShiftedObject`) and Company R&D (`Runner.ClearSlot`) (`Weights.cs`).
+
 ## Other mods
 
 - **Crew Expendable** (0.3.0 or later; soft dependency, found by reflection): `CrewExpendable.Api.SetCategoryWeight("Extermination Crew", "weapons", CrewExpendableWeapons)` at load and whenever the setting or `Enabled` changes; 1 clears it.
